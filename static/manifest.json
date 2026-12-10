@@ -1,0 +1,30 @@
+{
+  "name": "Smith",
+  "short_name": "Smith",
+  "description": "Smith is an AI assistant that writes code, researches and reasons with you.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3faff",
+  "theme_color": "#3db2f0",
+  "categories": ["productivity", "utilities"],
+  "shortcuts": [
+    {
+      "name": "Smith Admin",
+      "short_name": "Admin",
+      "description": "Open the Smith owner dashboard",
+      "url": "/admin",
+      "icons": [
+        { "src": "/icons/smith-admin-icon-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    }
+  ],
+  "icons": [
+    { "src": "/icons/smith-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/smith-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/smith-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
+

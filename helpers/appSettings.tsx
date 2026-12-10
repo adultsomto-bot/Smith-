@@ -1,0 +1,119 @@
+import { db } from "./db";
+
+/**
+ * Controls the owner changes from the admin dashboard. Smith reads them, so
+ * the two apps stay in sync through the same database.
+ * Server-side only (it imports the database helper).
+ */
+export interface AppSettingsValues {
+  /** Smith shows a "back soon" screen to everyone except admins. */
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  /** A banner shown at the top of Smith. Empty text hides it. */
+  announcement: string;
+  announcementTone: "info" | "success" | "warning";
+  /** When false the Create account tab is closed. */
+  signupsOpen: boolean;
+  /** Messages one person can send per day (0 means no limit). */
+  dailyMessageLimit: number;
+  webSearchEnabled: boolean;
+  deepModeEnabled: boolean;
+  codeModeEnabled: boolean;
+  /** Extra instructions the owner adds to Smith's brain for everyone. */
+  systemAddendum: string;
+}
+
+export const DEFAULT_SETTINGS: AppSettingsValues = {
+  maintenanceMode: false,
+  maintenanceMessage: "Smith is getting an upgrade. Please check back in a few minutes.",
+  announcement: "",
+  announcementTone: "info",
+  signupsOpen: true,
+  dailyMessageLimit: 0,
+  webSearchEnabled: true,
+  deepModeEnabled: true,
+  codeModeEnabled: true,
+  systemAddendum: "",
+};
+
+const TONES = ["info", "success", "warning"] as const;
+
+function coerce(raw: Record<string, string>): AppSettingsValues {
+  const d = DEFAULT_SETTINGS;
+  const bool = (k: keyof AppSettingsValues, fallback: boolean) =>
+    raw[k] === undefined ? fallback : raw[k] === "true";
+  const text = (k: keyof AppSettingsValues, fallback: string, max: number) =>
+    raw[k] === undefined ? fallback : String(raw[k]).slice(0, max);
+  const limit = Number(raw.dailyMessageLimit ?? d.dailyMessageLimit);
+  const tone = raw.announcementTone as (typeof TONES)[number];
+  return {
+    maintenanceMode: bool("maintenanceMode", d.maintenanceMode),
+    maintenanceMessage: text("maintenanceMessage", d.maintenanceMessage, 300),
+    announcement: text("announcement", d.announcement, 400),
+    announcementTone: TONES.includes(tone) ? tone : d.announcementTone,
+    signupsOpen: bool("signupsOpen", d.signupsOpen),
+    dailyMessageLimit: Number.isFinite(limit) ? Math.max(0, Math.min(10000, Math.floor(limit))) : 0,
+    webSearchEnabled: bool("webSearchEnabled", d.webSearchEnabled),
+    deepModeEnabled: bool("deepModeEnabled", d.deepModeEnabled),
+    codeModeEnabled: bool("codeModeEnabled", d.codeModeEnabled),
+    systemAddendum: text("systemAddendum", d.systemAddendum, 2000),
+  };
+}
+
+// A short in-memory cache keeps this to about one tiny query per few seconds per
+// server instance instead of one per chat message.
+const CACHE_MS = 8_000;
+let cache: { at: number; value: AppSettingsValues } | null = null;
+
+export async function getAppSettings(opts: { fresh?: boolean } = {}): Promise<AppSettingsValues> {
+  const now = Date.now();
+  if (!opts.fresh && cache && now - cache.at < CACHE_MS) return cache.value;
+  try {
+    const rows = await db.selectFrom("appSettings").select(["key", "value"]).execute();
+    const raw: Record<string, string> = {};
+    for (const r of rows) raw[r.key] = r.value;
+    const value = coerce(raw);
+    cache = { at: now, value };
+    return value;
+  } catch (err) {
+    console.error("settings read failed", err);
+    // Never block Smith because settings could not be read.
+    return cache?.value ?? DEFAULT_SETTINGS;
+  }
+}
+
+export async function saveAppSettings(patch: Partial<AppSettingsValues>): Promise<AppSettingsValues> {
+  const entries = Object.entries(patch).filter(([, v]) => v !== undefined) as [string, unknown][];
+  if (entries.length > 0) {
+    const now = new Date();
+    await db
+      .insertInto("appSettings")
+      .values(entries.map(([key, v]) => ({ key, value: String(v), updatedAt: now })))
+      .onConflict((oc) =>
+        oc.column("key").doUpdateSet((eb) => ({
+          value: eb.ref("excluded.value"),
+          updatedAt: now,
+        }))
+      )
+      .execute();
+  }
+  cache = null;
+  return getAppSettings({ fresh: true });
+}
+
+/** What Smith is allowed to know (no admin-only fields). */
+export function publicSettings(s: AppSettingsValues) {
+  return {
+    maintenanceMode: s.maintenanceMode,
+    maintenanceMessage: s.maintenanceMessage,
+    announcement: s.announcement,
+    announcementTone: s.announcementTone,
+    signupsOpen: s.signupsOpen,
+    dailyMessageLimit: s.dailyMessageLimit,
+    webSearchEnabled: s.webSearchEnabled,
+    deepModeEnabled: s.deepModeEnabled,
+    codeModeEnabled: s.codeModeEnabled,
+  };
+}
+
+export type PublicSettings = ReturnType<typeof publicSettings>;

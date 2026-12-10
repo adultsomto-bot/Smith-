@@ -1,0 +1,118 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  max-width: 46rem;
+}
+
+.cardIcon {
+  flex-shrink: 0;
+  color: var(--primary-text);
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+}
+
+.toggleIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--radius);
+  color: var(--primary-text);
+  background: var(--accent);
+}
+
+.toggleText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.toggleText strong {
+  font-size: 0.92rem;
+}
+
+.toggleText small {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.field > span {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.hint {
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.live {
+  margin: 0;
+  padding: var(--spacing-3);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--accent-foreground);
+  background: var(--accent);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.number {
+  max-width: 9rem;
+}
+
+.linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.link {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.55rem var(--spacing-3);
+  font-family: var(--font-family-monospace);
+  font-size: 0.82rem;
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+

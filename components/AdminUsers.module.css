@@ -1,0 +1,153 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.search {
+  position: relative;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+.searchInput {
+  padding-left: 2.5rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.sortLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  transition: opacity var(--animation-duration-fast) ease;
+}
+
+.fetching {
+  opacity: 0.65;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.row:first-child {
+  border-top: none;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.nameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.name {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  font-size: 0.82rem;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.badgeAdmin,
+.badgeOff,
+.badgeYou {
+  padding: 0.05rem 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border-radius: var(--radius-full);
+}
+
+.badgeAdmin {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.badgeOff {
+  color: var(--error);
+  background: color-mix(in oklch, var(--error) 14%, var(--card));
+}
+
+.badgeYou {
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+
+.danger {
+  color: var(--error);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding-top: var(--spacing-2);
+}
+
+.pageInfo {
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
+
+.passwordRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.mono {
+  font-family: var(--font-family-monospace);
+  letter-spacing: 0.04em;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--error);
+}
+

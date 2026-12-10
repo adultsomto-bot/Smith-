@@ -1,0 +1,224 @@
+.dialog {
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: min(46rem, calc(100dvh - 2rem));
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.section + .section {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.15rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.sectionNote {
+  margin: -0.4rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 550;
+}
+
+.instructions {
+  min-height: 6.5rem;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.95rem;
+  resize: vertical;
+}
+
+.personas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.persona {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-family-base);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--animation-duration-fast) ease, background var(--animation-duration-fast) ease;
+}
+
+.persona strong {
+  font-size: 0.9rem;
+}
+
+.persona small {
+  font-size: 0.73rem;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+
+.persona:hover {
+  border-color: var(--primary);
+}
+
+.persona:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.personaOn,
+.personaOn:hover {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+.personaOn strong {
+  color: var(--accent-foreground);
+}
+
+@media (max-width: 520px) {
+  .personas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.counter {
+  align-self: flex-end;
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.rowTitle {
+  font-size: 0.92rem;
+  font-weight: 550;
+}
+
+.rowHint {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.rowControl {
+  flex-shrink: 0;
+}
+
+.emptyMemory {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.memories {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+.memoryText {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.addMemory {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.clear {
+  align-self: flex-start;
+  color: var(--error);
+}
+
+.confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--error) 7%, var(--card));
+  font-size: 0.9rem;
+}
+
+.confirmButtons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+@media (max-width: 520px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .rowControl {
+    align-self: flex-start;
+  }
+}
+

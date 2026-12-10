@@ -1,0 +1,149 @@
+.screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-6) var(--spacing-4);
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, color-mix(in oklch, var(--primary) 22%, transparent), transparent 70%),
+    var(--background);
+}
+
+.splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-3);
+  animation: rise var(--animation-duration-slow) ease both;
+}
+
+.wordmark {
+  font-family: var(--font-family-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+.card {
+  width: min(26rem, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-8) var(--spacing-6);
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: rise var(--animation-duration-slow) ease both;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  color: var(--primary-text);
+  background: var(--accent);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+.text {
+  margin: 0;
+  color: var(--muted-foreground);
+  line-height: 1.55;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+
+.bar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  padding: 0.55rem var(--spacing-3);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  border-bottom: 1px solid var(--border);
+  animation: rise var(--animation-duration-normal) ease both;
+}
+
+.tone_info {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.tone_success {
+  background: color-mix(in oklch, var(--success) 16%, var(--card));
+  color: var(--foreground);
+}
+
+.tone_warning {
+  background: color-mix(in oklch, var(--warning) 30%, var(--card));
+  color: var(--foreground);
+}
+
+.barIcon {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.barText {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.barClose {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.barClose:hover {
+  opacity: 1;
+  background: hsla(0, 0%, 100%, 0.4);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash,
+  .card,
+  .bar {
+    animation: none;
+  }
+}
+

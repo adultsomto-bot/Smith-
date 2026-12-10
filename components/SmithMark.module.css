@@ -1,0 +1,57 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 32%;
+  color: #fff;
+  background: linear-gradient(
+    145deg,
+    color-mix(in oklch, var(--primary) 78%, white),
+    var(--primary) 55%,
+    color-mix(in oklch, var(--primary) 78%, black)
+  );
+  box-shadow:
+    inset 0 1px 0 hsla(0, 0%, 100%, 0.35),
+    0 4px 14px -4px var(--ember-glow);
+}
+
+.spark {
+  width: 62%;
+  height: 62%;
+}
+
+.thinking {
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+.thinking .spark {
+  animation: turn 3.6s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 hsla(0, 0%, 100%, 0.35),
+      0 4px 14px -4px var(--ember-glow);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 hsla(0, 0%, 100%, 0.35),
+      0 0 22px 3px var(--ember-glow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking,
+  .thinking .spark {
+    animation: none;
+  }
+}

@@ -1,0 +1,33 @@
+import { StrictMode, Suspense, lazy, type ComponentType } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import "./base.css";
+import { GlobalContextProviders } from "./components/_globalContextProviders";
+import { SplashScreen } from "./components/AccessScreens";
+
+// Every file in pages/ is a route, exactly like on Floot: _index.tsx is "/", admin.tsx is "/admin".
+// (*.pageLayout.tsx files only list layouts and are not pages.)
+const modules = import.meta.glob<{ default: ComponentType }>(["./pages/*.tsx", "!./pages/*.pageLayout.tsx"]);
+
+const routes = Object.entries(modules).map(([file, load]) => {
+  const name = file.replace("./pages/", "").replace(/\.tsx$/, "");
+  const path = name === "_index" ? "/" : `/${name}`;
+  return { path, Component: lazy(load) };
+});
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <GlobalContextProviders>
+        <Suspense fallback={<SplashScreen />}>
+          <Routes>
+            {routes.map(({ path, Component }) => (
+              <Route key={path} path={path} element={<Component />} />
+            ))}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </GlobalContextProviders>
+    </BrowserRouter>
+  </StrictMode>,
+);

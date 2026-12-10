@@ -1,0 +1,301 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Brain, Code2, Copy, ExternalLink, Globe, Megaphone, Sparkles, UserPlus, Wrench, Gauge } from "lucide-react";
+import { adminSettings, type AdminSettings } from "../endpoints/admin_POST.schema";
+import { copyToClipboard } from "../helpers/copyToClipboard";
+import { toast } from "../helpers/toast";
+import { Button } from "./Button";
+import { Input } from "./Input";
+import { Textarea } from "./Textarea";
+import { Switch } from "./Switch";
+import { AdminCard, Chip, ErrorNote, LoadingBlock } from "./AdminUi";
+import styles from "./AdminControls.module.css";
+
+const SETTINGS_KEY = ["admin", "settings"] as const;
+
+const ToggleRow = ({
+  icon,
+  title,
+  description,
+  checked,
+  disabled,
+  onChange,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (value: boolean) => void;
+}) => (
+  <div className={styles.toggleRow}>
+    <span className={styles.toggleIcon}>{icon}</span>
+    <span className={styles.toggleText}>
+      <strong>{title}</strong>
+      <small>{description}</small>
+    </span>
+    <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} aria-label={title} />
+  </div>
+);
+
+export const AdminControls = () => {
+  const qc = useQueryClient();
+  const query = useQuery({ queryKey: SETTINGS_KEY, queryFn: () => adminSettings() });
+  const settings = query.data;
+
+  const [maintenanceMessage, setMaintenanceMessage] = useState("");
+  const [announcement, setAnnouncement] = useState("");
+  const [tone, setTone] = useState<AdminSettings["announcementTone"]>("info");
+  const [limit, setLimit] = useState("0");
+  const [addendum, setAddendum] = useState("");
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (settings && !ready) {
+      setMaintenanceMessage(settings.maintenanceMessage);
+      setAnnouncement(settings.announcement);
+      setTone(settings.announcementTone);
+      setLimit(String(settings.dailyMessageLimit));
+      setAddendum(settings.systemAddendum);
+      setReady(true);
+    }
+  }, [settings, ready]);
+
+  const save = useMutation({
+    mutationFn: (patch: Partial<AdminSettings>) => adminSettings(patch),
+    onSuccess: (data) => {
+      setError(null);
+      qc.setQueryData(SETTINGS_KEY, data);
+      toast.success("Saved. Smith is updated for everyone.");
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : "Could not save. Please try again."),
+  });
+
+  if (!settings) {
+    return query.isError ? (
+      <ErrorNote message="Couldn't load the controls." onRetry={() => void query.refetch()} />
+    ) : (
+      <LoadingBlock label="Loading controls…" />
+    );
+  }
+
+  const busy = save.isPending;
+  const appUrl = `${window.location.origin}/`;
+  const limitNumber = Math.max(0, Math.min(10000, Math.floor(Number(limit) || 0)));
+
+  return (
+    <div className={styles.stack}>
+      {error && <ErrorNote message={error} />}
+
+      <AdminCard
+        title="Smith status"
+        subtitle="Pause Smith for everyone except admins, for example while you upgrade it."
+        action={<Wrench size={18} className={styles.cardIcon} />}
+      >
+        <ToggleRow
+          icon={<Wrench size={17} />}
+          title="Maintenance mode"
+          description={settings.maintenanceMode ? "Smith is paused for users right now." : "Smith is open for everyone."}
+          checked={settings.maintenanceMode}
+          disabled={busy}
+          onChange={(v) => save.mutate({ maintenanceMode: v })}
+        />
+        <label className={styles.field}>
+          <span>Message people see</span>
+          <Textarea
+            value={maintenanceMessage}
+            onChange={(e) => setMaintenanceMessage(e.target.value)}
+            maxLength={300}
+            rows={2}
+          />
+        </label>
+        <div className={styles.actions}>
+          <Button
+            size="sm"
+            shape="pill"
+            variant="outline"
+            disabled={busy || maintenanceMessage.trim() === settings.maintenanceMessage || !maintenanceMessage.trim()}
+            onClick={() => save.mutate({ maintenanceMessage: maintenanceMessage.trim() })}
+          >
+            Save message
+          </Button>
+        </div>
+      </AdminCard>
+
+      <AdminCard
+        title="Announcement"
+        subtitle="A banner at the top of Smith. People can close it, and a new message shows again."
+        action={<Megaphone size={18} className={styles.cardIcon} />}
+      >
+        <label className={styles.field}>
+          <span>Message</span>
+          <Textarea
+            value={announcement}
+            onChange={(e) => setAnnouncement(e.target.value)}
+            maxLength={400}
+            rows={2}
+            placeholder="For example: New! Smith can now read your PDFs."
+          />
+        </label>
+        <div className={styles.tones} role="group" aria-label="Banner colour">
+          <Chip active={tone === "info"} onClick={() => setTone("info")}>
+            Blue
+          </Chip>
+          <Chip active={tone === "success"} onClick={() => setTone("success")}>
+            Green
+          </Chip>
+          <Chip active={tone === "warning"} onClick={() => setTone("warning")}>
+            Amber
+          </Chip>
+        </div>
+        <div className={styles.actions}>
+          <Button
+            size="sm"
+            shape="pill"
+            disabled={busy || !announcement.trim()}
+            onClick={() => save.mutate({ announcement: announcement.trim(), announcementTone: tone })}
+          >
+            Publish banner
+          </Button>
+          <Button
+            size="sm"
+            shape="pill"
+            variant="outline"
+            disabled={busy || !settings.announcement}
+            onClick={() => {
+              setAnnouncement("");
+              save.mutate({ announcement: "" });
+            }}
+          >
+            Remove banner
+          </Button>
+        </div>
+        {settings.announcement && <p className={styles.live}>Live now: “{settings.announcement}”</p>}
+      </AdminCard>
+
+      <AdminCard
+        title="Access and limits"
+        subtitle="Who can join, and how much each person can use."
+        action={<Gauge size={18} className={styles.cardIcon} />}
+      >
+        <ToggleRow
+          icon={<UserPlus size={17} />}
+          title="Allow new sign-ups"
+          description={settings.signupsOpen ? "Anyone can create an account." : "Sign-ups are closed. Existing users can still log in."}
+          checked={settings.signupsOpen}
+          disabled={busy}
+          onChange={(v) => save.mutate({ signupsOpen: v })}
+        />
+        <label className={styles.field}>
+          <span>Daily message limit per person (0 means no limit)</span>
+          <div className={styles.inline}>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={10000}
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+              className={styles.number}
+            />
+            <Button
+              size="sm"
+              shape="pill"
+              variant="outline"
+              disabled={busy || limitNumber === settings.dailyMessageLimit}
+              onClick={() => {
+                setLimit(String(limitNumber));
+                save.mutate({ dailyMessageLimit: limitNumber });
+              }}
+            >
+              Save limit
+            </Button>
+          </div>
+          <small className={styles.hint}>Resets at midnight UTC. Admins are never limited.</small>
+        </label>
+      </AdminCard>
+
+      <AdminCard
+        title="Smith's abilities"
+        subtitle="Switch features on or off for every user."
+        action={<Sparkles size={18} className={styles.cardIcon} />}
+      >
+        <ToggleRow
+          icon={<Globe size={17} />}
+          title="Live web search"
+          description="Lets Smith look things up on the internet."
+          checked={settings.webSearchEnabled}
+          disabled={busy}
+          onChange={(v) => save.mutate({ webSearchEnabled: v })}
+        />
+        <ToggleRow
+          icon={<Sparkles size={17} />}
+          title="Deep mode"
+          description="The slower, more careful way of thinking."
+          checked={settings.deepModeEnabled}
+          disabled={busy}
+          onChange={(v) => save.mutate({ deepModeEnabled: v })}
+        />
+        <ToggleRow
+          icon={<Code2 size={17} />}
+          title="Code mode"
+          description="Smith writes and runs code."
+          checked={settings.codeModeEnabled}
+          disabled={busy}
+          onChange={(v) => save.mutate({ codeModeEnabled: v })}
+        />
+      </AdminCard>
+
+      <AdminCard
+        title="Smith's standing instructions"
+        subtitle="Extra guidance Smith follows in every chat, for every user."
+        action={<Brain size={18} className={styles.cardIcon} />}
+      >
+        <label className={styles.field}>
+          <span>Instructions</span>
+          <Textarea
+            value={addendum}
+            onChange={(e) => setAddendum(e.target.value)}
+            maxLength={2000}
+            rows={4}
+            placeholder="For example: Always answer in a friendly tone and keep replies short."
+          />
+          <small className={styles.hint}>{addendum.length} / 2000</small>
+        </label>
+        <div className={styles.actions}>
+          <Button
+            size="sm"
+            shape="pill"
+            disabled={busy || addendum.trim() === settings.systemAddendum.trim()}
+            onClick={() => save.mutate({ systemAddendum: addendum.trim() })}
+          >
+            Save instructions
+          </Button>
+        </div>
+      </AdminCard>
+
+      <AdminCard title="Share Smith" subtitle="Invite people with this link. They create an account and start chatting.">
+        <div className={styles.linkRow}>
+          <code className={styles.link}>{appUrl}</code>
+          <Button
+            size="sm"
+            shape="pill"
+            variant="outline"
+            onClick={async () => {
+              if (await copyToClipboard(appUrl)) toast.success("Link copied");
+            }}
+          >
+            <Copy /> Copy
+          </Button>
+          <Button size="sm" shape="pill" variant="outline" asChild>
+            <a href="/" target="_blank" rel="noopener noreferrer">
+              <ExternalLink /> Open
+            </a>
+          </Button>
+        </div>
+      </AdminCard>
+    </div>
+  );
+};
+

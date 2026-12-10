@@ -1,0 +1,87 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  width: calc(100% - var(--spacing-4));
+  margin: 0 var(--spacing-2) var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  text-align: left;
+  color: var(--sidebar-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--animation-duration-fast) ease, box-shadow var(--animation-duration-fast) ease;
+}
+
+.row:hover {
+  border-color: color-mix(in oklch, var(--primary) 55%, var(--border));
+  box-shadow: var(--shadow);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  font-weight: 600;
+  color: var(--primary-foreground);
+  background: linear-gradient(145deg, color-mix(in oklch, var(--primary) 75%, white), var(--primary));
+}
+
+.avatar {
+  position: relative;
+}
+
+.dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--error);
+  border: 2px solid var(--card);
+}
+
+.badge {
+  margin-left: auto;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+.who strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who small {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+

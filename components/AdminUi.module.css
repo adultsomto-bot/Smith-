@@ -1,0 +1,175 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-width: 0;
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-6);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.cardTitles {
+  min-width: 0;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--foreground);
+}
+
+.cardSub {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: var(--spacing-4);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.tileAccent {
+  color: var(--primary-foreground);
+  border-color: transparent;
+  background: linear-gradient(
+    150deg,
+    color-mix(in oklch, var(--primary) 60%, white),
+    var(--primary)
+  );
+}
+
+.tileIcon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.25rem;
+  border-radius: var(--radius);
+  color: var(--primary-text);
+  background: var(--accent);
+}
+
+.tileAccent .tileIcon {
+  color: var(--primary-foreground);
+  background: hsla(0, 0%, 100%, 0.5);
+}
+
+.tileLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted-foreground);
+}
+
+.tileAccent .tileLabel,
+.tileAccent .tileHint {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.tileValue {
+  font-family: var(--font-family-display);
+  font-size: clamp(1.7rem, 4vw, 2.15rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tileHint {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+
+.chip {
+  padding: 0.4rem 0.8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    background var(--animation-duration-fast) ease,
+    color var(--animation-duration-fast) ease,
+    border-color var(--animation-duration-fast) ease;
+}
+
+.chip:hover {
+  color: var(--foreground);
+  border-color: color-mix(in oklch, var(--primary) 50%, var(--border));
+}
+
+.chipActive {
+  color: var(--accent-foreground);
+  background: var(--accent);
+  border-color: color-mix(in oklch, var(--primary) 55%, var(--border));
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-12) var(--spacing-4);
+  color: var(--muted-foreground);
+}
+
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4);
+  font-size: 0.9rem;
+  color: var(--error);
+  background: color-mix(in oklch, var(--error) 10%, var(--card));
+  border: 1px solid color-mix(in oklch, var(--error) 35%, var(--border));
+  border-radius: var(--radius-md);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--spacing-4) 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted-foreground);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--primary-foreground);
+  background: linear-gradient(145deg, color-mix(in oklch, var(--primary) 70%, white), var(--primary));
+}
+

@@ -1,0 +1,251 @@
+.app {
+  --sidebar-width: 17.5rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-family-base);
+  transition: grid-template-columns var(--animation-duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.withSidebar {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+.sidebar {
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+}
+
+.sidebar[inert] {
+  border-right-color: transparent;
+}
+
+.sidebarInner {
+  width: var(--sidebar-width);
+  height: 100%;
+}
+
+.drawer {
+  width: min(20rem, 86vw);
+  padding: 0;
+  overflow: hidden;
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.9rem;
+  flex-shrink: 0;
+}
+
+.headerLeft,
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.headerLeft {
+  flex: 1;
+}
+
+.headerMark {
+  flex-shrink: 0;
+}
+
+.title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-family-display);
+  font-size: 1.15rem;
+  font-weight: 450;
+  letter-spacing: -0.015em;
+  font-variation-settings: "opsz" 48;
+}
+
+.scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 1.9rem;
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 2.5rem;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  flex: 1;
+}
+
+.dock {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0.5rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--background) 72%, transparent);
+}
+
+.jump {
+  position: absolute;
+  top: -2.9rem;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  animation: pop var(--animation-duration-normal) cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    border-color var(--animation-duration-fast) ease,
+    color var(--animation-duration-fast) ease;
+}
+
+.jump:hover {
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.jump:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.dropOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-nav-sticky);
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+  animation: fadeIn var(--animation-duration-fast) ease;
+}
+
+.dropCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 2.4rem 3.4rem;
+  border: 2px dashed var(--primary);
+  border-radius: 1.75rem;
+  background: var(--card);
+  color: var(--accent-foreground);
+  box-shadow: 0 20px 60px -20px var(--ember-glow);
+  text-align: center;
+}
+
+.dropCard strong {
+  font-family: var(--font-family-display);
+  font-size: 1.35rem;
+  font-weight: 450;
+  color: var(--foreground);
+}
+
+.dropCard span {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .header {
+    padding: 0.4rem 0.6rem;
+  }
+
+  .thread {
+    gap: 1.5rem;
+    padding-top: 0.5rem;
+  }
+
+  .dock {
+    padding-inline: 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app,
+  .jump,
+  .dropOverlay {
+    transition: none;
+    animation: none;
+  }
+}
+

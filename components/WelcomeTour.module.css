@@ -1,0 +1,155 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 36, 64, 0.55);
+  backdrop-filter: blur(4px);
+  animation: fade 0.2s ease-out;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.card {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 34px 26px 22px;
+  border-radius: 24px;
+  text-align: center;
+  background: var(--surface, #fff);
+  color: var(--text, #10263a);
+  box-shadow: 0 30px 80px rgba(8, 36, 64, 0.4);
+  animation: rise 0.25s ease-out;
+}
+
+:global(.dark) .card {
+  background: #14233a;
+  color: #e8f1fb;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(14px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.skip {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.skip:hover {
+  opacity: 1;
+}
+
+.hero {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 18px;
+  border-radius: 26px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(145deg, #52c1f7, #1c86d4);
+  box-shadow: 0 12px 28px rgba(28, 134, 212, 0.4);
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+}
+
+.body {
+  margin: 0 auto;
+  max-width: 34ch;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  opacity: 0.85;
+  min-height: 7.2em;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 16px 0 18px;
+}
+
+.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(120, 140, 160, 0.4);
+  transition: width 0.2s, background 0.2s;
+}
+
+.dots .dotOn {
+  width: 22px;
+  background: #3db2f0;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.primary,
+.ghost {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 11px 22px;
+  cursor: pointer;
+  border: 0;
+}
+
+.primary {
+  background: #3db2f0;
+  color: #fff;
+}
+
+.primary:hover {
+  background: #2a9fe0;
+}
+
+.ghost {
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.ghost:hover {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .card {
+    animation: none;
+  }
+}
+
