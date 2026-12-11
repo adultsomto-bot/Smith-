@@ -92,6 +92,8 @@ export const db: Kysely<DB> = new Proxy({} as Kysely<DB>, {
   get(_target, prop) {
     const real = current() as unknown as Record<PropertyKey, unknown>;
     const value = real[prop];
+    // `fn` is a function that also carries helpers (fn.countAll, fn.sum ...); binding it would strip them.
+    if (prop === "fn") return value;
     return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(real) : value;
   },
 });
