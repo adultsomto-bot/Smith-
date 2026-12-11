@@ -296,6 +296,14 @@ const AssistantMessage = ({
           </div>
         ))}
 
+        {message.images && message.images.length > 0 && (
+          <div className={styles.shots}>
+            {message.images.map((img) => (
+              <ShotCard key={img.id} img={img} />
+            ))}
+          </div>
+        )}
+
         {message.sources && message.sources.length > 0 && (
           <div className={styles.sources}>
             <span className={styles.sourcesLabel}>Sources</span>
@@ -452,6 +460,24 @@ const AssistantMessage = ({
         )}
       </div>
     </div>
+  );
+};
+
+
+const ShotCard = ({ img }: { img: { id: string; dataUrl: string; caption: string } }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <figure className={`${styles.shot} ${open ? styles.shotOpen : ""}`}>
+      <button type="button" className={styles.shotButton} onClick={() => setOpen((v) => !v)} aria-label={open ? "Show smaller" : `Show the screenshot of ${img.caption} larger`}>
+        <img src={img.dataUrl} alt={`Screenshot of ${img.caption}`} className={styles.shotImg} />
+      </button>
+      <figcaption className={styles.shotCaption}>
+        <span>{img.caption}</span>
+        <a href={img.dataUrl} download={`${img.caption.replace(/[^a-z0-9]+/gi, "-").slice(0, 40) || "screenshot"}.jpg`}>
+          Save
+        </a>
+      </figcaption>
+    </figure>
   );
 };
 

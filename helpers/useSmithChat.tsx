@@ -129,6 +129,13 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
             flush();
             updateMessage(conversationId, assistantId, (m) => ({ ...m, sources: event.sources }));
             break;
+          case "image":
+            flush();
+            updateMessage(conversationId, assistantId, (m) => ({
+              ...m,
+              images: [...(m.images ?? []), { id: event.id, dataUrl: event.dataUrl, caption: event.caption, url: event.url }],
+            }));
+            break;
           case "memory":
             storeRef.current.addMemory(event.fact);
             updateMessage(conversationId, assistantId, (m) => ({

@@ -72,7 +72,7 @@ export async function handle(request: Request) {
       one(sql`select count(*)::int as n from app_events`),
     ]);
 
-    const rows = await db.selectFrom("appSettings").select(["key", "value"]).where("key", "in", ["cron.last", "vapidKeys"]).execute();
+    const rows = await db.selectFrom("appSettings").select(["key", "value"]).where("key", "in", ["cron.last", "vapidKeys", `browser:${new Date().toISOString().slice(0, 10)}:all`]).execute();
     let lastRunAt: number | null = null;
     let lastCron: string | null = null;
     try {
@@ -93,6 +93,11 @@ export async function handle(request: Request) {
       database: { sizeMb: Math.round((sizeBytes / 1024 / 1024) * 10) / 10, users, syncedChatUsers, savedMemoryUsers, watchedPages, pushDevices, events },
       cron: { lastRunAt, lastCron },
       email: { configured: !!getEnv("BREVO_API_KEY") && !!getEnv("EMAIL_FROM_ADDRESS") },
+      browser: {
+        configured: !!getEnv("CLOUDFLARE_ACCOUNT_ID") && !!getEnv("CLOUDFLARE_API_TOKEN"),
+        usedToday: Number(rows.find((r) => r.key.startsWith("browser:"))?.value ?? 0) || 0,
+        dailyCap: 60,
+      },
       pushKeysReady: rows.some((r) => r.key === "vapidKeys") || (!!getEnv("VAPID_PUBLIC_KEY") && !!getEnv("VAPID_PRIVATE_KEY")),
       checkedAt: Date.now(),
     };

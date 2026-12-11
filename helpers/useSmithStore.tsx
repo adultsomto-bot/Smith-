@@ -23,6 +23,8 @@ export type Message = {
   createdAt: number;
   attachments?: Attachment[];
   sources?: Source[];
+  /** Screenshots Smith took of websites. Kept on this device only. */
+  images?: { id: string; dataUrl: string; caption: string; url: string }[];
   status?: "streaming" | "done" | "error" | "stopped";
   phase?: "thinking" | "searching" | "writing" | "running" | "fetching";
   /** What Smith is looking up while phase is "fetching", e.g. "Checking the weather". */

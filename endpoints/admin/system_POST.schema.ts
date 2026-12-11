@@ -16,6 +16,7 @@ export interface SystemInfo {
   database: { sizeMb: number; users: number; syncedChatUsers: number; savedMemoryUsers: number; watchedPages: number; pushDevices: number; events: number };
   cron: { lastRunAt: number | null; lastCron: string | null };
   email: { configured: boolean };
+  browser: { configured: boolean; usedToday: number; dailyCap: number };
   pushKeysReady: boolean;
   checkedAt: number;
 }

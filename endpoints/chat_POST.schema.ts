@@ -42,6 +42,7 @@ export type ChatStreamEvent =
   | { type: "mode"; mode: "fast" | "deep" | "code" }
   | { type: "delta"; text: string }
   | { type: "sources"; sources: { url: string; title: string }[] }
+  | { type: "image"; id: string; dataUrl: string; caption: string; url: string }
   | { type: "memory"; fact: string }
   | { type: "done"; incomplete?: boolean }
   | { type: "error"; message: string; code?: string };

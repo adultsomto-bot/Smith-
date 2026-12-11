@@ -412,6 +412,7 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
               }
               const outcome = await runLiveTool(name, args, { userId: opts.userId });
               if (outcome.sources) addSources(outcome.sources);
+              for (const img of outcome.images ?? []) send({ type: "image", id: crypto.randomUUID(), dataUrl: img.dataUrl, caption: img.caption, url: img.url });
               return { functionResponse: { name, response: { result: serializeToolOutput(outcome.output) } } };
             }),
           );

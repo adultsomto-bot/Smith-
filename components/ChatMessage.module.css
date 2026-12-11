@@ -460,3 +460,63 @@
     animation: none;
   }
 }
+
+.shots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-3);
+  max-width: 100%;
+}
+
+.shot {
+  margin: 0;
+  max-width: 34rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.shotImg {
+  display: block;
+  width: 100%;
+  max-height: 28rem;
+  object-fit: cover;
+  object-position: top;
+}
+
+.shotCaption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+
+.shotCaption a {
+  color: var(--primary-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shotButton {
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+}
+
+.shotOpen {
+  max-width: 100%;
+}
+
+.shotOpen .shotImg {
+  max-height: none;
+  object-fit: contain;
+}
+
+.shotOpen .shotButton {
+  cursor: zoom-out;
+}

@@ -86,6 +86,17 @@ export const AdminSystem = () => {
           </li>
           <li className={styles.item}>
             <span className={styles.text}>
+              <strong>Browser for screenshots and JavaScript sites</strong>
+              <span>
+                {d.browser.configured
+                  ? `Connected. ${d.browser.usedToday} of ${d.browser.dailyCap} uses today. The token also needs the "Browser Run - Edit" permission.`
+                  : "Add CLOUDFLARE_ACCOUNT_ID and a CLOUDFLARE_API_TOKEN with the Browser Run - Edit permission."}
+              </span>
+            </span>
+            <span className={`${styles.pill} ${d.browser.configured ? styles.ok : styles.warn}`}>{d.browser.configured ? "Connected" : "Off"}</span>
+          </li>
+          <li className={styles.item}>
+            <span className={styles.text}>
               <strong>Notification keys</strong>
               <span>{d.pushKeysReady ? "Created." : "Created automatically the first time someone turns notifications on."}</span>
             </span>

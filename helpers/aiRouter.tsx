@@ -729,6 +729,7 @@ function compatResponse(args: {
               } else if (isLiveTool(c.name)) {
                 const outcome = await runLiveTool(c.name, parsed, { userId: args.userId });
                 if (outcome.sources) addSources(outcome.sources);
+                for (const img of outcome.images ?? []) send({ type: "image", id: crypto.randomUUID(), dataUrl: img.dataUrl, caption: img.caption, url: img.url });
                 output = serializeToolOutput(outcome.output);
               } else {
                 output = JSON.stringify({ error: "That tool is not available." });
