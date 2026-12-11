@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Cpu, ExternalLink, Inbox, LayoutDashboard, LogOut, RefreshCw, Settings2, ShieldOff, Smartphone, ThumbsUp, Users } from "lucide-react";
+import { Activity, BellRing, Cpu, ExternalLink, Inbox, LayoutDashboard, LogOut, RefreshCw, Settings2, ShieldOff, Smartphone, ThumbsUp, Users } from "lucide-react";
 import { useAuth } from "../helpers/useAuth";
 import { useInstallApp } from "../helpers/useInstallApp";
 import { adminStats } from "../endpoints/admin_POST.schema";
@@ -19,10 +19,11 @@ import { AdminFeedback } from "../components/AdminFeedback";
 import { AdminNotifications } from "../components/AdminNotifications";
 import { AdminInbox } from "../components/AdminInbox";
 import { AdminAi } from "../components/AdminAi";
+import { AdminSystem } from "../components/AdminSystem";
 import { toast } from "../helpers/toast";
 import styles from "./admin.module.css";
 
-type TabId = "overview" | "activity" | "users" | "feedback" | "inbox" | "ai" | "controls";
+type TabId = "overview" | "activity" | "users" | "feedback" | "inbox" | "ai" | "push" | "controls";
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "overview", label: "Overview", icon: <LayoutDashboard size={19} /> },
@@ -31,6 +32,7 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "feedback", label: "Feedback", icon: <ThumbsUp size={19} /> },
   { id: "inbox", label: "Inbox", icon: <Inbox size={19} /> },
   { id: "ai", label: "AI", icon: <Cpu size={19} /> },
+  { id: "push", label: "Alerts", icon: <BellRing size={19} /> },
   { id: "controls", label: "Controls", icon: <Settings2 size={19} /> },
 ];
 
@@ -150,6 +152,7 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
             {tab === "feedback" && "Feedback"}
             {tab === "inbox" && "Inbox"}
             {tab === "ai" && "AI providers"}
+            {tab === "push" && "Notifications"}
             {tab === "controls" && "Controls"}
           </h1>
           <p className={styles.hello}>Hello, {user.displayName.split(" ")[0]}. Here is how Smith is doing.</p>
@@ -161,9 +164,10 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
         {tab === "feedback" && <AdminFeedback />}
         {tab === "inbox" && <AdminInbox />}
         {tab === "ai" && <AdminAi />}
+        {tab === "push" && <AdminNotifications />}
         {tab === "controls" && (
           <>
-            <AdminNotifications />
+            <AdminSystem />
             <AdminControls />
           </>
         )}

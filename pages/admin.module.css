@@ -60,7 +60,7 @@
   bottom: 0;
   z-index: var(--z-nav-sticky);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
   background: var(--card);
   border-top: 1px solid var(--border);
@@ -163,7 +163,7 @@
   width: 100%;
   max-width: 76rem;
   margin: 0 auto;
-  padding: var(--spacing-6) var(--spacing-4) calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  padding: var(--spacing-6) var(--spacing-4) calc(9rem + env(safe-area-inset-bottom, 0px));
 }
 
 .heading {

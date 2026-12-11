@@ -3,6 +3,10 @@ import superjson from "superjson";
 
 export const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("stats") }),
+  /** Sends the next batches of a notification that is still going out. */
+  z.object({ op: z.literal("continue") }),
+  /** Sends a test notification to this admin's own devices only, and reports what the push service answered. */
+  z.object({ op: z.literal("test") }),
   z.object({
     op: z.literal("broadcast"),
     title: z.string().trim().min(1, "Add a title").max(60, "Keep the title under 60 characters"),
@@ -23,6 +27,17 @@ export interface BroadcastResult {
   sent: number;
   failed: number;
   removed: number;
+  /** True while more phones are still waiting for the notification. */
+  pending: boolean;
+  /** How many phones the notification is going to in total. */
+  total: number;
+}
+
+export interface TestResult {
+  devices: number;
+  delivered: number;
+  /** One line per device, written in plain words. */
+  lines: string[];
 }
 
 async function call<T>(body: InputType): Promise<T> {
@@ -50,3 +65,9 @@ export const adminPushStats = () => call<PushStats>({ op: "stats" });
 /** Sends one custom notification to every phone that turned notifications on. */
 export const adminBroadcast = (title: string, body: string) => call<BroadcastResult>({ op: "broadcast", title, body });
 
+
+/** Carries on sending a notification that did not fit in one go. */
+export const adminContinue = () => call<BroadcastResult>({ op: "continue" });
+
+/** Sends a test to the admin's own devices only. */
+export const adminTestPush = () => call<TestResult>({ op: "test" });

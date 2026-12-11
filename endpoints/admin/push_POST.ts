@@ -3,7 +3,27 @@ import { sql } from "kysely";
 import { db } from "../../helpers/db";
 import { enqueuePushJob, countDevices, processPushQueue } from "../../helpers/pushQueue";
 import { getServerUserSession } from "../../helpers/getServerUserSession";
-import { schema, type BroadcastResult, type PushStats } from "./push_POST.schema";
+import { sendPushNotifications } from "../../helpers/webPush";
+import { schema, type BroadcastResult, type PushStats, type TestResult } from "./push_POST.schema";
+
+/** Cloudflare's free plan allows about 50 outgoing calls per request, so two batches of 20 fit in one. */
+const BATCHES_PER_CALL = 2;
+
+async function drain() {
+  let sent = 0;
+  let failed = 0;
+  let removed = 0;
+  let pending = false;
+  for (let i = 0; i < BATCHES_PER_CALL; i++) {
+    const step = await processPushQueue();
+    sent += step.sent;
+    failed += step.failed;
+    removed += step.removed;
+    pending = step.pending;
+    if (!step.processed || !step.pending) break;
+  }
+  return { sent, failed, removed, pending };
+}
 
 const MIN_GAP_MS = 60_000;
 
@@ -13,9 +33,11 @@ function json(body: unknown, status = 200) {
 
 // Owner-only: notification numbers and a one-off message to every phone that turned notifications on.
 export async function handle(request: Request) {
+  let adminId = 0;
   try {
     const { user } = await getServerUserSession(request);
     if (user.role !== "admin") return json({ message: "Admins only." }, 403);
+    adminId = user.id;
   } catch {
     return json({ message: "Please sign in." }, 401);
   }
@@ -58,6 +80,41 @@ export async function handle(request: Request) {
       return json(out);
     }
 
+    if (input.op === "continue") {
+      const step = await drain();
+      const total = await countDevices("all");
+      const out: BroadcastResult = { ...step, total };
+      return json(out);
+    }
+
+    if (input.op === "test") {
+      const subs = await db.selectFrom("pushSubscriptions").select(["id", "subscription"]).where("userId", "=", adminId).limit(10).execute();
+      if (subs.length === 0) {
+        const none: TestResult = { devices: 0, delivered: 0, lines: ["This account has no device with notifications turned on yet. Tap “Turn on notifications on this device” first."] };
+        return json(none);
+      }
+      const results = await sendPushNotifications(subs.map((s) => s.subscription), {
+        title: "Smith test",
+        body: "If you can read this, notifications work.",
+        url: "/admin",
+        icon: "/icons/smith-icon-512.png",
+        tag: `test-${Date.now()}`,
+        ttl: 300,
+        urgency: "high",
+      });
+      const gone = subs.filter((_, i) => results[i]?.gone).map((s) => s.id);
+      if (gone.length) await db.deleteFrom("pushSubscriptions").where("id", "in", gone).execute();
+      const lines = results.map((r, i) =>
+        r.success
+          ? `Device ${i + 1}: delivered to the push service (status ${r.status}).`
+          : r.gone
+            ? `Device ${i + 1}: that notification subscription has expired, so it was removed. Turn notifications on again.`
+            : `Device ${i + 1}: the push service refused it (status ${r.status ?? "no answer"}). Turn notifications off and on again on that device.`,
+      );
+      const out: TestResult = { devices: subs.length, delivered: results.filter((r) => r.success).length, lines };
+      return json(out);
+    }
+
     // Broadcast: at most one a minute, so a double tap cannot send twice.
     const last = await db.selectFrom("appSettings").select("value").where("key", "=", "lastBroadcastAt").executeTakeFirst();
     if (last && Date.now() - Number(last.value) < MIN_GAP_MS) {
@@ -69,8 +126,8 @@ export async function handle(request: Request) {
       .onConflict((oc) => oc.column("key").doUpdateSet({ value: String(Date.now()), updatedAt: sql`now()` }))
       .execute();
 
-    // Phones are reached in small batches. The first batch goes out right now, the rest
-    // follow on the Worker's hourly queue run (worker/index.ts).
+    // Phones are reached in small batches. The first batches go out right now; the dashboard keeps asking for the
+    // rest ("continue") until everyone has it. The cron trigger also finishes any job left over.
     const devices = await countDevices("all");
     await enqueuePushJob({
       id: `broadcast-${Date.now()}`,
@@ -85,12 +142,8 @@ export async function handle(request: Request) {
         urgency: "normal",
       },
     });
-    await processPushQueue();
-    const sent = devices;
-    const failed = 0;
-    const gone: number[] = [];
-
-    const out: BroadcastResult = { sent, failed, removed: gone.length };
+    const step = await drain();
+    const out: BroadcastResult = { ...step, total: devices };
     return json(out);
   } catch (err) {
     console.error("admin push failed", err);

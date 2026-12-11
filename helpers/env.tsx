@@ -11,3 +11,11 @@ export function getEnv(name: string): string | undefined {
   const value = current[name];
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
+
+/** The names (never the values) of the string secrets and variables set on the Worker. */
+export function listEnvNames(): string[] {
+  return Object.entries(current)
+    .filter(([, v]) => typeof v === "string")
+    .map(([k]) => k)
+    .sort();
+}

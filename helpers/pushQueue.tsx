@@ -61,10 +61,14 @@ export async function countDevices(devices: PushJob["devices"]): Promise<number>
 }
 
 /** Sends the next batch of the oldest unfinished job. Returns true when a batch was processed. */
-export async function processPushQueue(): Promise<boolean> {
+export type QueueStep = { processed: boolean; sent: number; failed: number; removed: number; pending: boolean };
+
+export async function processPushQueue(): Promise<QueueStep> {
   const jobs = await loadJobs();
   const job = jobs[0];
-  if (!job) return false;
+  if (!job) return { processed: false, sent: 0, failed: 0, removed: 0, pending: false };
+  let stepSent = 0;
+  let stepFailed = 0;
 
   let q = db
     .selectFrom("pushSubscriptions as p")
@@ -87,9 +91,11 @@ export async function processPushQueue(): Promise<boolean> {
     );
     results.forEach((r, i) => {
       if (r.success) {
+        stepSent++;
         job.sent++;
         ok.push(batch[i].id);
       } else {
+        stepFailed++;
         job.failed++;
         if (r.gone) gone.push(batch[i].id);
       }
@@ -119,5 +125,5 @@ export async function processPushQueue(): Promise<boolean> {
     jobs.shift();
   }
   await saveJobs(jobs);
-  return true;
+  return { processed: true, sent: stepSent, failed: stepFailed, removed: gone.length, pending: jobs.length > 0 };
 }

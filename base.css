@@ -3,6 +3,61 @@
 @import url(https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&display=swap);
 @import url(https://fonts.googleapis.com/css2?family=Caveat&display=swap);
 
+/* Page reset. The app was designed on Floot, which applied this reset itself; on Cloudflare nothing does, which left an
+   8px page margin and content-box widths. That made the page off-centre and slide sideways. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  /* The page only moves up and down. Code blocks, tabs and other scrollers still scroll sideways on their own. */
+  touch-action: pan-y pinch-zoom;
+}
+
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  font-family: var(--font-family-base);
+  color: var(--foreground);
+  background: var(--background);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: center;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+ul {
+  list-style: none;
+}
+
 :root {
   /* Overlay layers */
   --z-overlay: 400;

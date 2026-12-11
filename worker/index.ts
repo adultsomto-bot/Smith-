@@ -61,6 +61,11 @@ export default {
     ctx.waitUntil(
       runWithDatabase(env.DATABASE_URL, async () => {
         try {
+          await db
+            .insertInto("appSettings")
+            .values({ key: "cron.last", value: JSON.stringify({ at: Date.now(), cron: event.cron }) })
+            .onConflict((oc) => oc.column("key").doUpdateSet({ value: JSON.stringify({ at: Date.now(), cron: event.cron }) }))
+            .execute();
           if (event.cron.startsWith("30 ")) {
             const row = await db.selectFrom("appSettings").select("value").where("key", "=", "pushCronKey").executeTakeFirst();
             if (row) {
