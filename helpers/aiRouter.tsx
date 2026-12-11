@@ -353,15 +353,15 @@ async function healthCounts(fresh = false): Promise<Map<string, Health>> {
   const map = new Map<string, Health>();
   try {
     const since = new Date(Date.now() - 60 * 60_000);
-    const rows = await sql<{ provider: string; ok: number; fail: number; avg_ms: number | null }>`
+    const rows = await sql<{ provider: string; ok: number; fail: number; avgms: number | null }>`
       select provider,
         count(*) filter (where ok)::int as ok,
         count(*) filter (where not ok)::int as fail,
-        avg(latency_ms) filter (where ok)::float as avg_ms
+        avg(latency_ms) filter (where ok)::float as avgms
       from ai_events
       where created_at >= ${since} and routing <> 'test' and status is not null
       group by provider`.execute(db);
-    for (const r of rows.rows) map.set(r.provider, { ok: r.ok, fail: r.fail, avgMs: Math.round(r.avg_ms ?? 0) });
+    for (const r of rows.rows) map.set(r.provider, { ok: r.ok, fail: r.fail, avgMs: Math.round(r.avgms ?? 0) });
   } catch (err) {
     console.error("ai health read failed", err);
   }

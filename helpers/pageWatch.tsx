@@ -33,9 +33,9 @@ export type WatchAction = "add" | "list" | "remove";
 export async function manageWatch(userId: number, action: WatchAction, url: string, label: string, watchFor: string): Promise<unknown> {
   await ensureSchema();
   if (action === "list") {
-    const rows = await sql<{ id: number; url: string; label: string; watch_for: string; last_checked_at: string | null; last_changed_at: string | null }>`
-      select id, url, label, watch_for, last_checked_at, last_changed_at from page_watches where user_id = ${userId} order by id`.execute(db);
-    return { watching: rows.rows.map((r) => ({ id: r.id, url: r.url, label: r.label, looking_for: r.watch_for, last_checked: r.last_checked_at, last_changed: r.last_changed_at })) };
+    const rows = await sql<{ id: number; url: string; label: string; watchfor: string; lastcheckedat: string | null; lastchangedat: string | null }>`
+      select id, url, label, watch_for as watchfor, last_checked_at as lastcheckedat, last_changed_at as lastchangedat from page_watches where user_id = ${userId} order by id`.execute(db);
+    return { watching: rows.rows.map((r) => ({ id: r.id, url: r.url, label: r.label, looking_for: r.watchfor, last_checked: r.lastcheckedat, last_changed: r.lastchangedat })) };
   }
   if (action === "remove") {
     const res = await sql`delete from page_watches where user_id = ${userId} and (url = ${url} or label = ${label || "\u0000"})`.execute(db);
@@ -59,20 +59,20 @@ export async function manageWatch(userId: number, action: WatchAction, url: stri
 /** Called by the cron trigger. Checks the watches that have waited longest. */
 export async function checkWatches(): Promise<void> {
   await ensureSchema();
-  const due = await sql<{ id: number; user_id: number; url: string; label: string; watch_for: string; last_hash: string | null; fail_count: number }>`
-    select id, user_id, url, label, watch_for, last_hash, fail_count from page_watches
+  const due = await sql<{ id: number; userid: number; url: string; label: string; watchfor: string; lasthash: string | null; failcount: number }>`
+    select id, user_id as userid, url, label, watch_for as watchfor, last_hash as lasthash, fail_count as failcount from page_watches
     where last_checked_at is null or last_checked_at < now() - interval '2 hours'
     order by last_checked_at asc nulls first limit ${PER_RUN}`.execute(db);
 
   for (const w of due.rows) {
     try {
       const snap = await snapshot(w.url);
-      if (w.last_hash && snap.hash !== w.last_hash) {
-        const terms = w.watch_for.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
+      if (w.lasthash && snap.hash !== w.lasthash) {
+        const terms = w.watchfor.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
         const hit = terms.find((t) => snap.text.toLowerCase().includes(t));
         // With a keyword to look for, only tell the person when it appears; otherwise any change counts.
         if (terms.length === 0 || hit) {
-          const subs = await db.selectFrom("pushSubscriptions").select(["id", "subscription"]).where("userId", "=", w.user_id).limit(5).execute();
+          const subs = await db.selectFrom("pushSubscriptions").select(["id", "subscription"]).where("userId", "=", w.userid).limit(5).execute();
           if (subs.length) {
             const results = await sendPushNotifications(subs.map((x) => x.subscription), {
               title: "Smith spotted a change",
@@ -93,7 +93,7 @@ export async function checkWatches(): Promise<void> {
     } catch (err) {
       console.error("watch check failed", w.url, err);
       // Give up on a page that keeps failing (removed or blocked), so it doesn't waste the free allowance.
-      if (w.fail_count >= 6) await sql`delete from page_watches where id = ${w.id}`.execute(db);
+      if (w.failcount >= 6) await sql`delete from page_watches where id = ${w.id}`.execute(db);
       else await sql`update page_watches set fail_count = fail_count + 1, last_checked_at = now() where id = ${w.id}`.execute(db);
     }
   }

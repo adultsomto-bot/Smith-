@@ -83,7 +83,7 @@ export const AdminNotifications = () => {
 
   return (
     <div className={styles.stack}>
-      {stats.isError && !s && <ErrorNote message="Couldn't load notification numbers." onRetry={() => void stats.refetch()} />}
+      {stats.isError && !s && <ErrorNote message={stats.error instanceof Error && stats.error.message ? `Couldn't load notification numbers: ${stats.error.message}` : "Couldn't load notification numbers."} onRetry={() => void stats.refetch()} />}
       {!s && !stats.isError && <LoadingBlock label="Loading notifications…" />}
 
       {s && (
@@ -124,7 +124,7 @@ export const AdminNotifications = () => {
         </div>
       </AdminCard>
 
-      <AdminCard title="Send a notification now" subtitle="Goes to every phone that turned notifications on. One a minute at most.">
+      <AdminCard title="Send a notification now" subtitle="Goes to every phone that turned notifications on. One every few seconds at most.">
         <div className={styles.form}>
           <Input
             value={title}

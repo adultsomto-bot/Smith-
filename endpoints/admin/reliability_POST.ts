@@ -8,10 +8,10 @@ const json = (body: unknown, status = 200) =>
   new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 async function window(since: Date) {
-  const r = await sql<{ attempts: number; failed: number; no_answer: number; p50: number | null; p95: number | null }>`
+  const r = await sql<{ attempts: number; failed: number; noanswer: number; p50: number | null; p95: number | null }>`
     select count(*)::int as attempts,
       count(*) filter (where not ok)::int as failed,
-      count(*) filter (where provider = 'none')::int as no_answer,
+      count(*) filter (where provider = 'none')::int as noanswer,
       (percentile_cont(0.5) within group (order by latency_ms) filter (where ok and latency_ms is not null))::float as p50,
       (percentile_cont(0.95) within group (order by latency_ms) filter (where ok and latency_ms is not null))::float as p95
     from ai_events
@@ -20,7 +20,7 @@ async function window(since: Date) {
   return {
     attempts: x?.attempts ?? 0,
     failed: x?.failed ?? 0,
-    noAnswer: x?.no_answer ?? 0,
+    noAnswer: x?.noanswer ?? 0,
     p50Ms: x?.p50 == null ? null : Math.round(x.p50),
     p95Ms: x?.p95 == null ? null : Math.round(x.p95),
   };
@@ -40,11 +40,11 @@ export async function handle(request: Request) {
     const [day, week, hours, kinds, slow, fails] = await Promise.all([
       window(dayAgo),
       window(weekAgo),
-      sql<{ hour: Date; attempts: number; failed: number; avg_ms: number | null }>`
+      sql<{ hour: Date; attempts: number; failed: number; avgms: number | null }>`
         select date_trunc('hour', created_at) as hour,
           count(*)::int as attempts,
           count(*) filter (where not ok)::int as failed,
-          (avg(latency_ms) filter (where ok))::float as avg_ms
+          (avg(latency_ms) filter (where ok))::float as avgms
         from ai_events
         where created_at >= ${dayAgo} and routing <> 'test' and status is not null
         group by 1 order by 1`.execute(db),
@@ -53,13 +53,13 @@ export async function handle(request: Request) {
         from ai_events
         where created_at >= ${weekAgo} and not ok and routing <> 'test' and status is not null
         group by 1 order by n desc limit 8`.execute(db),
-      sql<{ provider: string; model: string; task: string; latency_ms: number; created_at: Date }>`
-        select provider, model, task, latency_ms, created_at
+      sql<{ provider: string; model: string; task: string; latencyms: number; createdat: Date }>`
+        select provider, model, task, latency_ms as latencyms, created_at as createdat
         from ai_events
         where created_at >= ${dayAgo} and ok and latency_ms is not null and routing <> 'test'
         order by latency_ms desc limit 6`.execute(db),
-      sql<{ provider: string; model: string; status: number | null; error_kind: string | null; created_at: Date }>`
-        select provider, model, status, error_kind, created_at
+      sql<{ provider: string; model: string; status: number | null; errorkind: string | null; createdat: Date }>`
+        select provider, model, status, error_kind as errorkind, created_at as createdat
         from ai_events
         where created_at >= ${weekAgo} and not ok and routing <> 'test' and status is not null
         order by created_at desc limit 8`.execute(db),
@@ -68,10 +68,10 @@ export async function handle(request: Request) {
     const out: ReliabilityInfo = {
       day,
       week,
-      hours: hours.rows.map((h) => ({ hour: new Date(h.hour).toISOString(), attempts: h.attempts, failed: h.failed, avgMs: h.avg_ms == null ? null : Math.round(h.avg_ms) })),
+      hours: hours.rows.map((h) => ({ hour: new Date(h.hour).toISOString(), attempts: h.attempts, failed: h.failed, avgMs: h.avgms == null ? null : Math.round(h.avgms) })),
       errorKinds: kinds.rows.map((k) => ({ kind: k.kind ?? "unknown", count: k.n })),
-      slowest: slow.rows.map((r) => ({ provider: r.provider, model: r.model, task: r.task, ms: r.latency_ms, at: new Date(r.created_at).toISOString() })),
-      recentFailures: fails.rows.map((r) => ({ provider: r.provider, model: r.model, status: r.status, kind: r.error_kind, at: new Date(r.created_at).toISOString() })),
+      slowest: slow.rows.map((r) => ({ provider: r.provider, model: r.model, task: r.task, ms: r.latencyms, at: new Date(r.createdat).toISOString() })),
+      recentFailures: fails.rows.map((r) => ({ provider: r.provider, model: r.model, status: r.status, kind: r.errorkind, at: new Date(r.createdat).toISOString() })),
       checkedAt: Date.now(),
     };
     return json(out);

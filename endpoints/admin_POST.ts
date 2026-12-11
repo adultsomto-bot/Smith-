@@ -415,14 +415,14 @@ async function listUsers(input: {
   if (ids.length > 0) {
     try {
       const list = sql.join(ids);
-      const u = await sql<{ user_id: number; today: number; week: number }>`
-        select user_id,
+      const u = await sql<{ userid: number; today: number; week: number }>`
+        select user_id as userid,
           count(*) filter (where created_at >= ${startOfDayUtc()})::int as today,
           count(*)::int as week
         from app_events
         where kind = 'message' and created_at >= ${weekAgo} and user_id in (${list})
         group by user_id`.execute(db);
-      for (const r of u.rows) usage.set(r.user_id, { today: r.today, week: r.week });
+      for (const r of u.rows) usage.set(r.userid, { today: r.today, week: r.week });
     } catch (err) {
       console.error("user usage read failed", err);
     }
