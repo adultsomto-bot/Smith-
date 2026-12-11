@@ -71,3 +71,18 @@ export const adminContinue = () => call<BroadcastResult>({ op: "continue" });
 
 /** Sends a test to the admin's own devices only. */
 export const adminTestPush = () => call<TestResult>({ op: "test" });
+
+/** Sends one notification to everyone and keeps going until every phone has it. Returns how many were reached. */
+export async function adminBroadcastAll(title: string, body: string, onProgress?: (sent: number, total: number) => void) {
+  let r = await adminBroadcast(title, body);
+  let sent = r.sent;
+  let failed = r.failed;
+  onProgress?.(sent, r.total);
+  for (let i = 0; r.pending && i < 200; i++) {
+    r = await adminContinue();
+    sent += r.sent;
+    failed += r.failed;
+    onProgress?.(sent, r.total);
+  }
+  return { sent, failed, total: r.total };
+}

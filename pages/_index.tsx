@@ -59,7 +59,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 interface SmithAppProps {
   user: User;
-  announcement: { text: string; tone: "info" | "success" | "warning" } | null;
+  announcement: { text: string; tone: "info" | "success" | "warning"; link: string; linkLabel: string } | null;
   onLogout: () => void;
 }
 
@@ -496,7 +496,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
 
         <main className={styles.main}>
           <OfflineBar />
-          {announcement && <AnnouncementBar text={announcement.text} tone={announcement.tone} />}
+          {announcement && <AnnouncementBar text={announcement.text} tone={announcement.tone} link={announcement.link} linkLabel={announcement.linkLabel} />}
           {push.canPrompt && store.ready && (
             <PushPrompt busy={push.busy} onEnable={() => void push.enable()} onClose={push.dismiss} />
           )}
@@ -796,7 +796,7 @@ export default function IndexPage() {
   }
 
   const announcement =
-    config && config.announcement.trim() ? { text: config.announcement.trim(), tone: config.announcementTone } : null;
+    config && config.announcement.trim() ? { text: config.announcement.trim(), tone: config.announcementTone, link: config.announcementLink, linkLabel: config.announcementLinkLabel } : null;
 
   return <SmithApp key={user.id} user={user} announcement={announcement} onLogout={handleLogout} />;
 }

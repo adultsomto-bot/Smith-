@@ -1,6 +1,8 @@
 import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../helpers/db";
+import { ensureSchema } from "../helpers/ensureSchema";
+import { startOfDayUtc } from "../helpers/usageTracking";
 import { getServerUserSession, AccountSuspendedError } from "../helpers/getServerUserSession";
 import { generatePasswordHash } from "../helpers/generatePasswordHash";
 import { getAppSettings, saveAppSettings } from "../helpers/appSettings";
@@ -358,7 +360,7 @@ async function activity(offset: number, dayOffset: number): Promise<AdminActivit
 async function listUsers(input: {
   search: string;
   filter: "all" | "admin" | "suspended" | "new";
-  sort: "newest" | "active" | "messages" | "name";
+  sort: "newest" | "active" | "messages" | "today" | "name";
   page: number;
 }): Promise<AdminUsersResult> {
   const term = input.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -393,6 +395,10 @@ async function listUsers(input: {
   ]);
   if (input.sort === "active") rowsQuery = rowsQuery.orderBy(sql`last_seen_at desc nulls last`).orderBy("id", "desc");
   else if (input.sort === "messages") rowsQuery = rowsQuery.orderBy("messageCount", "desc").orderBy("id", "desc");
+  else if (input.sort === "today")
+    rowsQuery = rowsQuery
+      .orderBy(sql`(select count(*) from app_events e where e.user_id = users.id and e.kind = 'message' and e.created_at >= ${startOfDayUtc()})`, "desc")
+      .orderBy("id", "desc");
   else if (input.sort === "name") rowsQuery = rowsQuery.orderBy(sql`lower(display_name)`).orderBy("id");
   else rowsQuery = rowsQuery.orderBy("createdAt", "desc").orderBy("id", "desc");
 
@@ -401,8 +407,35 @@ async function listUsers(input: {
     .offset((input.page - 1) * PAGE_SIZE)
     .execute();
 
+  // Usage this week and today, and any personal limit, for just the people on this page.
+  const ids = users.map((u) => u.id);
+  const usage = new Map<number, { today: number; week: number }>();
+  const limits = new Map<number, number | null>();
+  if (ids.length > 0) {
+    await ensureSchema();
+    const list = sql.join(ids);
+    const [u, l] = await Promise.all([
+      sql<{ user_id: number; today: number; week: number }>`
+        select user_id,
+          count(*) filter (where created_at >= ${startOfDayUtc()})::int as today,
+          count(*)::int as week
+        from app_events
+        where kind = 'message' and created_at >= ${weekAgo} and user_id in (${list})
+        group by user_id`.execute(db),
+      sql<{ id: number; v: number | null }>`select id, daily_limit_override as v from users where id in (${list})`.execute(db),
+    ]);
+    for (const r of u.rows) usage.set(r.user_id, { today: r.today, week: r.week });
+    for (const r of l.rows) limits.set(r.id, r.v);
+  }
+
   return {
-    users: users.map<AdminUserRow>((r) => ({ ...r, createdAt: r.createdAt ?? null })),
+    users: users.map<AdminUserRow>((r) => ({
+      ...r,
+      createdAt: r.createdAt ?? null,
+      messagesToday: usage.get(r.id)?.today ?? 0,
+      messages7: usage.get(r.id)?.week ?? 0,
+      dailyLimit: limits.get(r.id) ?? null,
+    })),
     total: Number(countRow?.n ?? 0),
     page: input.page,
     pageSize: PAGE_SIZE,
@@ -505,6 +538,12 @@ export async function handle(request: Request) {
           case "unsuspend":
             await db.updateTable("users").set({ suspendedAt: null }).where("id", "=", target.id).execute();
             break;
+          case "set_limit": {
+            await ensureSchema();
+            const value = input.limit ?? null;
+            await sql`update users set daily_limit_override = ${value} where id = ${target.id}`.execute(db);
+            break;
+          }
           case "make_admin":
             await db.updateTable("users").set({ role: "admin" }).where("id", "=", target.id).execute();
             break;

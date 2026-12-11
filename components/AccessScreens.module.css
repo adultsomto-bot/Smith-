@@ -147,3 +147,10 @@
   }
 }
 
+
+.barLink {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}

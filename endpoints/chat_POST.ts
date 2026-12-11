@@ -178,7 +178,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | typeof TIM
 
 import { getServerUserSession, AccountSuspendedError } from "../helpers/getServerUserSession";
 import { getAppSettings } from "../helpers/appSettings";
-import { countMessagesToday, logMessage } from "../helpers/usageTracking";
+import { countMessagesToday, getDailyLimitOverride, logMessage } from "../helpers/usageTracking";
+import { logChatFailure } from "../helpers/aiRouter";
 
 /** Smith answers with exactly this token when told not to reply; the app shows nothing for it. */
 const NO_REPLY_RULE =
@@ -292,11 +293,13 @@ async function handleChat(request: Request) {
     if (appSettings.maintenanceMode) {
       return errorResponse(appSettings.maintenanceMessage, 503, "MAINTENANCE");
     }
-    if (appSettings.dailyMessageLimit > 0) {
+    const personal = await getDailyLimitOverride(account.id);
+    const dailyLimit = personal ?? appSettings.dailyMessageLimit;
+    if (dailyLimit > 0) {
       const used = await countMessagesToday(account.id);
-      if (used >= appSettings.dailyMessageLimit) {
+      if (used >= dailyLimit) {
         return errorResponse(
-          `You've used your ${appSettings.dailyMessageLimit} messages for today. Your limit resets at midnight (UTC).`,
+          `You've used your ${dailyLimit} messages for today. Your limit resets at midnight (UTC).`,
           429,
           "DAILY_LIMIT",
         );
@@ -430,6 +433,7 @@ async function handleChat(request: Request) {
   }
 
   // Every free provider was tried (or none is connected). There is no paid fallback.
+  logChatFailure(account.id, task, geminiTried);
   return errorResponse(
     geminiTried
       ? "Smith is very busy right now and needs a short rest. Please try again in a minute."

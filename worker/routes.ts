@@ -3,6 +3,7 @@ type Handler = { handle: (request: Request) => Promise<Response> | Response };
 export const routes: Record<string, () => Promise<Handler>> = {
   "POST /_api/admin/ai": () => import("../endpoints/admin/ai_POST"),
   "POST /_api/admin/push": () => import("../endpoints/admin/push_POST"),
+  "POST /_api/admin/reliability": () => import("../endpoints/admin/reliability_POST"),
   "POST /_api/admin/system": () => import("../endpoints/admin/system_POST"),
   "POST /_api/admin": () => import("../endpoints/admin_POST"),
   "POST /_api/app/open": () => import("../endpoints/app/open_POST"),

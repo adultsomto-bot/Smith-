@@ -163,7 +163,12 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
         {tab === "users" && <AdminUsers meId={user.id} />}
         {tab === "feedback" && <AdminFeedback />}
         {tab === "inbox" && <AdminInbox />}
-        {tab === "ai" && <AdminAi />}
+        {tab === "ai" && (
+          <>
+            <AdminReliability />
+            <AdminAi />
+          </>
+        )}
         {tab === "push" && <AdminNotifications />}
         {tab === "controls" && (
           <>

@@ -179,3 +179,5 @@ create table if not exists login_devices (
   first_seen_at timestamptz not null default now(),
   primary key (user_id, device_hash)
 );
+
+alter table users add column if not exists daily_limit_override integer;

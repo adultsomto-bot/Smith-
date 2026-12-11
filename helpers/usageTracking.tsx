@@ -25,6 +25,22 @@ export async function countMessagesToday(userId: number): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
+/**
+ * A personal daily limit the owner set for one person (null means "use the normal limit", 0 means no limit).
+ * Never throws: if the lookup fails, everyone simply falls back to the normal limit.
+ */
+export async function getDailyLimitOverride(userId: number): Promise<number | null> {
+  try {
+    const { ensureSchema } = await import("./ensureSchema");
+    await ensureSchema();
+    const r = await sql<{ v: number | null }>`select daily_limit_override as v from users where id = ${userId}`.execute(db);
+    const v = r.rows[0]?.v;
+    return typeof v === "number" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export const QUICK_ACTIONS = ["shorter", "simpler", "detailed", "translate", "continue", "voice"] as const;
 export type QuickAction = (typeof QUICK_ACTIONS)[number];
 

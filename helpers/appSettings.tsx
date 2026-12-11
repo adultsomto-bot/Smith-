@@ -12,6 +12,11 @@ export interface AppSettingsValues {
   /** A banner shown at the top of Smith. Empty text hides it. */
   announcement: string;
   announcementTone: "info" | "success" | "warning";
+  /** An optional button on the banner. */
+  announcementLink: string;
+  announcementLinkLabel: string;
+  /** The banner hides itself at this time (milliseconds). 0 means it stays until removed. */
+  announcementExpiresAt: number;
   /** When false the Create account tab is closed. */
   signupsOpen: boolean;
   /** Messages one person can send per day (0 means no limit). */
@@ -28,6 +33,9 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   maintenanceMessage: "Smith is getting an upgrade. Please check back in a few minutes.",
   announcement: "",
   announcementTone: "info",
+  announcementLink: "",
+  announcementLinkLabel: "",
+  announcementExpiresAt: 0,
   signupsOpen: true,
   dailyMessageLimit: 0,
   webSearchEnabled: true,
@@ -51,6 +59,9 @@ function coerce(raw: Record<string, string>): AppSettingsValues {
     maintenanceMessage: text("maintenanceMessage", d.maintenanceMessage, 300),
     announcement: text("announcement", d.announcement, 400),
     announcementTone: TONES.includes(tone) ? tone : d.announcementTone,
+    announcementLink: text("announcementLink", d.announcementLink, 300),
+    announcementLinkLabel: text("announcementLinkLabel", d.announcementLinkLabel, 30),
+    announcementExpiresAt: Number.isFinite(Number(raw.announcementExpiresAt)) ? Math.max(0, Math.floor(Number(raw.announcementExpiresAt))) : 0,
     signupsOpen: bool("signupsOpen", d.signupsOpen),
     dailyMessageLimit: Number.isFinite(limit) ? Math.max(0, Math.min(10000, Math.floor(limit))) : 0,
     webSearchEnabled: bool("webSearchEnabled", d.webSearchEnabled),
@@ -106,8 +117,12 @@ export function publicSettings(s: AppSettingsValues) {
   return {
     maintenanceMode: s.maintenanceMode,
     maintenanceMessage: s.maintenanceMessage,
-    announcement: s.announcement,
+    // An announcement past its end time is simply not sent to anyone.
+    announcement: s.announcementExpiresAt > 0 && Date.now() > s.announcementExpiresAt ? "" : s.announcement,
     announcementTone: s.announcementTone,
+    // Only web addresses or in-app paths can be linked, never scripts.
+    announcementLink: /^(https?:\/\/|\/)/i.test(s.announcementLink) ? s.announcementLink : "",
+    announcementLinkLabel: s.announcementLinkLabel,
     signupsOpen: s.signupsOpen,
     dailyMessageLimit: s.dailyMessageLimit,
     webSearchEnabled: s.webSearchEnabled,

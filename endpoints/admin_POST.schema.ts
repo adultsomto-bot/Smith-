@@ -10,6 +10,10 @@ export const settingsPatchSchema = z
     maintenanceMessage: z.string().max(300),
     announcement: z.string().max(400),
     announcementTone: z.enum(["info", "success", "warning"]),
+    announcementLink: z.string().max(300),
+    announcementLinkLabel: z.string().max(30),
+    /** When the banner disappears by itself, as a time in milliseconds. 0 keeps it until removed. */
+    announcementExpiresAt: z.number().int().min(0),
     signupsOpen: z.boolean(),
     dailyMessageLimit: z.number().int().min(0).max(10000),
     webSearchEnabled: z.boolean(),
@@ -20,8 +24,8 @@ export const settingsPatchSchema = z
   .partial();
 
 export const USER_FILTERS = ["all", "admin", "suspended", "new"] as const;
-export const USER_SORTS = ["newest", "active", "messages", "name"] as const;
-export const USER_ACTIONS = ["suspend", "unsuspend", "delete", "make_admin", "remove_admin", "set_password"] as const;
+export const USER_SORTS = ["newest", "active", "messages", "today", "name"] as const;
+export const USER_ACTIONS = ["suspend", "unsuspend", "delete", "make_admin", "remove_admin", "set_password", "set_limit"] as const;
 
 export const INBOX_FILTERS = ["all", "new", "resolved"] as const;
 export const INBOX_ACTIONS = ["read", "reply", "resolve", "reopen", "delete"] as const;
@@ -45,6 +49,8 @@ export const schema = z.discriminatedUnion("op", [
     userId: z.number().int(),
     action: z.enum(USER_ACTIONS),
     password: z.string().min(8, "Use at least 8 characters").max(128).optional(),
+    /** For set_limit: a number of messages a day (0 = no limit), or null to use the normal limit. */
+    limit: z.number().int().min(0).max(10000).nullable().optional(),
   }),
   z.object({ op: z.literal("settings"), patch: settingsPatchSchema.optional() }),
   z.object({ op: z.literal("feedback"), tzOffsetMinutes: tz }),
@@ -174,6 +180,10 @@ export interface AdminUserRow {
   suspendedAt: Date | null;
   openCount: number;
   messageCount: number;
+  messagesToday: number;
+  messages7: number;
+  /** The owner's personal daily limit for this person; null means the normal limit applies. */
+  dailyLimit: number | null;
 }
 
 export interface AdminUsersResult {
@@ -212,8 +222,8 @@ export const adminActivity = (tzOffsetMinutes: number, dayOffset: number) =>
   call<AdminActivity>({ op: "activity", tzOffsetMinutes, dayOffset });
 export const adminUsers = (q: { search?: string; filter?: UserFilter; sort?: UserSort; page?: number }) =>
   call<AdminUsersResult>({ op: "users", ...q });
-export const adminUserAction = (userId: number, action: UserAction, password?: string) =>
-  call<{ ok: true }>({ op: "userAction", userId, action, password });
+export const adminUserAction = (userId: number, action: UserAction, password?: string, limit?: number | null) =>
+  call<{ ok: true }>({ op: "userAction", userId, action, password, limit });
 export const adminSettings = (patch?: Partial<AdminSettings>) => call<AdminSettings>({ op: "settings", patch });
 export const adminFeedback = (tzOffsetMinutes: number) => call<AdminFeedback>({ op: "feedback", tzOffsetMinutes });
 export const adminInbox = (q: { filter?: (typeof INBOX_FILTERS)[number]; page?: number }) =>

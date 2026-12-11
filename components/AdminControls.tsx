@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brain, Code2, Copy, ExternalLink, Globe, Megaphone, Sparkles, UserPlus, Wrench, Gauge } from "lucide-react";
 import { adminSettings, type AdminSettings } from "../endpoints/admin_POST.schema";
+import { adminBroadcastAll } from "../endpoints/admin/push_POST.schema";
 import { copyToClipboard } from "../helpers/copyToClipboard";
 import { toast } from "../helpers/toast";
 import { Button } from "./Button";
@@ -46,6 +47,10 @@ export const AdminControls = () => {
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [tone, setTone] = useState<AdminSettings["announcementTone"]>("info");
+  const [link, setLink] = useState("");
+  const [linkLabel, setLinkLabel] = useState("");
+  const [expiry, setExpiry] = useState(0);
+  const [alsoNotify, setAlsoNotify] = useState(false);
   const [limit, setLimit] = useState("0");
   const [addendum, setAddendum] = useState("");
   const [ready, setReady] = useState(false);
@@ -56,6 +61,8 @@ export const AdminControls = () => {
       setMaintenanceMessage(settings.maintenanceMessage);
       setAnnouncement(settings.announcement);
       setTone(settings.announcementTone);
+      setLink(settings.announcementLink);
+      setLinkLabel(settings.announcementLinkLabel);
       setLimit(String(settings.dailyMessageLimit));
       setAddendum(settings.systemAddendum);
       setReady(true);
@@ -125,7 +132,7 @@ export const AdminControls = () => {
 
       <AdminCard
         title="Announcement"
-        subtitle="A banner at the top of Smith. People can close it, and a new message shows again."
+        subtitle="A banner at the top of Smith with an optional button, an end time and a matching notification. People can close it, and a new message shows again."
         action={<Megaphone size={18} className={styles.cardIcon} />}
       >
         <label className={styles.field}>
@@ -149,12 +156,59 @@ export const AdminControls = () => {
             Amber
           </Chip>
         </div>
+        <label className={styles.field}>
+          <span>Button link (optional)</span>
+          <Input value={link} onChange={(e) => setLink(e.target.value)} maxLength={300} placeholder="https://… or /" />
+        </label>
+        {link.trim() && (
+          <label className={styles.field}>
+            <span>Button words</span>
+            <Input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} maxLength={30} placeholder="Learn more" />
+          </label>
+        )}
+        <div className={styles.tones} role="group" aria-label="Hide the banner after">
+          <Chip active={expiry === 0} onClick={() => setExpiry(0)}>
+            Until I remove it
+          </Chip>
+          <Chip active={expiry === 24} onClick={() => setExpiry(24)}>
+            1 day
+          </Chip>
+          <Chip active={expiry === 72} onClick={() => setExpiry(72)}>
+            3 days
+          </Chip>
+          <Chip active={expiry === 168} onClick={() => setExpiry(168)}>
+            7 days
+          </Chip>
+        </div>
+        <ToggleRow
+          icon={<Megaphone size={17} />}
+          title="Also send as a notification"
+          description="Everyone with notifications on gets this message on their phone too."
+          checked={alsoNotify}
+          disabled={busy}
+          onChange={setAlsoNotify}
+        />
         <div className={styles.actions}>
           <Button
             size="sm"
             shape="pill"
             disabled={busy || !announcement.trim()}
-            onClick={() => save.mutate({ announcement: announcement.trim(), announcementTone: tone })}
+            onClick={() => {
+              const text = announcement.trim();
+              save.mutate({
+                announcement: text,
+                announcementTone: tone,
+                announcementLink: link.trim(),
+                announcementLinkLabel: linkLabel.trim(),
+                announcementExpiresAt: expiry ? Date.now() + expiry * 3600_000 : 0,
+              });
+              if (alsoNotify) {
+                void adminBroadcastAll("Smith", text)
+                  .then((r) => toast.success(`Notification sent to ${r.sent} ${r.sent === 1 ? "phone" : "phones"}`))
+                  .catch((e) => toast.error(e instanceof Error ? e.message : "The notification could not be sent."));
+                setAlsoNotify(false);
+              }
+            }}
           >
             Publish banner
           </Button>
@@ -165,13 +219,20 @@ export const AdminControls = () => {
             disabled={busy || !settings.announcement}
             onClick={() => {
               setAnnouncement("");
-              save.mutate({ announcement: "" });
+              setLink("");
+              setLinkLabel("");
+              save.mutate({ announcement: "", announcementLink: "", announcementLinkLabel: "", announcementExpiresAt: 0 });
             }}
           >
             Remove banner
           </Button>
         </div>
-        {settings.announcement && <p className={styles.live}>Live now: “{settings.announcement}”</p>}
+        {settings.announcement && (
+          <p className={styles.live}>
+            Live now: “{settings.announcement}”
+            {settings.announcementExpiresAt > 0 ? ` · hides ${new Date(settings.announcementExpiresAt).toLocaleString()}` : ""}
+          </p>
+        )}
       </AdminCard>
 
       <AdminCard

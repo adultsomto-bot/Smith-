@@ -314,6 +314,11 @@ function logAi(e: { userId: number | null; provider: string; model: string; task
     .catch((err) => console.error("ai log failed", err));
 }
 
+/** Records that a question got no answer at all because every provider failed or none was available. */
+export function logChatFailure(userId: number, task: string, anyTried: boolean) {
+  logAi({ userId, provider: "none", model: anyTried ? "all-providers-failed" : "no-provider", task, routing: "auto", ok: false, status: 503, ms: null, fallback: false });
+}
+
 let usageCache: { at: number; map: Map<string, { today: number; month: number }> } | null = null;
 
 async function usageCounts(fresh = false) {

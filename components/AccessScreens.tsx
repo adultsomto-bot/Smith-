@@ -61,6 +61,8 @@ export const RetryScreen = ({ onRetry }: { onRetry: () => void }) => (
 interface AnnouncementBarProps {
   text: string;
   tone: "info" | "success" | "warning";
+  link?: string;
+  linkLabel?: string;
 }
 
 function hashOf(text: string): string {
@@ -70,11 +72,11 @@ function hashOf(text: string): string {
 }
 
 /** A message from the owner at the top of Smith. People can close it; a new message shows again. */
-export const AnnouncementBar = ({ text, tone }: AnnouncementBarProps) => {
+export const AnnouncementBar = ({ text, tone, link, linkLabel }: AnnouncementBarProps) => {
   const key = `smith:announce:${hashOf(text)}`;
   const [closed, setClosed] = useState(() => {
     try {
-      return sessionStorage.getItem(key) === "1";
+      return localStorage.getItem(key) === "1" || sessionStorage.getItem(key) === "1";
     } catch {
       return false;
     }
@@ -84,14 +86,24 @@ export const AnnouncementBar = ({ text, tone }: AnnouncementBarProps) => {
   return (
     <div className={`${styles.bar} ${styles[`tone_${tone}`]}`} role="status">
       <Icon size={16} className={styles.barIcon} />
-      <p className={styles.barText}>{text}</p>
+      <p className={styles.barText}>
+        {text}
+        {link && (
+          <>
+            {" "}
+            <a className={styles.barLink} href={link} {...(/^https?:/i.test(link) ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+              {linkLabel?.trim() || "Learn more"}
+            </a>
+          </>
+        )}
+      </p>
       <button
         type="button"
         className={styles.barClose}
         aria-label="Dismiss announcement"
         onClick={() => {
           try {
-            sessionStorage.setItem(key, "1");
+            localStorage.setItem(key, "1");
           } catch {
             // ignore
           }

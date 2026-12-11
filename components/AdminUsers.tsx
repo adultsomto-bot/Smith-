@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, KeyRound, MoreHorizontal, Search, ShieldCheck, ShieldOff, Trash2, UserCheck, UserX, Wand2 } from "lucide-react";
+import { Download, Gauge, KeyRound, MoreHorizontal, Search, ShieldCheck, ShieldOff, Trash2, UserCheck, UserX, Wand2 } from "lucide-react";
 import {
   adminExportUsers,
   adminUserAction,
@@ -30,6 +30,7 @@ const FILTERS: { id: UserFilter; label: string }[] = [
 const SORTS: { id: UserSort; label: string }[] = [
   { id: "newest", label: "Newest" },
   { id: "active", label: "Recently active" },
+  { id: "today", label: "Most today" },
   { id: "messages", label: "Most messages" },
   { id: "name", label: "Name" },
 ];
@@ -53,6 +54,8 @@ export const AdminUsers = ({ meId }: { meId: number }) => {
   const [tempPassword, setTempPassword] = useState("");
   const [deleting, setDeleting] = useState<AdminUserRow | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [limitFor, setLimitFor] = useState<AdminUserRow | null>(null);
+  const [limitText, setLimitText] = useState("");
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => setPage(1), [debounced, filter, sort]);
@@ -64,8 +67,8 @@ export const AdminUsers = ({ meId }: { meId: number }) => {
   });
 
   const act = useMutation({
-    mutationFn: (v: { user: AdminUserRow; action: UserAction; password?: string }) =>
-      adminUserAction(v.user.id, v.action, v.password),
+    mutationFn: (v: { user: AdminUserRow; action: UserAction; password?: string; limit?: number | null }) =>
+      adminUserAction(v.user.id, v.action, v.password, v.limit),
     onSuccess: (_data, v) => {
       setActionError(null);
       void qc.invalidateQueries({ queryKey: ["admin"] });
@@ -77,6 +80,12 @@ export const AdminUsers = ({ meId }: { meId: number }) => {
             ? `${name} can use Smith again`
             : v.action === "delete"
               ? `${name} was deleted`
+              : v.action === "set_limit"
+                ? v.limit == null
+                  ? `${name} is back on the normal daily limit`
+                  : v.limit === 0
+                    ? `${name} has no daily limit`
+                    : `${name} can send ${v.limit} messages a day`
               : v.action === "set_password"
                 ? `Temporary password set for ${name}`
                 : v.action === "make_admin"
@@ -181,6 +190,10 @@ export const AdminUsers = ({ meId }: { meId: number }) => {
                       Joined {u.createdAt ? fmtDate(u.createdAt) : "–"} · last seen {timeAgo(u.lastSeenAt)} ·{" "}
                       {nf.format(u.messageCount)} messages · {nf.format(u.openCount)} visits
                     </span>
+                    <span className={styles.meta}>
+                      Today {nf.format(u.messagesToday)} · last 7 days {nf.format(u.messages7)} ·{" "}
+                      {u.dailyLimit === null ? "normal daily limit" : u.dailyLimit === 0 ? "no daily limit" : `limit ${u.dailyLimit} a day`}
+                    </span>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -189,6 +202,14 @@ export const AdminUsers = ({ meId }: { meId: number }) => {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          setLimitText(u.dailyLimit === null ? "" : String(u.dailyLimit));
+                          setLimitFor(u);
+                        }}
+                      >
+                        <Gauge size={15} /> Set daily limit
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => openPasswordDialog(u)}>
                         <KeyRound size={15} /> Set temporary password
                       </DropdownMenuItem>
@@ -272,6 +293,40 @@ export const AdminUsers = ({ meId }: { meId: number }) => {
               }}
             >
               Set password
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={limitFor !== null} onOpenChange={(open) => !open && setLimitFor(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Daily message limit</DialogTitle>
+            <DialogDescription>
+              For {limitFor?.displayName}. Type how many messages they can send each day (0 means no limit). Leave it empty to use the normal limit for everyone. They have sent {limitFor?.messagesToday ?? 0} today.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={limitText}
+            inputMode="numeric"
+            placeholder="Normal limit"
+            aria-label="Daily message limit"
+            onChange={(e) => setLimitText(e.target.value.replace(/[^0-9]/g, "").slice(0, 5))}
+          />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setLimitFor(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={act.isPending}
+              onClick={() => {
+                if (!limitFor) return;
+                const n = limitText.trim() === "" ? null : Math.min(10000, Number(limitText));
+                act.mutate({ user: limitFor, action: "set_limit", limit: n });
+                setLimitFor(null);
+              }}
+            >
+              Save limit
             </Button>
           </DialogFooter>
         </DialogContent>

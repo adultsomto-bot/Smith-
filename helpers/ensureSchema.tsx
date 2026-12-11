@@ -27,6 +27,7 @@ export function ensureSchema(): Promise<void> {
         fail_count integer not null default 0,
         created_at timestamptz not null default now()
       )`.execute(db);
+      await sql`alter table users add column if not exists daily_limit_override integer`.execute(db);
       await sql`create index if not exists page_watches_user_idx on page_watches (user_id)`.execute(db);
       await sql`create table if not exists login_devices (
         user_id integer not null references users(id) on delete cascade,
