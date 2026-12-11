@@ -1,45 +1,55 @@
 // Adds tables introduced after the first setup, so the live database upgrades itself the first time a feature
-// needs it (no manual migration step). Every statement is idempotent and runs once per Worker instance.
+// needs it (no manual migration step). Every statement is idempotent and a failure never stops the caller.
 import { sql } from "kysely";
 import { db } from "./db";
 
-let done: Promise<void> | null = null;
+let ready = false;
 
-export function ensureSchema(): Promise<void> {
-  if (!done) {
-    done = (async () => {
-      await sql`create table if not exists user_memories (
-        user_id integer primary key references users(id) on delete cascade,
-        items jsonb not null default '[]'::jsonb,
-        removed jsonb not null default '[]'::jsonb,
-        updated_at timestamptz not null default now()
-      )`.execute(db);
-      await sql`create table if not exists page_watches (
-        id serial primary key,
-        user_id integer not null references users(id) on delete cascade,
-        url text not null,
-        label text not null default '',
-        watch_for text not null default '',
-        last_hash text,
-        last_summary text,
-        last_checked_at timestamptz,
-        last_changed_at timestamptz,
-        fail_count integer not null default 0,
-        created_at timestamptz not null default now()
-      )`.execute(db);
-      await sql`alter table users add column if not exists daily_limit_override integer`.execute(db);
-      await sql`create index if not exists page_watches_user_idx on page_watches (user_id)`.execute(db);
-      await sql`create table if not exists login_devices (
-        user_id integer not null references users(id) on delete cascade,
-        device_hash text not null,
-        user_agent text,
-        first_seen_at timestamptz not null default now(),
-        primary key (user_id, device_hash)
-      )`.execute(db);
-    })().catch((err) => {
-      done = null;
-      throw err;
-    });
+const STATEMENTS = [
+  `create table if not exists user_memories (
+    user_id integer primary key references users(id) on delete cascade,
+    items jsonb not null default '[]'::jsonb,
+    removed jsonb not null default '[]'::jsonb,
+    updated_at timestamptz not null default now()
+  )`,
+  `create table if not exists page_watches (
+    id serial primary key,
+    user_id integer not null references users(id) on delete cascade,
+    url text not null,
+    label text not null default '',
+    watch_for text not null default '',
+    last_hash text,
+    last_summary text,
+    last_checked_at timestamptz,
+    last_changed_at timestamptz,
+    fail_count integer not null default 0,
+    created_at timestamptz not null default now()
+  )`,
+  `create index if not exists page_watches_user_idx on page_watches (user_id)`,
+  `create table if not exists login_devices (
+    user_id integer not null references users(id) on delete cascade,
+    device_hash text not null,
+    user_agent text,
+    first_seen_at timestamptz not null default now(),
+    primary key (user_id, device_hash)
+  )`,
+  `alter table users add column if not exists daily_limit_override integer`,
+];
+
+/**
+ * Never throws and is never shared between requests (a Worker request must not wait on another request's work).
+ * Two requests may run it at once; every statement is safe to repeat, so a lost race is just logged.
+ */
+export async function ensureSchema(): Promise<void> {
+  if (ready) return;
+  let allOk = true;
+  for (const text of STATEMENTS) {
+    try {
+      await sql.raw(text).execute(db);
+    } catch (err) {
+      allOk = false;
+      console.error("schema upgrade step failed", text.slice(0, 60), err);
+    }
   }
-  return done;
+  if (allOk) ready = true;
 }

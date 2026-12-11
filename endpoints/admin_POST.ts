@@ -407,25 +407,32 @@ async function listUsers(input: {
     .offset((input.page - 1) * PAGE_SIZE)
     .execute();
 
-  // Usage this week and today, and any personal limit, for just the people on this page.
+  // Usage this week and today, and any personal limit, for just the people on this page. If this extra
+  // information cannot be read, the list of people still loads.
   const ids = users.map((u) => u.id);
   const usage = new Map<number, { today: number; week: number }>();
   const limits = new Map<number, number | null>();
   if (ids.length > 0) {
-    await ensureSchema();
-    const list = sql.join(ids);
-    const [u, l] = await Promise.all([
-      sql<{ user_id: number; today: number; week: number }>`
+    try {
+      const list = sql.join(ids);
+      const u = await sql<{ user_id: number; today: number; week: number }>`
         select user_id,
           count(*) filter (where created_at >= ${startOfDayUtc()})::int as today,
           count(*)::int as week
         from app_events
         where kind = 'message' and created_at >= ${weekAgo} and user_id in (${list})
-        group by user_id`.execute(db),
-      sql<{ id: number; v: number | null }>`select id, daily_limit_override as v from users where id in (${list})`.execute(db),
-    ]);
-    for (const r of u.rows) usage.set(r.user_id, { today: r.today, week: r.week });
-    for (const r of l.rows) limits.set(r.id, r.v);
+        group by user_id`.execute(db);
+      for (const r of u.rows) usage.set(r.user_id, { today: r.today, week: r.week });
+    } catch (err) {
+      console.error("user usage read failed", err);
+    }
+    try {
+      await ensureSchema();
+      const l = await sql<{ id: number; v: number | null }>`select id, daily_limit_override as v from users where id in (${sql.join(ids)})`.execute(db);
+      for (const r of l.rows) limits.set(r.id, r.v);
+    } catch (err) {
+      console.error("user limits read failed", err);
+    }
   }
 
   return {
@@ -579,7 +586,9 @@ export async function handle(request: Request) {
     }
   } catch (error) {
     console.error("admin endpoint error", error);
-    return json({ message: "Something went wrong. Please try again." }, 500);
+    // Only signed-in admins reach this point, so the real reason is safe to show.
+    const why = error instanceof Error ? error.message.slice(0, 200) : "";
+    return json({ message: why ? `Something went wrong: ${why}` : "Something went wrong. Please try again." }, 500);
   }
 }
 

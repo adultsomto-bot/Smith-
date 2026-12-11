@@ -147,7 +147,8 @@ export async function handle(request: Request) {
     return json(out);
   } catch (err) {
     console.error("admin push failed", err);
-    return json({ message: "Couldn't complete that." }, 500);
+    const why = err instanceof Error ? err.message.slice(0, 200) : "";
+    return json({ message: why ? `Couldn't complete that: ${why}` : "Couldn't complete that." }, 500);
   }
 }
 

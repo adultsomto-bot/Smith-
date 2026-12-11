@@ -39,13 +39,13 @@ export const AdminSystem = () => {
         </ul>
         {d.unrecognised.length > 0 && (
           <>
-            <p className={styles.note}>These names are not used by Smith, so they do nothing. Rename or delete them:</p>
+            <p className={styles.note}>These names are not the ones Smith expects. Look-alike AI key names still work, anything else does nothing. Rename or delete them:</p>
             <ul className={styles.list}>
               {d.unrecognised.map((u) => (
                 <li key={u.name} className={styles.item}>
                   <span className={styles.text}>
                     <strong>{u.name}</strong>
-                    <span>{u.didYouMean ? `Probably meant ${u.didYouMean}` : "Not a Smith setting"}</span>
+                    <span>{u.didYouMean ? `Smith still uses it for now. Please rename it to ${u.didYouMean}.` : "Not a Smith setting"}</span>
                   </span>
                   <span className={`${styles.pill} ${styles.warn}`}>Wrong name</span>
                 </li>
