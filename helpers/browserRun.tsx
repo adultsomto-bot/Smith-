@@ -12,8 +12,13 @@ const ALL_USERS_PER_DAY = 60;
 
 export class BrowserError extends Error {}
 
+/** The screenshot token has its own secret, BROWSER_API_TOKEN. The shared Cloudflare token is the fallback. */
+export function browserToken(): string | undefined {
+  return getEnv("BROWSER_API_TOKEN") || getEnv("CLOUDFLARE_BROWSER_TOKEN") || getEnv("CLOUDFLARE_API_TOKEN");
+}
+
 export function browserConfigured(): boolean {
-  return !!getEnv("CLOUDFLARE_ACCOUNT_ID") && !!getEnv("CLOUDFLARE_API_TOKEN");
+  return !!getEnv("CLOUDFLARE_ACCOUNT_ID") && !!browserToken();
 }
 
 /** Counts one browser use against today's allowance. Throws a friendly error when the allowance is gone. */
@@ -41,9 +46,9 @@ export async function takeBrowserBudget(userId: number | undefined): Promise<voi
 
 async function call(path: string, body: unknown, timeoutMs: number): Promise<Response> {
   const account = getEnv("CLOUDFLARE_ACCOUNT_ID");
-  const token = getEnv("CLOUDFLARE_API_TOKEN");
+  const token = browserToken();
   if (!account || !token) {
-    throw new BrowserError("Smith's browser is not connected yet. The owner needs to add CLOUDFLARE_ACCOUNT_ID and a CLOUDFLARE_API_TOKEN with the Browser Run permission.");
+    throw new BrowserError("Smith's browser is not connected yet. The owner needs to add CLOUDFLARE_ACCOUNT_ID and a BROWSER_API_TOKEN with the Browser Run permission.");
   }
   const run = async (product: string) => {
     const controller = new AbortController();
@@ -69,7 +74,7 @@ async function call(path: string, body: unknown, timeoutMs: number): Promise<Res
     throw new BrowserError("Smith could not reach its browser service.");
   }
   if (res.status === 401 || res.status === 403) {
-    throw new BrowserError("Cloudflare refused the browser request. The owner must add the \"Browser Run - Edit\" permission to the CLOUDFLARE_API_TOKEN.");
+    throw new BrowserError("Cloudflare refused the browser request. The owner must add the \"Browser Run - Edit\" permission to the BROWSER_API_TOKEN.");
   }
   if (res.status === 429) throw new BrowserError("Smith's browser is busy (it allows one look every 10 seconds on the free plan). Ask again in a few seconds.");
   if (!res.ok) {

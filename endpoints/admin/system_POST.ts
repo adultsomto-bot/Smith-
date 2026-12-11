@@ -19,6 +19,7 @@ const SECRETS: { name: string; what: string; required: boolean }[] = [
   { name: "NVIDIA_API_KEY", what: "NVIDIA free models", required: false },
   { name: "COHERE_API_KEY", what: "Cohere trial key", required: false },
   { name: "CLOUDFLARE_API_TOKEN", what: "Cloudflare Workers AI token", required: false },
+  { name: "BROWSER_API_TOKEN", what: "Cloudflare token with Browser Run - Edit (screenshots)", required: false },
   { name: "CLOUDFLARE_ACCOUNT_ID", what: "Cloudflare account id for Workers AI", required: false },
   { name: "BREVO_API_KEY", what: "Brevo email (reset codes, new sign-in alerts)", required: false },
   { name: "EMAIL_FROM_ADDRESS", what: "Verified sender address in Brevo", required: false },
@@ -94,7 +95,7 @@ export async function handle(request: Request) {
       cron: { lastRunAt, lastCron },
       email: { configured: !!getEnv("BREVO_API_KEY") && !!getEnv("EMAIL_FROM_ADDRESS") },
       browser: {
-        configured: !!getEnv("CLOUDFLARE_ACCOUNT_ID") && !!getEnv("CLOUDFLARE_API_TOKEN"),
+        configured: !!getEnv("CLOUDFLARE_ACCOUNT_ID") && !!(getEnv("BROWSER_API_TOKEN") || getEnv("CLOUDFLARE_BROWSER_TOKEN") || getEnv("CLOUDFLARE_API_TOKEN")),
         usedToday: Number(rows.find((r) => r.key.startsWith("browser:"))?.value ?? 0) || 0,
         dailyCap: 60,
       },

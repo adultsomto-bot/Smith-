@@ -56,8 +56,12 @@ async function vapidKey(pub: string, priv: string): Promise<CryptoKey> {
   return key;
 }
 
+const vapidHeaderCache = new Map<string, { value: string; exp: number }>();
+
 async function vapidHeader(endpoint: string, pub: string, priv: string, subject: string): Promise<string> {
   const audience = new URL(endpoint).origin;
+  const cached = vapidHeaderCache.get(`${audience}|${pub}|${subject}`);
+  if (cached && cached.exp > Date.now() + 3600_000) return cached.value;
   const header = bytesToB64u(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
   const claims = bytesToB64u(
     enc.encode(JSON.stringify({ aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject })),
@@ -65,7 +69,9 @@ async function vapidHeader(endpoint: string, pub: string, priv: string, subject:
   const unsigned = `${header}.${claims}`;
   const key = await vapidKey(pub, priv);
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(unsigned)));
-  return `vapid t=${unsigned}.${bytesToB64u(sig)}, k=${pub}`;
+  const value = `vapid t=${unsigned}.${bytesToB64u(sig)}, k=${pub}`;
+  vapidHeaderCache.set(`${audience}|${pub}|${subject}`, { value, exp: Date.now() + 12 * 3600_000 });
+  return value;
 }
 
 async function encryptPayload(p256dh: string, auth: string, payload: Uint8Array): Promise<Uint8Array> {

@@ -6,8 +6,8 @@ import { getServerUserSession } from "../../helpers/getServerUserSession";
 import { sendPushNotifications } from "../../helpers/webPush";
 import { schema, type BroadcastResult, type PushStats, type TestResult } from "./push_POST.schema";
 
-/** Cloudflare's free plan allows about 50 outgoing calls per request, so two batches of 20 fit in one. */
-const BATCHES_PER_CALL = 2;
+/** Cloudflare's free plan allows about 50 outgoing calls per request, but encrypting for each phone uses processing time, so one small batch is sent per call and the dashboard asks again until everyone has it. */
+const BATCHES_PER_CALL = 1;
 
 async function drain() {
   let sent = 0;
@@ -25,7 +25,7 @@ async function drain() {
   return { sent, failed, removed, pending };
 }
 
-const MIN_GAP_MS = 60_000;
+const MIN_GAP_MS = 20_000;
 
 function json(body: unknown, status = 200) {
   return new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -118,7 +118,7 @@ export async function handle(request: Request) {
     // Broadcast: at most one a minute, so a double tap cannot send twice.
     const last = await db.selectFrom("appSettings").select("value").where("key", "=", "lastBroadcastAt").executeTakeFirst();
     if (last && Date.now() - Number(last.value) < MIN_GAP_MS) {
-      return json({ message: "Wait a minute before sending another notification." }, 429);
+      return json({ message: "Wait a few seconds before sending another notification." }, 429);
     }
     await db
       .insertInto("appSettings")

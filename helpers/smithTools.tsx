@@ -720,7 +720,7 @@ async function inspectWebsite(rawUrl: string, deep: boolean, render = false, use
   let renderedNote: string | null = null;
   if (render) {
     try {
-      if (!browserConfigured()) throw new BrowserError("Smith's browser is not connected yet (the owner must add CLOUDFLARE_ACCOUNT_ID and a CLOUDFLARE_API_TOKEN with the Browser Run permission). The plain page was read instead.");
+      if (!browserConfigured()) throw new BrowserError("Smith's browser is not connected yet (the owner must add CLOUDFLARE_ACCOUNT_ID and a BROWSER_API_TOKEN with the Browser Run permission). The plain page was read instead.");
       await takeBrowserBudget(userId);
       page.text = await renderedHtml(page.url);
       page.truncated = false;
@@ -1118,7 +1118,7 @@ async function screenshotWebsite(rawUrl: string, device: unknown, fullPage: bool
   const dev: ShotDevice = device === "phone" || device === "tablet" ? device : "desktop";
   try {
     if (!browserConfigured()) {
-      return { output: { error: "Smith's browser is not connected yet. The owner must add CLOUDFLARE_ACCOUNT_ID and a CLOUDFLARE_API_TOKEN that includes the Browser Run - Edit permission, then redeploy. Offer inspect_website for a text report meanwhile." } };
+      return { output: { error: "Smith's browser is not connected yet. The owner must add CLOUDFLARE_ACCOUNT_ID and a BROWSER_API_TOKEN that includes the Browser Run - Edit permission, then redeploy. Offer inspect_website for a text report meanwhile." } };
     }
     await takeBrowserBudget(userId);
     const shot = await takeScreenshot(url, dev, fullPage);

@@ -210,7 +210,7 @@ async function call<T>(body: AdminInput, init?: RequestInit): Promise<T> {
     try {
       message = superjson.parse<{ message?: string }>(text).message ?? message;
     } catch {
-      // keep the default message
+      message = `The server did not answer properly (code ${result.status}). It may be busy; try again in a moment.`;
     }
     throw Object.assign(new Error(message), { status: result.status });
   }

@@ -79,7 +79,7 @@ async function call<T>(body: AiInput): Promise<T> {
     try {
       message = superjson.parse<{ message?: string }>(text).message ?? message;
     } catch {
-      // keep the default message
+      message = `The server did not answer properly (code ${result.status}). It may be busy; try again in a moment.`;
     }
     throw new Error(message);
   }

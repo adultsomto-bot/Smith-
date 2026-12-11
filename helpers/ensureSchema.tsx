@@ -42,6 +42,21 @@ const STATEMENTS = [
  */
 export async function ensureSchema(): Promise<void> {
   if (ready) return;
+  // One cheap look first: once everything exists, no table is locked or altered on later requests.
+  try {
+    const r = await sql<{ ok: boolean }>`select (
+      to_regclass('public.user_memories') is not null
+      and to_regclass('public.page_watches') is not null
+      and to_regclass('public.login_devices') is not null
+      and exists (select 1 from information_schema.columns where table_name = 'users' and column_name = 'daily_limit_override')
+    ) as ok`.execute(db);
+    if (r.rows[0]?.ok) {
+      ready = true;
+      return;
+    }
+  } catch (err) {
+    console.error("schema check failed", err);
+  }
   let allOk = true;
   for (const text of STATEMENTS) {
     try {

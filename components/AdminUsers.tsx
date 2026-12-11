@@ -163,7 +163,7 @@ export const AdminUsers = ({ meId }: { meId: number }) => {
         </div>
 
         {actionError && <ErrorNote message={actionError} />}
-        {query.isError && !data && <ErrorNote message="Couldn't load users." onRetry={() => void query.refetch()} />}
+        {query.isError && !data && <ErrorNote message={query.error instanceof Error && query.error.message ? `Couldn't load users: ${query.error.message}` : "Couldn't load users."} onRetry={() => void query.refetch()} />}
         {!data && !query.isError && <LoadingBlock label="Loading users…" />}
 
         {data && data.users.length === 0 && (

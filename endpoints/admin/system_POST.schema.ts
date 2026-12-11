@@ -33,7 +33,7 @@ export const adminSystem = async (): Promise<SystemInfo> => {
     try {
       message = superjson.parse<{ message?: string }>(await result.text()).message ?? message;
     } catch {
-      // keep default
+      message = `The server did not answer properly (code ${result.status}). It may be busy; try again in a moment.`;
     }
     throw new Error(message);
   }

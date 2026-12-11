@@ -8,7 +8,8 @@ import { db } from "./db";
 import { sendPushNotifications } from "./webPush";
 
 const KEY = "pushJobs";
-export const PUSH_BATCH = 20;
+// Small on purpose: every phone costs real processing time (encryption), and the free plan allows very little per request.
+export const PUSH_BATCH = 5;
 
 export type PushJob = {
   id: string;

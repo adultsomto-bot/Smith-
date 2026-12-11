@@ -19,6 +19,7 @@ import { AdminFeedback } from "../components/AdminFeedback";
 import { AdminNotifications } from "../components/AdminNotifications";
 import { AdminInbox } from "../components/AdminInbox";
 import { AdminAi } from "../components/AdminAi";
+import { AdminBoundary } from "../components/AdminBoundary";
 import { AdminSystem } from "../components/AdminSystem";
 import { toast } from "../helpers/toast";
 import styles from "./admin.module.css";
@@ -158,6 +159,7 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
           <p className={styles.hello}>Hello, {user.displayName.split(" ")[0]}. Here is how Smith is doing.</p>
         </div>
 
+        <AdminBoundary key={tab}>
         {tab === "overview" && <AdminOverview stats={stats.data} error={statsError} onRetry={refresh} />}
         {tab === "activity" && <AdminActivity />}
         {tab === "users" && <AdminUsers meId={user.id} />}
@@ -176,6 +178,7 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
             <AdminControls />
           </>
         )}
+        </AdminBoundary>
       </main>
 
       <InstallDialog open={installOpen} onOpenChange={setInstallOpen} platform={install.platform} />
