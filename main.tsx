@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "./base.css";
 import { GlobalContextProviders } from "./components/_globalContextProviders";
 import { SplashScreen } from "./components/AccessScreens";
+import { AdminBoundary } from "./components/AdminBoundary";
 
 // Every file in pages/ is a route, exactly like on Floot: _index.tsx is "/", admin.tsx is "/admin".
 // (*.pageLayout.tsx files only list layouts and are not pages.)
@@ -19,6 +20,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <GlobalContextProviders>
+        <AdminBoundary>
         <Suspense fallback={<SplashScreen />}>
           <Routes>
             {routes.map(({ path, Component }) => (
@@ -27,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
+        </AdminBoundary>
       </GlobalContextProviders>
     </BrowserRouter>
   </StrictMode>,
