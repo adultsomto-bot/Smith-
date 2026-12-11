@@ -338,6 +338,45 @@ async function usageCounts(fresh = false) {
   return map;
 }
 
+// Recent health (last hour of real traffic): used to rank providers by how well they are actually working right
+// now, and shown on the admin dashboard.
+type Health = { ok: number; fail: number; avgMs: number };
+let healthCache: { at: number; map: Map<string, Health> } | null = null;
+
+async function healthCounts(fresh = false): Promise<Map<string, Health>> {
+  if (!fresh && healthCache && Date.now() - healthCache.at < 45_000) return healthCache.map;
+  const map = new Map<string, Health>();
+  try {
+    const since = new Date(Date.now() - 60 * 60_000);
+    const rows = await sql<{ provider: string; ok: number; fail: number; avg_ms: number | null }>`
+      select provider,
+        count(*) filter (where ok)::int as ok,
+        count(*) filter (where not ok)::int as fail,
+        avg(latency_ms) filter (where ok)::float as avg_ms
+      from ai_events
+      where created_at >= ${since} and routing <> 'test' and status is not null
+      group by provider`.execute(db);
+    for (const r of rows.rows) map.set(r.provider, { ok: r.ok, fail: r.fail, avgMs: Math.round(r.avg_ms ?? 0) });
+  } catch (err) {
+    console.error("ai health read failed", err);
+  }
+  healthCache = { at: Date.now(), map };
+  return map;
+}
+
+/** Points taken off a provider's rank for recent failures and slowness. Needs a few calls before it counts. */
+function healthPenalty(h: Health | undefined, task: Task): number {
+  if (!h) return 0;
+  const total = h.ok + h.fail;
+  let penalty = 0;
+  if (total >= 3) penalty += (h.fail / total) * 30;
+  if (h.ok >= 2 && h.avgMs > 0) {
+    const quick = task === "voice" || task === "general";
+    penalty += quick ? Math.min(8, h.avgMs / 1500) : Math.min(3, h.avgMs / 4000);
+  }
+  return penalty;
+}
+
 // ---------------------------------------------------------------- OpenAI-compatible providers
 
 const MAX_TOOL_ROUNDS = 3;
@@ -530,6 +569,9 @@ function compatResponse(args: {
   controller: AbortController;
   geminiKey: string;
   key: string;
+  userId: number;
+  /** Opens another provider to finish a reply that was cut off. Returns null when nobody else can. */
+  recover?: (messages: any[]) => Promise<Response | null>;
 }): Response {
   const { p, base, modelId, tools, maxTokens, controller, geminiKey, key } = args;
   const encoder = new TextEncoder();
@@ -591,34 +633,54 @@ function compatResponse(args: {
         for (let round = 0; ; round++) {
           let text = "";
           const calls = new Map<number, { id: string; name: string; args: string }>();
-          for await (const chunk of readEvents(res)) {
-            if (cancelled || Date.now() - startedAt > MAX_RUNTIME_MS) break;
-            if (chunk?.error) throw new Error(String(chunk.error?.message ?? "provider error"));
-            const choice = chunk?.choices?.[0];
-            const delta = choice?.delta;
-            if (typeof delta?.content === "string" && delta.content) {
-              if (gap) {
-                gap = false;
-                send({ type: "delta", text: "\n\n" });
+          let recoveries = 0;
+          for (;;) {
+            try {
+              for await (const chunk of readEvents(res)) {
+                if (cancelled || Date.now() - startedAt > MAX_RUNTIME_MS) break;
+                if (chunk?.error) throw new Error(String(chunk.error?.message ?? "provider error"));
+                const choice = chunk?.choices?.[0];
+                const delta = choice?.delta;
+                if (typeof delta?.content === "string" && delta.content) {
+                  if (gap) {
+                    gap = false;
+                    send({ type: "delta", text: "\n\n" });
+                  }
+                  text += delta.content;
+                  sawText = true;
+                  if (!wrote) {
+                    wrote = true;
+                    send({ type: "status", status: "writing" });
+                  }
+                  mathBuf += delta.content;
+                  writeMath(false);
+                }
+                for (const tc of delta?.tool_calls ?? []) {
+                  const i = typeof tc.index === "number" ? tc.index : 0;
+                  const cur = calls.get(i) ?? { id: "", name: "", args: "" };
+                  if (tc.id) cur.id = tc.id;
+                  if (tc.function?.name) cur.name = tc.function.name;
+                  if (tc.function?.arguments) cur.args += tc.function.arguments;
+                  calls.set(i, cur);
+                }
+                if (choice?.finish_reason) finish = choice.finish_reason;
               }
-              text += delta.content;
-              sawText = true;
-              if (!wrote) {
-                wrote = true;
-                send({ type: "status", status: "writing" });
-              }
-              mathBuf += delta.content;
-              writeMath(false);
+              break;
+            } catch (err) {
+              // The provider dropped the connection part-way. If some text already reached the person and no tool
+              // call is half-finished, ask another provider to carry on from exactly that point.
+              if (cancelled || !args.recover || recoveries >= 2 || !text.trim() || calls.size > 0) throw err;
+              recoveries += 1;
+              console.error(`${p.id} cut off, recovering`, err);
+              const next = await args.recover([
+                ...messages,
+                { role: "assistant", content: text },
+                { role: "user", content: "Your previous reply was cut off by a connection problem. Continue it from exactly where it stopped. Do not repeat or summarise anything already written, do not apologise and do not start over." },
+              ]);
+              if (!next) throw err;
+              res = next;
+              finish = "";
             }
-            for (const tc of delta?.tool_calls ?? []) {
-              const i = typeof tc.index === "number" ? tc.index : 0;
-              const cur = calls.get(i) ?? { id: "", name: "", args: "" };
-              if (tc.id) cur.id = tc.id;
-              if (tc.function?.name) cur.name = tc.function.name;
-              if (tc.function?.arguments) cur.args += tc.function.arguments;
-              calls.set(i, cur);
-            }
-            if (choice?.finish_reason) finish = choice.finish_reason;
           }
           writeMath(true);
           if (cancelled) return;
@@ -660,7 +722,7 @@ function compatResponse(args: {
                 addSources(found.sources);
                 output = serializeToolOutput(found.output);
               } else if (isLiveTool(c.name)) {
-                const outcome = await runLiveTool(c.name, parsed);
+                const outcome = await runLiveTool(c.name, parsed, { userId: args.userId });
                 if (outcome.sources) addSources(outcome.sources);
                 output = serializeToolOutput(outcome.output);
               } else {
@@ -736,7 +798,7 @@ export interface RouteOptions {
  * so the caller can use its last-resort path. Nothing here ever calls a model outside the registry.
  */
 export async function routeReply(o: RouteOptions): Promise<{ response: Response | null; tried: boolean }> {
-  const [cfg, usage] = await Promise.all([loadCfg(), usageCounts()]);
+  const [cfg, usage, health] = await Promise.all([loadCfg(), usageCounts(), healthCounts()]);
   const geminiKey = env("GEMINI_API_KEY");
   const entries: { p: ProviderDef; m: ModelDef; rank: number }[] = [];
   const approx = Math.ceil((o.instructions(false).length + JSON.stringify(o.messages).length) / 3.5) + 2500;
@@ -754,7 +816,7 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
       if (o.task === "vision" && !m.vision) continue;
       if (o.task === "documents" && !m.pdf) continue;
       if (p.id === "openrouter" && !m.id.endsWith(":free")) continue; // zero-paid-spend guard
-      entries.push({ p, m, rank: (m.scores[o.task] ?? m.scores.general ?? 4) * 10 + (10 - priority) });
+      entries.push({ p, m, rank: (m.scores[o.task] ?? m.scores.general ?? 4) * 10 + (10 - priority) - healthPenalty(health.get(p.id), o.task) });
     }
   });
   entries.sort((a, b) => b.rank - a.rank);
@@ -783,6 +845,7 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
         messages: o.messages,
         kind: o.geminiKind,
         webSearch: o.webSearch,
+        userId: o.userId,
         runCode: o.canRunCode,
         maxTokens: o.maxTokens,
         allowedModels: allowed,
@@ -831,7 +894,25 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
         break;
       }
       if (success) {
-        const response = compatResponse({ p: e.p, base, modelId: e.m.id, messages, tools, maxTokens, first: success.res, controller, geminiKey: o.webSearch ? geminiKey : "", key: success.key });
+        const usedProvider = e.p.id;
+        const recover = async (msgs: any[]): Promise<Response | null> => {
+          // Any other connected, healthy, non-Gemini provider can finish the sentence.
+          for (const alt of entries) {
+            if (alt.p.native || alt.p.id === usedProvider || isCool(`p:${alt.p.id}`)) continue;
+            const altBase = baseUrl(alt.p);
+            const altKeys = apiKeys(alt.p);
+            if (!altBase || !altKeys.length) continue;
+            const opened = await openCompat(alt.p, altBase, alt.m.id, msgs, [], maxTokens, controller.signal, altKeys[0]);
+            if ("failed" in opened) {
+              penalize(alt.p, alt.m.id, opened.failed, opened.retryAfter);
+              continue;
+            }
+            logAi({ userId: o.userId, provider: alt.p.id, model: alt.m.id, task: o.task, ok: true, status: 200, ms: null, fallback: true });
+            return opened.res;
+          }
+          return null;
+        };
+        const response = compatResponse({ p: e.p, base, modelId: e.m.id, messages, tools, maxTokens, first: success.res, controller, geminiKey: o.webSearch ? geminiKey : "", key: success.key, userId: o.userId, recover });
         return { response, tried };
       }
       penalize(e.p, e.m.id, lastFail?.failed ?? 429, lastFail?.retryAfter);
@@ -955,7 +1036,7 @@ export async function testProvider(id: string, modelId?: string): Promise<{ ok: 
 }
 
 export async function getAiStatus() {
-  const [cfg, usage] = await Promise.all([loadCfg(true), usageCounts(true)]);
+  const [cfg, usage, health] = await Promise.all([loadCfg(true), usageCounts(true), healthCounts(true)]);
   return PROVIDERS.map((p, index) => {
     let lastTest: { at: number; ok: boolean; ms: number; status: number | null; message: string; listed: Record<string, boolean> | null } | null = null;
     try {
@@ -978,6 +1059,10 @@ export async function getAiStatus() {
       priority: providerPriority(cfg, p, index),
       today: u?.today ?? 0,
       month: u?.month ?? 0,
+      recentOk: health.get(p.id)?.ok ?? 0,
+      recentFail: health.get(p.id)?.fail ?? 0,
+      recentAvgMs: health.get(p.id)?.avgMs ?? 0,
+      keyCount: apiKeys(p).length,
       coolingSeconds: coolLeft(`p:${p.id}`),
       lastTest,
       models: p.models.map((m) => ({

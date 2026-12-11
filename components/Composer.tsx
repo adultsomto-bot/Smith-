@@ -52,7 +52,7 @@ const MAX_ATTACHMENTS = 6;
 const MAX_TEXT = 40_000;
 const DRAFT_KEY = "smith:draft:v1";
 const FILE_ACCEPT =
-  "application/pdf,.pdf,text/*,.txt,.md,.csv,.tsv,.json,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.swift,.kt,.html,.css,.sql,.sh,.yaml,.yml,.xml,.log";
+  "application/pdf,.pdf,text/*,.txt,.md,.csv,.tsv,.json,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.swift,.kt,.html,.css,.sql,.sh,.yaml,.yml,.xml,.log,.docx,.xlsx,.pptx";
 
 function readDraft(): string {
   try {

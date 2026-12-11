@@ -82,6 +82,12 @@ const ProviderCard = ({
               <Timer size={13} /> Resting {p.coolingSeconds}s after an error
             </span>
           )}
+          {p.recentOk + p.recentFail > 0 && (
+            <span className={`${styles.pill} ${p.recentFail === 0 ? styles.ok : p.recentFail > p.recentOk ? styles.bad : styles.warn}`}>
+              Last hour: {p.recentOk} worked, {p.recentFail} failed{p.recentAvgMs ? ` · ${(p.recentAvgMs / 1000).toFixed(1)}s average` : ""}
+            </span>
+          )}
+          {p.keyCount > 1 && <span className={`${styles.pill} ${styles.ok}`}>{p.keyCount} keys sharing the load</span>}
           {p.lastTest && (
             <span className={`${styles.pill} ${p.lastTest.ok ? styles.ok : styles.bad}`}>
               Tested {timeAgo(new Date(p.lastTest.at))}: {p.lastTest.ok ? `worked in ${p.lastTest.ms} ms` : "failed"}

@@ -13,6 +13,7 @@ export const routes: Record<string, () => Promise<Handler>> = {
   "GET /_api/auth/session": () => import("../endpoints/auth/session_GET"),
   "POST /_api/chat": () => import("../endpoints/chat_POST"),
   "POST /_api/feedback": () => import("../endpoints/feedback_POST"),
+  "POST /_api/memory": () => import("../endpoints/memory_POST"),
   "GET /_api/push/daily": () => import("../endpoints/push/daily_GET"),
   "GET /_api/push/key": () => import("../endpoints/push/key_GET"),
   "POST /_api/push": () => import("../endpoints/push_POST"),

@@ -47,6 +47,10 @@ export interface AiProviderStatus {
   priority: number;
   today: number;
   month: number;
+  recentOk: number;
+  recentFail: number;
+  recentAvgMs: number;
+  keyCount: number;
   coolingSeconds: number;
   lastTest: { at: number; ok: boolean; ms: number; status: number | null; message: string; listed: Record<string, boolean> | null } | null;
   models: AiModelStatus[];

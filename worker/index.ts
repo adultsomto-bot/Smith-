@@ -72,6 +72,10 @@ export default {
             }
           }
           await processPushQueue();
+          if (event.cron.startsWith("30 ")) {
+            const { checkWatches } = await import("../helpers/pageWatch");
+            await checkWatches();
+          }
         } catch (err) {
           console.error("cron failed", err);
         }

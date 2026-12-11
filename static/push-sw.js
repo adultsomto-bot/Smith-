@@ -3,8 +3,80 @@
 const CLICK_DB = "floot-push";
 const CLICK_STORE = "clicks";
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+// ---- Offline shell -------------------------------------------------------------------------------------------
+// The app's own files are kept on the phone, so Smith opens instantly and still opens with no data. Chats are
+// already stored on the device; only sending a message needs the internet. Calls to /_api are never cached.
+const SHELL_CACHE = "smith-shell-v1";
+const SHELL_URLS = ["/", "/manifest.json", "/icons/smith-icon-192.png", "/icons/smith-icon-512.png"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const cache = await caches.open(SHELL_CACHE);
+        await Promise.all(SHELL_URLS.map((u) => cache.add(u).catch(() => undefined)));
+      } catch (e) {}
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    (async () => {
+      try {
+        const names = await caches.keys();
+        await Promise.all(names.filter((n) => n.startsWith("smith-shell-") && n !== SHELL_CACHE).map((n) => caches.delete(n)));
+      } catch (e) {}
+      await self.clients.claim();
+    })(),
+  ),
+);
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/_api/") || url.pathname === "/setup" || url.pathname === "/push-sw.js") return;
+
+  // Page loads: the network first (so updates arrive at once), the saved copy when offline.
+  if (req.mode === "navigate") {
+    event.respondWith(
+      (async () => {
+        try {
+          const fresh = await fetch(req);
+          if (fresh.ok) {
+            const cache = await caches.open(SHELL_CACHE);
+            cache.put("/", fresh.clone()).catch(() => undefined);
+          }
+          return fresh;
+        } catch (e) {
+          const cached = await caches.match("/");
+          if (cached) return cached;
+          return new Response("Smith is offline. Connect to the internet and open Smith again.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+        }
+      })(),
+    );
+    return;
+  }
+
+  // Built files (named by content, so they never change) and icons: saved copy first.
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/") || url.pathname === "/manifest.json") {
+    event.respondWith(
+      (async () => {
+        const cached = await caches.match(req);
+        if (cached) return cached;
+        const fresh = await fetch(req);
+        if (fresh.ok) {
+          const cache = await caches.open(SHELL_CACHE);
+          cache.put(req, fresh.clone()).catch(() => undefined);
+        }
+        return fresh;
+      })(),
+    );
+  }
+});
 
 function openClickDb() {
   return new Promise((resolve) => {

@@ -267,6 +267,7 @@ export type GeminiOptions = {
   messages: Message[];
   kind: GeminiKind;
   webSearch: boolean;
+  userId?: number;
   /** Maths, physics and chemistry: Gemini's own Python sandbox calculates and checks the answer. */
   runCode: boolean;
   maxTokens: number;
@@ -329,6 +330,10 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
       try {
         for (let round = 0; ; round++) {
           const modelParts: any[] = [];
+          let spoken = "";
+          let recoveries = 0;
+          for (;;) {
+          try {
           for await (const chunk of readEvents(current.res)) {
             if (cancelled || Date.now() - startedAt > MAX_RUNTIME_MS) break;
             if (chunk?.promptFeedback?.blockReason) blocked = true;
@@ -346,6 +351,7 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
                   send({ type: "delta", text: "\n\n" });
                 }
                 sawText = true;
+                spoken += part.text;
                 if (!wroteStatus) {
                   wroteStatus = true;
                   send({ type: "status", status: "writing" });
@@ -357,6 +363,24 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
             for (const g of cand?.groundingMetadata?.groundingChunks ?? []) {
               if (g?.web?.uri) addSources([{ url: String(g.web.uri), title: String(g.web.title || g.web.uri) }]);
             }
+          }
+          break;
+          } catch (err) {
+            // The connection dropped part-way. If the person already has some of the answer, ask Gemini (any model
+            // in the chain) to carry on from exactly that point instead of showing an error.
+            if (cancelled || recoveries >= 2 || !spoken.trim() || modelParts.some((p) => p.functionCall)) throw err;
+            recoveries += 1;
+            console.error("gemini cut off, recovering", err);
+            const resume = [
+              ...history,
+              { role: "model", parts: [{ text: spoken }] },
+              { role: "user", parts: [{ text: "Your previous reply was cut off by a connection problem. Continue it from exactly where it stopped. Do not repeat or summarise anything already written, do not apologise and do not start over." }] },
+            ];
+            const next = await openStream(opts.apiKey, [current.model, ...chain.filter((m) => m !== current.model)], (m) => makeBody(m, resume), controller.signal);
+            if ("failed" in next) throw err;
+            current = next;
+            modelParts.length = 0;
+          }
           }
           if (cancelled) return;
 
@@ -386,7 +410,7 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
                 addSources(found.sources);
                 return { functionResponse: { name, response: { result: serializeToolOutput(found.output) } } };
               }
-              const outcome = await runLiveTool(name, args);
+              const outcome = await runLiveTool(name, args, { userId: opts.userId });
               if (outcome.sources) addSources(outcome.sources);
               return { functionResponse: { name, response: { result: serializeToolOutput(outcome.output) } } };
             }),

@@ -164,7 +164,7 @@ export const SettingsDialog = ({
           <section className={styles.section}>
             <h3 className={styles.sectionTitle}>Memory</h3>
             <p className={styles.sectionNote}>
-              Smith uses these facts in every chat. Ask it to “remember” something, or add it here.
+              Smith uses these facts in every chat and on every device you sign in on. Ask it to “remember” something, or add it here. Delete anything you don’t want kept.
             </p>
             {settings.memories.length === 0 ? (
               <div className={styles.emptyMemory}>

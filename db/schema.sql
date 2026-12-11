@@ -150,3 +150,32 @@ create table if not exists support_messages (
 );
 create index if not exists support_messages_status_idx on support_messages (status, created_at);
 create index if not exists support_messages_user_idx on support_messages (user_id, created_at);
+
+-- Added later (also created on demand by helpers/ensureSchema.tsx)
+create table if not exists user_memories (
+  user_id integer primary key references users(id) on delete cascade,
+  items jsonb not null default '[]'::jsonb,
+  removed jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+create table if not exists page_watches (
+  id serial primary key,
+  user_id integer not null references users(id) on delete cascade,
+  url text not null,
+  label text not null default '',
+  watch_for text not null default '',
+  last_hash text,
+  last_summary text,
+  last_checked_at timestamptz,
+  last_changed_at timestamptz,
+  fail_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists page_watches_user_idx on page_watches (user_id);
+create table if not exists login_devices (
+  user_id integer not null references users(id) on delete cascade,
+  device_hash text not null,
+  user_agent text,
+  first_seen_at timestamptz not null default now(),
+  primary key (user_id, device_hash)
+);

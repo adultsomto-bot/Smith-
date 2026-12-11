@@ -10,6 +10,7 @@ import {
 } from "../../helpers/getSetServerSession";
 import { User } from "../../helpers/User";
 import { logAccountEvent } from "../../helpers/usageTracking";
+import { noteSignIn } from "../../helpers/newDeviceAlert";
 import superjson from "superjson";
 
 // Configuration constants
@@ -259,6 +260,7 @@ export async function handle(request: Request) {
     // Success case - session was already created in transaction
     const user = result.user;
     await logAccountEvent("login", user.id);
+    await noteSignIn(user.id, user.email, request.headers.get("user-agent") ?? "");
 
     // Create response with user data (excluding sensitive information)
     const userData: User = {

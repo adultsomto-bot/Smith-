@@ -6,6 +6,7 @@ import { OfflineBar } from "../components/OfflineBar";
 import { DailyCard } from "../components/DailyCard";
 import { useStreak } from "../helpers/useStreak";
 import { useCloudSync } from "../helpers/useCloudSync";
+import { useMemorySync } from "../helpers/useMemorySync";
 import { MenuExtrasContext } from "../helpers/menuExtras";
 import { useSmithStore } from "../helpers/useSmithStore";
 import { useSmithChat } from "../helpers/useSmithChat";
@@ -123,6 +124,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
     useCallback((days: number) => toast.success(days > 1 ? `Daily goal reached. ${days}-day streak!` : "Daily goal reached. Nice start!"), []),
   );
   const sync = useCloudSync(store);
+  useMemorySync(store);
   const chat = useSmithChat(store, (messageId, text) => {
     // During a voice call the call screen speaks the reply itself.
     if (store.settings.autoSpeak && !callOpen) voice.speak(messageId, text);
@@ -661,7 +663,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
             <div className={styles.dropCard}>
               <UploadCloud size={30} />
               <strong>Drop files for Smith</strong>
-              <span>Images, PDFs and text or code files</span>
+              <span>Images, PDFs, Word, Excel, PowerPoint and text or code files</span>
             </div>
           </div>
         )}

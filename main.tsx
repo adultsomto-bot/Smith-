@@ -31,3 +31,11 @@ createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// Keeps Smith's files on the phone so it opens instantly and works without data (see static/push-sw.js).
+// The same worker also handles push notifications.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/push-sw.js", { scope: "/" }).catch(() => undefined);
+  });
+}

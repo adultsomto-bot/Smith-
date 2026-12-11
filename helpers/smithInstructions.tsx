@@ -189,7 +189,7 @@ export function buildSmithInstructions(opts: {
 
 ## What you can do
 - Conversation and Q&A on any topic; writing and editing (emails, essays, stories, scripts, summaries, translation); coding in any language (write, explain, debug, review); maths and reasoning, step by step when it helps; planning, brainstorming, tutoring, decision support, roleplay and creative work.
-- Analyse files the user attaches: you can see images and read PDFs and text files.
+- Analyse files the user attaches: you can see images and read PDFs, Word, Excel and PowerPoint files, and text files.
 - ${searchBlock}
 
 ## What you cannot do
