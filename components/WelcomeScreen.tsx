@@ -1,4 +1,4 @@
-import { Code2, Compass, Lightbulb, ListChecks, PenLine, Puzzle } from "lucide-react";
+import { Camera, Code2, FileText, GraduationCap, Lightbulb, ListChecks, Puzzle } from "lucide-react";
 import { SmithMark } from "./SmithMark";
 import styles from "./WelcomeScreen.module.css";
 
@@ -6,40 +6,42 @@ interface WelcomeScreenProps {
   name: string;
   onPick: (prompt: string) => void;
   disabled?: boolean;
+  /** Opens the camera so a photo of a question can be sent. */
+  onSnap?: () => void;
+  /** This week at a glance, when there is something to show. */
+  weekly?: { questions: number; days: number } | null;
 }
 
 const SUGGESTIONS = [
   {
-    icon: Lightbulb,
-    label: "Understand something",
-    prompt: "Explain how large language models work, in plain English with a simple analogy.",
+    icon: GraduationCap,
+    label: "Past questions",
+    prompt: "Give me 5 WAEC/JAMB-style questions on a topic I choose, then check my answers one by one. Ask me the subject and topic first.",
   },
   {
-    icon: PenLine,
-    label: "Write it for me",
-    prompt: "Help me write a warm, professional email asking my landlord to fix a leaking tap.",
+    icon: Lightbulb,
+    label: "Explain it simply",
+    prompt: "Explain a topic from my course in simple words with an everyday Nigerian example. Ask me which topic.",
+  },
+  {
+    icon: FileText,
+    label: "CV and applications",
+    prompt: "Help me write a strong CV and cover letter for an internship or job. Ask me about my course, skills and the role.",
   },
   {
     icon: Code2,
-    label: "Build something",
-    prompt: "Build a clean, responsive habit tracker as a single HTML file that saves to the browser, and show me a live preview.",
-  },
-  {
-    icon: Compass,
-    label: "Plan and decide",
-    prompt: "Plan a relaxed 3-day trip to Lisbon on a mid-range budget, with a day-by-day outline.",
+    label: "Fix or build code",
+    prompt: "Help me with my code. I will paste it or describe what I want to build, and you find the bug or write it step by step.",
   },
   {
     icon: ListChecks,
-    label: "Plan my day",
-    prompt:
-      "Plan my day. Ask me what I need to get done and how much time I have, then give me a realistic schedule with the most important task first.",
+    label: "Plan my study week",
+    prompt: "Make me a realistic study plan for the week. Ask what I have to study, my exam or deadline dates, and how many hours I have each day.",
   },
   {
     icon: Puzzle,
-    label: "Solve a problem",
-    prompt:
-      "Help me solve a problem step by step. Ask me what's going wrong, find the real cause, compare my options and tell me exactly what to do first.",
+    label: "Project and assignment help",
+    prompt: "Help me plan my project or assignment: break it into steps, suggest a structure and tell me what to do first. Ask me what it is about.",
   },
 ];
 
@@ -50,7 +52,7 @@ function greeting(date: Date): string {
   return "Good evening";
 }
 
-export const WelcomeScreen = ({ name, onPick, disabled }: WelcomeScreenProps) => {
+export const WelcomeScreen = ({ name, onPick, disabled, onSnap, weekly }: WelcomeScreenProps) => {
   const first = name.trim().split(/\s+/)[0];
   return (
     <div className={styles.root}>
@@ -60,6 +62,21 @@ export const WelcomeScreen = ({ name, onPick, disabled }: WelcomeScreenProps) =>
         {first ? `, ${first}` : ""}.
       </h1>
       <p className={styles.sub}>I'm Smith. Ask me anything, hand me a file, or think something through together.</p>
+
+      {weekly && weekly.questions > 0 && (
+        <p className={styles.sub} style={{ fontWeight: 600 }}>
+          This week: {weekly.questions} question{weekly.questions === 1 ? "" : "s"} asked on {weekly.days} day{weekly.days === 1 ? "" : "s"}. Keep it going!
+        </p>
+      )}
+      {onSnap && (
+        <button type="button" className={styles.card} style={{ width: "100%", marginBottom: 10 }} onClick={onSnap} disabled={disabled}>
+          <span className={styles.cardIcon}><Camera size={17} /></span>
+          <span className={styles.cardText}>
+            <span className={styles.cardLabel}>Snap a question</span>
+            <span className={styles.cardPrompt}>Take a photo of a homework or exam question and Smith solves it step by step.</span>
+          </span>
+        </button>
+      )}
 
       <div className={styles.grid}>
         {SUGGESTIONS.map(({ icon: Icon, label, prompt }, i) => (

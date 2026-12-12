@@ -20,7 +20,7 @@ export const schema = z.object({
   mode: z.enum(["fast", "deep", "code"]),
   webSearch: z.boolean(),
   /** Set when the message came from a one-tap action under a reply (counted for the admin dashboard). */
-  quickAction: z.enum(["shorter", "simpler", "detailed", "translate", "continue", "voice", "factcheck", "timeline", "summary"]).optional(),
+  quickAction: z.enum(["shorter", "simpler", "detailed", "translate", "continue", "voice", "factcheck", "timeline", "summary", "flashcards"]).optional(),
   profile: z.object({
     name: z.string().max(60).optional(),
     instructions: z.string().max(2000).optional(),

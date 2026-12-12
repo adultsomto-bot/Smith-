@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, BookOpen, Download, FileText, Menu, PanelLeft, PanelLeftClose, SquarePen, UploadCloud } from "lucide-react";
 import { StreakChip } from "../components/StreakChip";
 import { WelcomeTour } from "../components/WelcomeTour";
@@ -26,6 +26,7 @@ import type { SmithPrompt } from "../helpers/smithPrompts";
 import { InstallDialog } from "../components/InstallDialog";
 import { useInstallApp } from "../helpers/useInstallApp";
 import { toast } from "../helpers/toast";
+import { ShareMenu } from "../components/ShareMenu";
 import { WelcomeScreen } from "../components/WelcomeScreen";
 import { SmithMark } from "../components/SmithMark";
 import { IconButtonTip } from "../components/IconButtonTip";
@@ -234,14 +235,77 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
     [store, focusComposer],
   );
 
+  const queueRef = useRef<string[]>([]);
   const handleSend = useCallback(
     (text: string, attachments: Parameters<typeof chat.send>[1]) => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false && attachments.length === 0) {
+        queueRef.current.push(text);
+        toast.success("Saved. Smith will send it when you are back online.");
+        return;
+      }
       stickRef.current = true;
       streak.record();
       void chat.send(text, attachments);
     },
     [chat, streak.record],
   );
+
+  // Messages typed with no internet wait here and go out by themselves when the connection is back.
+  const sendNowRef = useRef(handleSend);
+  sendNowRef.current = handleSend;
+  useEffect(() => {
+    const flush = () => {
+      const next = queueRef.current.shift();
+      if (!next) return;
+      toast.success("Back online. Sending your message.");
+      sendNowRef.current(next, []);
+      if (queueRef.current.length) setTimeout(flush, 4000);
+    };
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, []);
+
+  // A shared link like smith.../?q=question opens Smith with that question ready to send.
+  useEffect(() => {
+    if (!store.ready) return;
+    try {
+      const url = new URL(window.location.href);
+      const q = url.searchParams.get("q");
+      if (!q) return;
+      url.searchParams.delete("q");
+      window.history.replaceState({}, "", url.pathname + (url.search || "") + url.hash);
+      setTimeout(() => composerRef.current?.fill(q.slice(0, 500)), 400);
+    } catch {
+      // ignore
+    }
+  }, [store.ready]);
+
+  const handleSnap = useCallback(() => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.setAttribute("capture", "environment");
+    input.onchange = () => {
+      const files = Array.from(input.files ?? []);
+      if (files.length === 0) return;
+      composerRef.current?.addFiles(files);
+      setTimeout(() => composerRef.current?.fill("Solve this question step by step. Show your working and give the final answer."), 120);
+    };
+    input.click();
+  }, []);
+
+  const weekly = useMemo(() => {
+    const since = Date.now() - 7 * 86_400_000;
+    const days = new Set<string>();
+    let questions = 0;
+    for (const c of store.conversations)
+      for (const m of c.messages)
+        if (m.role === "user" && m.createdAt >= since) {
+          questions += 1;
+          days.add(new Date(m.createdAt).toDateString());
+        }
+    return questions > 0 ? { questions, days: days.size } : null;
+  }, [store.conversations]);
 
   const handleSummarise = useCallback(() => {
     handleSend("Summarise our conversation so far: the key points, any decisions, and what I still need to do.", []);
@@ -548,9 +612,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
                 </IconButtonTip>
               )}
               {conversation && messages.length > 0 && (
-                <IconButtonTip label="Export chat" size="icon-md" onClick={() => exportConversation(conversation)}>
-                  <Download />
-                </IconButtonTip>
+                <ShareMenu conversation={conversation} />
               )}
               {(isMobile || !sidebarOpen) && (
                 <IconButtonTip label="New chat" size="icon-md" onClick={handleNewChat}>
@@ -582,6 +644,8 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
                 <WelcomeScreen
                   name={store.settings.name}
                   disabled={chat.isStreaming}
+                  onSnap={handleSnap}
+                  weekly={weekly}
                   onPick={(prompt) => handleSend(prompt, [])}
                 />
               </>

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Brain,
@@ -23,10 +23,13 @@ import {
   ThumbsUp,
   Volume2,
   VolumeX,
+  GraduationCap,
 } from "lucide-react";
+import { sendSupportMessage } from "../endpoints/support_POST.schema";
+import { toast } from "../helpers/toast";
+import { FlashcardsDialog, parseCards } from "./FlashcardsDialog";
 import type { Message } from "../helpers/useSmithStore";
 import { copyToClipboard } from "../helpers/copyToClipboard";
-import { toast } from "../helpers/toast";
 import { SmithMark } from "./SmithMark";
 import { MarkdownContent } from "./MarkdownContent";
 import { AttachmentChip } from "./AttachmentChip";
@@ -37,7 +40,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useWorkspace, workspace } from "../helpers/workspace";
 import styles from "./ChatMessage.module.css";
 
-export type QuickActionId = "shorter" | "simpler" | "detailed" | "translate" | "factcheck" | "timeline" | "summary";
+export type QuickActionId = "shorter" | "simpler" | "detailed" | "translate" | "factcheck" | "timeline" | "summary" | "flashcards";
 export type FeedbackReason = "wrong" | "unhelpful" | "too_long" | "too_short" | "other";
 
 const QUICK_ACTIONS: { id: Exclude<QuickActionId, "translate">; label: string; text: string }[] = [
@@ -63,6 +66,12 @@ const RESEARCH_ACTIONS: { id: "factcheck" | "timeline" | "summary"; label: strin
     text: "Give a structured summary of this topic so far with these headings: Overview (two sentences), Key points (bullets), Important numbers and dates, Open questions, and Next steps.",
   },
 ];
+
+const STUDY_ACTION = {
+  id: "flashcards" as const,
+  label: "Quiz me",
+  text: "Turn your last answer into 6 study flashcards that test the most important ideas. Use exactly this format with no extra text between cards, and one blank line between cards:\nQ: the question\nA: the short answer",
+};
 
 const TRANSLATE_TO = ["English", "French", "Spanish", "Portuguese", "Yoruba", "Igbo", "Hausa", "Nigerian Pidgin", "Arabic"];
 
@@ -240,6 +249,8 @@ const AssistantMessage = ({
 }: Omit<ChatMessageProps, "onEdit" | "onRemember">) => {
   const [copied, setCopied] = useState(false);
   const [askReason, setAskReason] = useState(false);
+  const [cardsOpen, setCardsOpen] = useState(false);
+  const cards = useMemo(() => (message.role === "assistant" && message.status === "done" ? parseCards(message.content) : []), [message.role, message.status, message.content]);
   const rated = message.feedback !== undefined;
   const streaming = message.status === "streaming";
   // "Do not reply": Smith answers with a hidden marker and the reply space stays completely blank.
@@ -357,6 +368,8 @@ const AssistantMessage = ({
           </div>
         )}
 
+        {cards.length >= 2 && <FlashcardsDialog open={cardsOpen} onOpenChange={setCardsOpen} cards={cards} />}
+
         {finished && message.incomplete && isLast && !busy && message.status !== "error" && (
           <div className={styles.continueRow}>
             <Button size="sm" variant="outline" shape="pill" onClick={onContinue}>
@@ -436,6 +449,19 @@ const AssistantMessage = ({
             ))}
             <button
               type="button"
+              className={styles.quickChip}
+              onClick={() => {
+                setAskReason(false);
+                onRate(message.id, "down", "wrong");
+                void sendSupportMessage("bug", `[Reported answer]\nSmith replied:\n${message.content.slice(0, 1500)}`)
+                  .then(() => toast.success("Reported. The Smith team will look at this answer."))
+                  .catch(() => toast.error("Couldn't send the report."));
+              }}
+            >
+              Report this answer to the team
+            </button>
+            <button
+              type="button"
               className={`${styles.quickChip} ${styles.quickChipQuiet}`}
               onClick={() => {
                 setAskReason(false);
@@ -459,6 +485,14 @@ const AssistantMessage = ({
                 {a.id === "factcheck" ? <ScanSearch size={13} /> : a.id === "timeline" ? <ListTree size={13} /> : <BookOpen size={13} />} {a.label}
               </button>
             ))}
+            <button type="button" className={styles.quickChip} onClick={() => onQuickAction(STUDY_ACTION.id, STUDY_ACTION.text)}>
+              <GraduationCap size={13} /> {STUDY_ACTION.label}
+            </button>
+            {cards.length >= 2 && (
+              <button type="button" className={styles.quickChip} onClick={() => setCardsOpen(true)}>
+                <GraduationCap size={13} /> Practise {cards.length} cards
+              </button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className={styles.quickChip}>
