@@ -1,7 +1,9 @@
 // Backend-only helper: answers Smith's chats through Google Gemini's free tier, using the owner's own free key
 // (GEMINI_API_KEY). It speaks the same NDJSON events as the Floot AI path, so the app does not change.
 
+import { db } from "./db";
 import { sanitizeMemoryFact } from "./security";
+import { fallbackSearch } from "./webFallback";
 import type { ChatStreamEvent } from "../endpoints/chat_POST.schema";
 import { LIVE_TOOLS, LIVE_TOOL_LABELS, isLiveTool, runLiveTool, serializeToolOutput, type ToolSource } from "./smithTools";
 
@@ -235,43 +237,66 @@ export function groundedSources(meta: any): ToolSource[] {
   return out;
 }
 
-/** The web search tool: one grounded Gemini call that returns an answer plus its sources. */
+let geminiSearchBlockedUntil = 0;
+export let lastSearchProblem = "";
+
+/** The web search tool: a grounded Gemini call, with backup searches when Google's is limited or down. */
 export async function runSearch(apiKey: string, query: string): Promise<{ output: unknown; sources: ToolSource[] }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20_000);
-  try {
-    for (const model of ["gemini-3-flash-preview", "gemini-flash-lite-latest"]) {
-      const res = await fetch(`${API}/${model}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: `Search the web and answer with the key facts, names, numbers and dates. Be concise and say when sources disagree.\n\nQuery: ${query}` }],
-            },
-          ],
-          tools: [{ googleSearch: {} }],
-          generationConfig: { maxOutputTokens: 4000 },
-        }),
-      });
-      if (!res.ok) {
-        console.error(`gemini search ${model} answered ${res.status}`);
-        continue;
+  if (apiKey && Date.now() >= geminiSearchBlockedUntil) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14_000);
+    try {
+      for (const model of ["gemini-3-flash-preview", "gemini-flash-lite-latest"]) {
+        const res = await fetch(`${API}/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [{ text: `Search the web and answer with the key facts, names, numbers and dates. Be concise and say when sources disagree.\n\nQuery: ${query}` }],
+              },
+            ],
+            tools: [{ googleSearch: {} }],
+            generationConfig: { maxOutputTokens: 4000 },
+          }),
+        });
+        if (!res.ok) {
+          lastSearchProblem = `Google search ${model} answered ${res.status}`;
+          console.error(`gemini search ${model} answered ${res.status}`);
+          // Rate limit or no access: stop asking Google for a couple of minutes and use the backups.
+          if (res.status === 429 || res.status === 403) geminiSearchBlockedUntil = Date.now() + 120_000;
+          continue;
+        }
+        const data: any = await res.json();
+        const cand = data?.candidates?.[0];
+        const text = (cand?.content?.parts ?? []).map((p: any) => p.text ?? "").join("").trim();
+        const sources = groundedSources(cand?.groundingMetadata);
+        if (text) {
+          lastSearchProblem = "";
+          return { output: { query, answer: text }, sources };
+        }
       }
-      const data: any = await res.json();
-      const cand = data?.candidates?.[0];
-      const text = (cand?.content?.parts ?? []).map((p: any) => p.text ?? "").join("").trim();
-      const sources = groundedSources(cand?.groundingMetadata);
-      if (text) return { output: { query, answer: text }, sources };
+    } catch {
+      lastSearchProblem = "Google search timed out";
+    } finally {
+      clearTimeout(timer);
     }
-    return { output: { error: "The web search did not return anything.", advice: "Tell the user the search failed." }, sources: [] };
-  } catch {
-    return { output: { error: "The web search took too long or failed.", advice: "Tell the user the search failed." }, sources: [] };
-  } finally {
-    clearTimeout(timer);
   }
+  if (lastSearchProblem) {
+    const value = `${new Date().toISOString()}|${lastSearchProblem}`;
+    void db.insertInto("appSettings").values({ key: "search.problem", value }).onConflict((oc) => oc.column("key").doUpdateSet({ value })).execute().catch(() => undefined);
+  }
+  const backup = await fallbackSearch(query);
+  if (backup) return backup;
+  return {
+    output: {
+      error: "Every web search was unreachable just now.",
+      advice: "Tell the user the live search failed. You may still answer from your own knowledge, but say clearly that it was NOT checked against live sources, and mark claims as unverified.",
+    },
+    sources: [],
+  };
 }
 
 // ---------------------------------------------------------------- the reply

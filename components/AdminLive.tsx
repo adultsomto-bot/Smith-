@@ -81,6 +81,15 @@ export const AdminLive = () => {
         </div>
       </AdminCard>
 
+      {d.searchProblem && (
+        <AdminCard title="Web search" subtitle="Smith's live search has had trouble. Backup searches (DuckDuckGo, Wikipedia, and Tavily if you add TAVILY_API_KEY) take over automatically.">
+          <div className={styles.row}>
+            <span>{d.searchProblem.text}</span>
+            <span className={styles.sub}>{timeAgo(d.searchProblem.at)}</span>
+          </div>
+        </AdminCard>
+      )}
+
       <AdminCard title="Recent AI problems" subtitle="Failed calls in the last 24 hours">
         {d.problems.length === 0 ? (
           <EmptyNote>No failures. Everything is answering.</EmptyNote>

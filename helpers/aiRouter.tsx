@@ -573,12 +573,15 @@ function compatResponse(args: {
   first: Response;
   controller: AbortController;
   geminiKey: string;
+  /** Web search is allowed for this reply (works without a Gemini key through the backup searches). */
+  searchOn?: boolean;
   key: string;
   userId: number;
   /** Opens another provider to finish a reply that was cut off. Returns null when nobody else can. */
   recover?: (messages: any[]) => Promise<Response | null>;
 }): Response {
   const { p, base, modelId, tools, maxTokens, controller, geminiKey, key } = args;
+  const searchOn = args.searchOn ?? !!geminiKey;
   const encoder = new TextEncoder();
   const startedAt = Date.now();
   let cancelled = false;
@@ -725,7 +728,7 @@ function compatResponse(args: {
                 const fact = toolsUsedBefore || list.some(([, x]) => x.name !== "remember") ? null : sanitizeMemoryFact(parsed.fact);
                 if (fact) send({ type: "memory", fact });
                 output = JSON.stringify(fact ? { saved: true } : { saved: false });
-              } else if (c.name === "search_web" && geminiKey) {
+              } else if (c.name === "search_web" && searchOn) {
                 const found = await runSearch(geminiKey, String(parsed.query ?? ""));
                 addSources(found.sources);
                 output = serializeToolOutput(found.output);
@@ -874,7 +877,7 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
         o.instructions(false) +
         "\n\nFINAL REMINDER ON FORMATTING: never use LaTeX or dollar-sign maths (no \\[ \\], \\( \\), $...$, \\frac, \\sqrt). Write maths as plain text with Unicode symbols, for example x² + 3x − 4 = 0, (a + b)/2, √(x + 1), 5 × 10³. Put each calculation step on its own line.";
       const messages = compatMessages(instructions, o.messages, e.m.vision);
-      const tools = e.m.tools ? compatTools(o.webSearch && !!geminiKey) : [];
+      const tools = e.m.tools ? compatTools(o.webSearch) : [];
       const maxTokens = Math.min(o.maxTokens, 4096);
       // With several keys for one provider, take turns, and move to the next key when one is refused or out of quota.
       const keys = apiKeys(e.p);
@@ -921,7 +924,7 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
           }
           return null;
         };
-        const response = compatResponse({ p: e.p, base, modelId: e.m.id, messages, tools, maxTokens, first: success.res, controller, geminiKey: o.webSearch ? geminiKey : "", key: success.key, userId: o.userId, recover });
+        const response = compatResponse({ p: e.p, base, modelId: e.m.id, messages, tools, maxTokens, first: success.res, controller, geminiKey: o.webSearch ? geminiKey : "", searchOn: o.webSearch, key: success.key, userId: o.userId, recover });
         return { response, tried };
       }
       penalize(e.p, e.m.id, lastFail?.failed ?? 429, lastFail?.retryAfter);

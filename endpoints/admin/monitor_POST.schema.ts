@@ -30,6 +30,7 @@ export interface LiveInfo {
   cache: { entries: number; hits: number };
   lastBackupAt: string | null;
   inboxNew: number;
+  searchProblem: { at: string; text: string } | null;
   suspended: number;
   problems: { at: string; provider: string; model: string; kind: string | null; status: number | null }[];
 }

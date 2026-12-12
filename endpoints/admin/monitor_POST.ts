@@ -45,6 +45,8 @@ async function live(): Promise<LiveInfo> {
   const backup = await sql<{ at: Date }>`select created_at as at from db_backups order by id desc limit 1`.execute(db).catch(() => ({ rows: [] as { at: Date }[] }));
   const inbox = await sql<{ n: number }>`select count(*)::int as n from support_messages where status = 'new'`.execute(db).catch(() => ({ rows: [{ n: 0 }] }));
 
+  const sp = await sql<{ value: string }>`select value from app_settings where key = 'search.problem'`.execute(db).catch(() => ({ rows: [] as { value: string }[] }));
+  const spv = sp.rows[0]?.value ? sp.rows[0].value.split("|") : null;
   const tts = h.rows;
   const val = (k: string) => Number(tts.find((r) => r.key === `tts:${day}:${k}`)?.value ?? 0);
   return {
@@ -74,6 +76,7 @@ async function live(): Promise<LiveInfo> {
     cache: { entries: i.rows[0]?.entries ?? 0, hits: i.rows[0]?.hits ?? 0 },
     lastBackupAt: iso(backup.rows[0]?.at),
     inboxNew: inbox.rows[0]?.n ?? 0,
+    searchProblem: spv ? { at: spv[0], text: spv.slice(1).join("|") } : null,
     suspended: c.rows[0]?.suspended ?? 0,
     problems: j.rows.map((p) => ({ at: new Date(p.at).toISOString(), provider: p.provider, model: p.model, kind: p.kind, status: p.status })),
   };
