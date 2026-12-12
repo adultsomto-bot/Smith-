@@ -2,6 +2,11 @@
 import { postSpeak, SpeakFallback } from "../endpoints/speak_POST.schema";
 import type { VoiceGender } from "./speechUtils";
 
+type NaturalGender = "female" | "male" | "boy" | "girl";
+const naturalGender = (g: VoiceGender): NaturalGender => (g === "male" || g === "boy" || g === "girl" ? g : "female");
+/** Children's voices are the lighter adult voices played slightly higher and quicker. */
+const PLAY_RATE: Record<NaturalGender, number> = { female: 1.02, male: 1, boy: 1.2, girl: 1.22 };
+
 const PREF_KEY = "smith:naturalVoice:v1";
 export const MAX_CHUNK = 200;
 
@@ -48,7 +53,7 @@ export function naturalAvailable(lang: string): boolean {
 
 const cache = new Map<string, Promise<Blob | null>>();
 
-function fetchVoice(text: string, voice: "female" | "male"): Promise<Blob | null> {
+function fetchVoice(text: string, voice: NaturalGender): Promise<Blob | null> {
   const key = `${voice}|${text}`;
   let p = cache.get(key);
   if (!p) {
@@ -67,14 +72,14 @@ function fetchVoice(text: string, voice: "female" | "male"): Promise<Blob | null
 
 /** Start downloading a sentence's audio before it is its turn to be spoken. */
 export function prefetchNatural(text: string, gender: VoiceGender): void {
-  void fetchVoice(text, gender === "male" ? "male" : "female");
+  void fetchVoice(text, naturalGender(gender));
 }
 
 /** Speaks the text. Resolves true when it played, false when the caller should use the phone's voice instead. */
 export async function playNatural(text: string, gender: VoiceGender): Promise<boolean> {
   const mine = epoch;
-  const blob = await fetchVoice(text, gender === "male" ? "male" : "female");
-  cache.delete(`${gender === "male" ? "male" : "female"}|${text}`);
+  const blob = await fetchVoice(text, naturalGender(gender));
+  cache.delete(`${naturalGender(gender)}|${text}`);
   if (mine !== epoch) return true;
   if (!blob) return false;
   if (!audio) audio = new Audio();
@@ -101,6 +106,15 @@ export async function playNatural(text: string, gender: VoiceGender): Promise<bo
     };
     el.onended = () => finish(true);
     el.onerror = () => finish(false);
+    try {
+      const g = naturalGender(gender);
+      (el as any).preservesPitch = g === "female" || g === "male";
+      (el as any).webkitPreservesPitch = g === "female" || g === "male";
+      el.defaultPlaybackRate = PLAY_RATE[g];
+      el.playbackRate = PLAY_RATE[g];
+    } catch {
+      // ignore
+    }
     el.src = url;
     el.play().catch(() => finish(false));
   });

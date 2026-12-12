@@ -34,7 +34,7 @@ function thinkingFor(model: string, kind: GeminiKind): Record<string, unknown> |
   if (!model.includes("2.5")) return undefined; // Newer Gemini models choose their own thinking depth
   if (model.includes("pro")) return undefined; // Pro always thinks; let it decide how much
   if (model.includes("lite")) return { thinkingBudget: kind === "stem" || kind === "hard" ? 2048 : 0 };
-  if (kind === "voice") return { thinkingBudget: 256 };
+  if (kind === "voice") return { thinkingBudget: 128 };
   if (kind === "stem") return { thinkingBudget: 8192 };
   if (kind === "hard" || kind === "deep") return { thinkingBudget: 4096 };
   return { thinkingBudget: 1024 };

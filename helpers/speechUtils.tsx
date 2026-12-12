@@ -149,13 +149,13 @@ export function pickVoice(lang: string): SpeechSynthesisVoice | null {
 
 import { primeNaturalAudio } from "./speakNatural";
 
-export type VoiceGender = "auto" | "female" | "male";
+export type VoiceGender = "auto" | "female" | "male" | "boy" | "girl";
 const GENDER_KEY = "smith:voiceGender:v1";
 
 export function getGenderPref(): VoiceGender {
   try {
     const saved = localStorage.getItem(GENDER_KEY);
-    if (saved === "female" || saved === "male") return saved;
+    if (saved === "female" || saved === "male" || saved === "boy" || saved === "girl") return saved;
   } catch {
     // storage blocked
   }
@@ -186,6 +186,8 @@ function voiceGender(v: SpeechSynthesisVoice): "female" | "male" | null {
 export function pickVoiceFor(lang: string, gender: VoiceGender): SpeechSynthesisVoice | null {
   if (!speechSynthesisAvailable()) return null;
   if (gender === "auto") return pickVoice(lang);
+  if (gender === "boy") gender = "male";
+  if (gender === "girl") gender = "female";
   const wanted = lang.toLowerCase().replace("_", "-");
   const base = wanted.split("-")[0];
   let best: SpeechSynthesisVoice | null = null;
@@ -209,6 +211,8 @@ export function pickVoiceFor(lang: string, gender: VoiceGender): SpeechSynthesis
 /** If no voice of the wanted gender exists on the phone, shift the pitch so the choice is still audible. */
 export function voicePitch(gender: VoiceGender, voice: SpeechSynthesisVoice | null): number {
   if (gender === "auto") return 1;
+  if (gender === "boy") return 1.6;
+  if (gender === "girl") return 1.7;
   if (voice && voiceGender(voice) === gender) return 1;
   return gender === "female" ? 1.2 : 0.78;
 }

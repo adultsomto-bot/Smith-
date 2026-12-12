@@ -3,7 +3,7 @@ import { z } from "zod";
 export const schema = z.object({
   /** One short piece of speech (a sentence or two). */
   text: z.string().min(1).max(220),
-  voice: z.enum(["female", "male"]),
+  voice: z.enum(["female", "male", "boy", "girl"]),
 });
 
 export type InputType = z.infer<typeof schema>;

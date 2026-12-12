@@ -191,7 +191,7 @@ export function useVoiceCall(opts: {
       setPhase("muted");
       return;
     }
-    later(() => api.current.startListening(), 400);
+    later(() => api.current.startListening(), 120);
   };
 
   api.current.pump = () => {
@@ -239,7 +239,7 @@ export function useVoiceCall(opts: {
       const text = pieces[0] ?? next;
       if (pieces.length > 1) queueRef.current.unshift(...pieces.slice(1));
       setCaption(text);
-      if (queueRef.current.length >= 2 || replyDoneRef.current) {
+      {
         const upcoming = queueRef.current[0];
         if (upcoming && upcoming.length <= MAX_CHUNK) prefetchNatural(upcoming, gender);
       }

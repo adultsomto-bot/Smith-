@@ -70,6 +70,8 @@ export const VoiceCall = ({ latest, send, stop, onEnd }: VoiceCallProps) => {
             <option value="auto">Voice: Auto</option>
             <option value="female">Voice: Female</option>
             <option value="male">Voice: Male</option>
+            <option value="boy">Voice: Boy</option>
+            <option value="girl">Voice: Girl</option>
           </select>
         </label>
         <label className={styles.lang}>

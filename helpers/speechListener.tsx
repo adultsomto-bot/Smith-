@@ -186,7 +186,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 const MAX_PHRASE_MS = 45_000;
 const NO_SPEECH_MS = 9_000;
-const PAUSE_MS = 1_300;
+const PAUSE_MS = 850;
 
 function serverListener(langCode: string | undefined, h: ListenHandlers): Listener {
   let stream: MediaStream | null = null;

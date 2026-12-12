@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import { db } from "./db";
 import { getEnv } from "./env";
 
-export type NaturalVoice = "female" | "male";
+export type NaturalVoice = "female" | "male" | "boy" | "girl";
 
 // Free allowances. Groq: about 100 requests a day. Cloudflare: 10,000 free "neurons" a day, shared with the chat models.
 const GROQ_REQUESTS_PER_DAY = 85;
@@ -11,8 +11,21 @@ const CLOUDFLARE_NEURONS_PER_DAY = 3500;
 const NEURONS_PER_CHAR = 1.37;
 const CHARS_PER_USER_PER_DAY = 2400;
 
-const GROQ_VOICE: Record<NaturalVoice, string> = { female: "hannah", male: "troy" };
-const CF_VOICE: Record<NaturalVoice, string> = { female: "asteria", male: "orion" };
+// Children: no free service offers real child voices, so the lightest adult voices are used and the phone raises
+// their pitch a little while playing (see helpers/speakNatural.tsx).
+const GROQ_VOICE: Record<NaturalVoice, string> = { female: "hannah", male: "troy", boy: "austin", girl: "autumn" };
+const CF_VOICE: Record<NaturalVoice, string> = { female: "asteria", male: "orion", boy: "arcas", girl: "luna" };
+
+/** Small touches that make speech sound less like reading: laughs become real laughs, stage words are dropped. */
+function humanize(text: string, forGroq: boolean): string {
+  let t = text.replace(/\s+/g, " ").trim();
+  if (forGroq) {
+    t = t.replace(/\b(ha(?:ha)+h?|he(?:he)+h?|lol)\b[!.]?/gi, "<chuckle>");
+  } else {
+    t = t.replace(/\b(ha(?:ha)+h?|he(?:he)+h?|lol)\b[!.]?/gi, "ha ha.");
+  }
+  return t.replace(/\*+|_{2,}|`+/g, "").replace(/\s*—\s*/g, ", ");
+}
 
 export type SpokenAudio = { bytes: ArrayBuffer; mime: string };
 
@@ -40,7 +53,7 @@ async function groq(text: string, voice: NaturalVoice, key: string): Promise<Spo
   const res = await fetch("https://api.groq.com/openai/v1/audio/speech", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "canopylabs/orpheus-v1-english", input: text, voice: GROQ_VOICE[voice], response_format: "wav" }),
+    body: JSON.stringify({ model: "canopylabs/orpheus-v1-english", input: humanize(text, true), voice: GROQ_VOICE[voice], response_format: "wav" }),
     signal: AbortSignal.timeout(12_000),
   });
   if (!res.ok) {
@@ -57,7 +70,7 @@ async function cloudflare(text: string, voice: NaturalVoice): Promise<SpokenAudi
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/deepgram/aura-1`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ text, speaker: CF_VOICE[voice], encoding: "mp3" }),
+    body: JSON.stringify({ text: humanize(text, false), speaker: CF_VOICE[voice], encoding: "mp3" }),
     signal: AbortSignal.timeout(12_000),
   });
   if (!res.ok) {

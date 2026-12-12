@@ -407,7 +407,7 @@ async function handleChat(request: Request) {
     userId: account.id,
     task,
     instructions: (runCode) => (runCode ? makeInstructions(true) : makeInstructions(false).replace(PY_SENTENCE, NO_PY_SENTENCE)),
-    messages: input.messages as any,
+    messages: (voiceCall ? input.messages.slice(-10) : input.messages) as any,
     geminiKind: voiceCall
       ? "voice"
       : stemRequest
