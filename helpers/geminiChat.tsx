@@ -211,6 +211,29 @@ export async function* readEvents(res: Response): AsyncGenerator<any> {
   }
 }
 
+/**
+ * Turns Gemini's grounding data into source cards. The snippet is the sentence of the answer that this source backs
+ * up, and "checked" is the day Smith looked it up (Gemini does not report a page's own publish date).
+ */
+export function groundedSources(meta: any): ToolSource[] {
+  const checked = new Date().toISOString().slice(0, 10);
+  const chunks: any[] = meta?.groundingChunks ?? [];
+  const snippets = new Map<number, string>();
+  for (const sup of meta?.groundingSupports ?? []) {
+    const text = String(sup?.segment?.text ?? "").replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    for (const i of sup?.groundingChunkIndices ?? []) {
+      if (typeof i === "number" && !snippets.has(i)) snippets.set(i, text.length > 220 ? `${text.slice(0, 217)}...` : text);
+    }
+  }
+  const out: ToolSource[] = [];
+  chunks.forEach((chunk, i) => {
+    if (!chunk?.web?.uri) return;
+    out.push({ url: String(chunk.web.uri), title: String(chunk.web.title || chunk.web.uri), checked, ...(snippets.has(i) ? { snippet: snippets.get(i) } : {}) });
+  });
+  return out;
+}
+
 /** The web search tool: one grounded Gemini call that returns an answer plus its sources. */
 export async function runSearch(apiKey: string, query: string): Promise<{ output: unknown; sources: ToolSource[] }> {
   const controller = new AbortController();
@@ -239,10 +262,7 @@ export async function runSearch(apiKey: string, query: string): Promise<{ output
       const data: any = await res.json();
       const cand = data?.candidates?.[0];
       const text = (cand?.content?.parts ?? []).map((p: any) => p.text ?? "").join("").trim();
-      const sources: ToolSource[] = [];
-      for (const chunk of cand?.groundingMetadata?.groundingChunks ?? []) {
-        if (chunk?.web?.uri) sources.push({ url: String(chunk.web.uri), title: String(chunk.web.title || chunk.web.uri) });
-      }
+      const sources = groundedSources(cand?.groundingMetadata);
       if (text) return { output: { query, answer: text }, sources };
     }
     return { output: { error: "The web search did not return anything.", advice: "Tell the user the search failed." }, sources: [] };
@@ -324,7 +344,7 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
       let blocked = false;
       const sources = new Map<string, ToolSource>();
       const addSources = (list: ToolSource[]) => {
-        for (const s of list) if (s.url && !sources.has(s.url)) sources.set(s.url, { url: s.url, title: s.title || s.url });
+        for (const s of list) if (s.url && !sources.has(s.url)) sources.set(s.url, { ...s, title: s.title || s.url });
       };
 
       try {
@@ -360,9 +380,7 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
               }
             }
             if (cand?.finishReason) finishReason = cand.finishReason;
-            for (const g of cand?.groundingMetadata?.groundingChunks ?? []) {
-              if (g?.web?.uri) addSources([{ url: String(g.web.uri), title: String(g.web.title || g.web.uri) }]);
-            }
+            addSources(groundedSources(cand?.groundingMetadata));
           }
           break;
           } catch (err) {

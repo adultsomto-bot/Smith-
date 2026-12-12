@@ -631,7 +631,7 @@ function compatResponse(args: {
       };
       const sources = new Map<string, ToolSource>();
       const addSources = (list: ToolSource[]) => {
-        for (const s of list) if (s.url && !sources.has(s.url)) sources.set(s.url, { url: s.url, title: s.title || s.url });
+        for (const s of list) if (s.url && !sources.has(s.url)) sources.set(s.url, { ...s, title: s.title || s.url });
       };
 
       try {

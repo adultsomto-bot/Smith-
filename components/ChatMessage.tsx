@@ -3,6 +3,10 @@ import {
   AlertTriangle,
   Brain,
   BookmarkPlus,
+  BookOpen,
+  ListTree,
+  ScanSearch,
+  Plus,
   Check,
   ChevronsRight,
   Code2,
@@ -29,16 +33,35 @@ import { AttachmentChip } from "./AttachmentChip";
 import { IconButtonTip } from "./IconButtonTip";
 import { Button } from "./Button";
 import { Textarea } from "./Textarea";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./DropdownMenu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./DropdownMenu";
+import { useWorkspace, workspace } from "../helpers/workspace";
 import styles from "./ChatMessage.module.css";
 
-export type QuickActionId = "shorter" | "simpler" | "detailed" | "translate";
+export type QuickActionId = "shorter" | "simpler" | "detailed" | "translate" | "factcheck" | "timeline" | "summary";
 export type FeedbackReason = "wrong" | "unhelpful" | "too_long" | "too_short" | "other";
 
 const QUICK_ACTIONS: { id: Exclude<QuickActionId, "translate">; label: string; text: string }[] = [
   { id: "shorter", label: "Shorter", text: "Make your last answer shorter. Keep only the key points." },
   { id: "simpler", label: "Simpler", text: "Explain your last answer more simply, in plain everyday words." },
   { id: "detailed", label: "More detail", text: "Go into more detail on your last answer, with clear examples." },
+];
+
+const RESEARCH_ACTIONS: { id: "factcheck" | "timeline" | "summary"; label: string; text: string }[] = [
+  {
+    id: "factcheck",
+    label: "Fact-check",
+    text: "Fact-check your last answer. Search the web and compare at least three independent sources. Go through each important claim and mark it as Confirmed, Disputed or unclear, or Not supported, naming the source for each. Say which claims you are least sure about, finish with an overall confidence rating (high, medium or low), and list what I should double-check myself. If a claim was wrong, give the corrected version.",
+  },
+  {
+    id: "timeline",
+    label: "Timeline",
+    text: "Turn this topic into a clean timeline. List events in order as '**date or period**: what happened', using only dates and facts already in this conversation or that you can confirm by searching. Mark any date you are unsure of with 'approx.'. Then add 'Key points' (at most five bullets) and 'Still unclear'.",
+  },
+  {
+    id: "summary",
+    label: "Summary",
+    text: "Give a structured summary of this topic so far with these headings: Overview (two sentences), Key points (bullets), Important numbers and dates, Open questions, and Next steps.",
+  },
 ];
 
 const TRANSLATE_TO = ["English", "French", "Spanish", "Portuguese", "Yoruba", "Igbo", "Hausa", "Nigerian Pidgin", "Arabic"];
@@ -68,6 +91,8 @@ interface ChatMessageProps {
   onRate: (id: string, rating: "up" | "down", reason?: FeedbackReason) => void;
   /** One-tap follow-ups under the latest reply (shorter, simpler, more detail, translate). */
   onQuickAction: (action: QuickActionId, text: string) => void;
+  /** Opens the research notebooks screen. */
+  onOpenNotebooks?: () => void;
 }
 
 const NO_REPLY = "[[NO_REPLY]]";
@@ -211,6 +236,7 @@ const AssistantMessage = ({
   onContinue,
   onRate,
   onQuickAction,
+  onOpenNotebooks,
 }: Omit<ChatMessageProps, "onEdit" | "onRemember">) => {
   const [copied, setCopied] = useState(false);
   const [askReason, setAskReason] = useState(false);
@@ -304,19 +330,7 @@ const AssistantMessage = ({
           </div>
         )}
 
-        {message.sources && message.sources.length > 0 && (
-          <div className={styles.sources}>
-            <span className={styles.sourcesLabel}>Sources</span>
-            <div className={styles.sourceList}>
-              {message.sources.map((s, i) => (
-                <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className={styles.sourceChip} title={s.title}>
-                  <span className={styles.sourceIndex}>{i + 1}</span>
-                  <span className={styles.sourceHost}>{hostnameOf(s.url)}</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
+        {message.sources && message.sources.length > 0 && <SourceCards sources={message.sources} fallbackDate={message.createdAt} />}
 
         {message.status === "stopped" && <div className={styles.stopped}>Stopped</div>}
 
@@ -357,6 +371,7 @@ const AssistantMessage = ({
             <IconButtonTip label={copied ? "Copied" : "Copy"} onClick={handleCopy}>
               {copied ? <Check /> : <Copy />}
             </IconButtonTip>
+            <SaveToNotebook message={message} onOpenNotebooks={onOpenNotebooks} />
             {speechSupported && (
               <IconButtonTip
                 label={speaking ? "Stop reading" : "Read aloud"}
@@ -439,6 +454,11 @@ const AssistantMessage = ({
                 {a.label}
               </button>
             ))}
+            {RESEARCH_ACTIONS.map((a) => (
+              <button key={a.id} type="button" className={styles.quickChip} onClick={() => onQuickAction(a.id, a.text)}>
+                {a.id === "factcheck" ? <ScanSearch size={13} /> : a.id === "timeline" ? <ListTree size={13} /> : <BookOpen size={13} />} {a.label}
+              </button>
+            ))}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className={styles.quickChip}>
@@ -463,6 +483,88 @@ const AssistantMessage = ({
   );
 };
 
+
+const shortDate = (value: string | number) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+};
+
+/** Clickable cards for the pages Smith used: where it came from, what it said, and when Smith checked it. */
+const SourceCards = ({ sources, fallbackDate }: { sources: NonNullable<Message["sources"]>; fallbackDate: number }) => {
+  const [all, setAll] = useState(false);
+  const shown = all ? sources : sources.slice(0, 3);
+  return (
+    <div className={styles.sources}>
+      <span className={styles.sourcesLabel}>Sources</span>
+      <div className={styles.sourceCards}>
+        {shown.map((s, i) => (
+          <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className={styles.sourceCard} title={s.title}>
+            <span className={styles.sourceCardTop}>
+              <span className={styles.sourceIndex}>{i + 1}</span>
+              <span className={styles.sourceHost}>{hostnameOf(s.url)}</span>
+            </span>
+            <strong className={styles.sourceTitle}>{s.title}</strong>
+            {s.snippet && <span className={styles.sourceSnippet}>{s.snippet}</span>}
+            <span className={styles.sourceDate}>Checked {shortDate(s.checked ?? fallbackDate)}</span>
+          </a>
+        ))}
+      </div>
+      {sources.length > 3 && (
+        <button type="button" className={styles.sourceMore} onClick={() => setAll((v) => !v)}>
+          {all ? "Show fewer" : `Show all ${sources.length} sources`}
+        </button>
+      )}
+    </div>
+  );
+};
+
+const firstLine = (text: string) => text.replace(/[#*_`>\[\]]/g, "").split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 80) ?? "Saved answer";
+
+/** Saves a reply, with its sources, into one of the person's research notebooks. */
+const SaveToNotebook = ({ message, onOpenNotebooks }: { message: Message; onOpenNotebooks?: () => void }) => {
+  const { notebooks } = useWorkspace();
+  const save = (notebookId: string, name: string) => {
+    workspace.addEntry(notebookId, {
+      kind: "answer",
+      title: firstLine(message.content),
+      text: message.content,
+      sources: message.sources?.map((x) => ({ url: x.url, title: x.title, snippet: x.snippet })),
+    });
+    toast.success(`Saved to ${name}`);
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Save to a notebook" title="Save to a notebook">
+          <BookmarkPlus />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top">
+        {notebooks.slice(0, 8).map((n) => (
+          <DropdownMenuItem key={n.id} onSelect={() => save(n.id, n.name)}>
+            {n.name}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuItem
+          onSelect={() => {
+            const name = firstLine(message.content).slice(0, 40);
+            save(workspace.addNotebook(name), name);
+          }}
+        >
+          <Plus size={14} /> New notebook
+        </DropdownMenuItem>
+        {onOpenNotebooks && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onOpenNotebooks}>
+              <BookOpen size={14} /> Open notebooks
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
 
 const ShotCard = ({ img }: { img: { id: string; dataUrl: string; caption: string } }) => {
   const [open, setOpen] = useState(false);

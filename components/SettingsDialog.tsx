@@ -20,9 +20,19 @@ interface SettingsDialogProps {
   onClearChats: () => void;
   chatCount: number;
   speechSupported: boolean;
+  onOpenNotebooks?: () => void;
+  onOpenProjects?: () => void;
 }
 
 const MAX_INSTRUCTIONS = 2000;
+
+const RULE_IDEAS = [
+  "Always use TypeScript.",
+  "Keep answers concise.",
+  "Explain concepts with analogies.",
+  "Show code first, then explain.",
+  "Ask me a question if something is unclear.",
+];
 
 const Row = ({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) => (
   <div className={styles.row}>
@@ -44,6 +54,8 @@ export const SettingsDialog = ({
   onClearChats,
   chatCount,
   speechSupported,
+  onOpenNotebooks,
+  onOpenProjects,
 }: SettingsDialogProps) => {
   const [newMemory, setNewMemory] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -94,7 +106,34 @@ export const SettingsDialog = ({
               <span className={styles.counter}>
                 {settings.instructions.length} / {MAX_INSTRUCTIONS}
               </span>
+              <span className={styles.ruleChips} aria-label="Quick rules">
+                {RULE_IDEAS.map((rule) => {
+                  const has = settings.instructions.includes(rule);
+                  return (
+                    <button
+                      key={rule}
+                      type="button"
+                      className={`${styles.ruleChip} ${has ? styles.ruleChipOn : ""}`}
+                      disabled={has || settings.instructions.length + rule.length + 1 > MAX_INSTRUCTIONS}
+                      onClick={() => onChange({ instructions: `${settings.instructions.trim()}${settings.instructions.trim() ? "\n" : ""}${rule}` })}
+                    >
+                      {has ? "✓ " : "+ "}
+                      {rule}
+                    </button>
+                  );
+                })}
+              </span>
             </label>
+            <div className={styles.workspaceRow}>
+              <button type="button" className={styles.workspaceCard} onClick={onOpenProjects}>
+                <strong>Projects</strong>
+                <span>Your stack, folders and goals, remembered in every chat</span>
+              </button>
+              <button type="button" className={styles.workspaceCard} onClick={onOpenNotebooks}>
+                <strong>Research notebooks</strong>
+                <span>Saved answers, sources and notes Smith can use</span>
+              </button>
+            </div>
           </section>
 
           <section className={styles.section}>

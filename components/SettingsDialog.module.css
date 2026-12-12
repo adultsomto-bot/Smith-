@@ -222,3 +222,62 @@
   }
 }
 
+
+.ruleChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-1);
+}
+
+.ruleChip {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--foreground);
+  background: var(--card);
+  text-align: left;
+}
+
+.ruleChip:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.ruleChip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ruleChipOn {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+.workspaceRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+}
+
+.workspaceCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 0.9rem);
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+}
+
+.workspaceCard:hover {
+  border-color: var(--primary);
+}
+
+.workspaceCard span {
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+}

@@ -14,7 +14,7 @@ export type Attachment = {
   text?: string;
 };
 
-export type Source = { url: string; title: string };
+export type Source = { url: string; title: string; snippet?: string; checked?: string };
 
 export type Message = {
   id: string;

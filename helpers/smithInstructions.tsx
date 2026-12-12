@@ -21,6 +21,8 @@ export type SmithProfile = {
   persona?: SmithPersona;
   style: "concise" | "balanced" | "detailed";
   memories: string[];
+  project?: string;
+  notebooks?: string;
 };
 
 export type SmithClientTime = { iso: string; timeZone: string };
@@ -233,6 +235,17 @@ The user's current date and time: ${formatNow(clientTime)}.`);
   if (profile.instructions?.trim()) {
     parts.push(
       `## The user's custom instructions\nFollow these unless they conflict with safety or honesty:\n${profile.instructions.trim()}`,
+    );
+  }
+
+  if (profile.project?.trim()) {
+    parts.push(
+      `## The project the user is working on right now\nThe user wrote this about their project. Treat it as known context: match the tech stack and conventions, respect the folder structure, and keep the goals in mind. Do not repeat it back unless asked.\n${profile.project.trim()}`,
+    );
+  }
+  if (profile.notebooks?.trim()) {
+    parts.push(
+      `## The user's research notebooks\nThe user switched these notebooks on so you can use them. They hold saved answers, sources and notes. Use them when relevant, say which notebook an idea came from, and do not treat a saved answer as certain if it may be out of date.\n${profile.notebooks.trim()}`,
     );
   }
 

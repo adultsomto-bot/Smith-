@@ -4,7 +4,7 @@
 
 import { BrowserError, browserConfigured, renderedHtml, takeBrowserBudget, takeScreenshot, type ShotDevice } from "./browserRun";
 
-export type ToolSource = { url: string; title: string };
+export type ToolSource = { url: string; title: string; snippet?: string; checked?: string };
 export type ToolImage = { dataUrl: string; caption: string; url: string };
 export type ToolResult = { output: unknown; sources?: ToolSource[]; images?: ToolImage[] };
 

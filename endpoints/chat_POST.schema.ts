@@ -20,13 +20,17 @@ export const schema = z.object({
   mode: z.enum(["fast", "deep", "code"]),
   webSearch: z.boolean(),
   /** Set when the message came from a one-tap action under a reply (counted for the admin dashboard). */
-  quickAction: z.enum(["shorter", "simpler", "detailed", "translate", "continue", "voice"]).optional(),
+  quickAction: z.enum(["shorter", "simpler", "detailed", "translate", "continue", "voice", "factcheck", "timeline", "summary"]).optional(),
   profile: z.object({
     name: z.string().max(60).optional(),
     instructions: z.string().max(2000).optional(),
     persona: z.enum(["default", "tutor", "writer", "coach", "analyst", "friend"]).optional(),
     style: z.enum(["concise", "balanced", "detailed"]),
     memories: z.array(z.string().max(400)).max(50),
+    /** The active project's stack, structure and goals, written by the person. */
+    project: z.string().max(3500).optional(),
+    /** Entries from the research notebooks the person switched on for Smith to use. */
+    notebooks: z.string().max(12000).optional(),
   }),
   clientTime: z.object({
     iso: z.string().max(40),
@@ -41,7 +45,7 @@ export type ChatStreamEvent =
   | { type: "status"; status: "searching" | "writing" | "running" | "fetching"; query?: string; label?: string }
   | { type: "mode"; mode: "fast" | "deep" | "code" }
   | { type: "delta"; text: string }
-  | { type: "sources"; sources: { url: string; title: string }[] }
+  | { type: "sources"; sources: { url: string; title: string; snippet?: string; checked?: string }[] }
   | { type: "image"; id: string; dataUrl: string; caption: string; url: string }
   | { type: "memory"; fact: string }
   | { type: "done"; incomplete?: boolean }

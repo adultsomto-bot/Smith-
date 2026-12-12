@@ -1,3 +1,4 @@
+import { workspaceContext } from "./workspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AUTH_QUERY_KEY } from "./useAuth";
@@ -90,7 +91,7 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
       const body: ChatInput = {
         messages: buildRequestMessages(history, settings.lowData),
         mode: settings.mode,
-        webSearch: settings.webSearch && !settings.lowData,
+        webSearch: (settings.webSearch || quickAction === "factcheck") && !settings.lowData,
         ...(quickAction ? { quickAction } : {}),
         profile: {
           name: settings.name.trim() || undefined,
@@ -98,6 +99,7 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
           persona: settings.persona,
           style: settings.style,
           memories: settings.memories.map((m) => m.text),
+          ...workspaceContext(),
         },
         clientTime: {
           iso: new Date().toISOString(),

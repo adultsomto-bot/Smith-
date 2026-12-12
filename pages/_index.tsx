@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, Download, FileText, Menu, PanelLeft, PanelLeftClose, SquarePen, UploadCloud } from "lucide-react";
+import { ArrowDown, BookOpen, Download, FileText, Menu, PanelLeft, PanelLeftClose, SquarePen, UploadCloud } from "lucide-react";
 import { StreakChip } from "../components/StreakChip";
 import { WelcomeTour } from "../components/WelcomeTour";
 import { OfflineBar } from "../components/OfflineBar";
@@ -19,6 +19,8 @@ import { ChatMessage } from "../components/ChatMessage";
 import { Composer, type ComposerHandle } from "../components/Composer";
 import { SettingsDialog } from "../components/SettingsDialog";
 import { PromptLibrary } from "../components/PromptLibrary";
+import { NotebooksDialog } from "../components/NotebooksDialog";
+import { ProjectsDialog } from "../components/ProjectsDialog";
 import { CommandPalette } from "../components/CommandPalette";
 import type { SmithPrompt } from "../helpers/smithPrompts";
 import { InstallDialog } from "../components/InstallDialog";
@@ -141,6 +143,8 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [promptsOpen, setPromptsOpen] = useState(false);
+  const [notebooksOpen, setNotebooksOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [showJump, setShowJump] = useState(false);
@@ -533,6 +537,11 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
                 goal={streak.goal}
                 onSetGoal={streak.setGoal}
               />
+              {!isMobile && (
+                <IconButtonTip label="Research notebooks" size="icon-md" onClick={() => setNotebooksOpen(true)}>
+                  <BookOpen />
+                </IconButtonTip>
+              )}
               {conversation && messages.length > 2 && !chat.isStreaming && (
                 <IconButtonTip label="Summarise this chat" size="icon-md" onClick={handleSummarise}>
                   <FileText />
@@ -595,6 +604,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
                     onContinue={handleContinue}
                     onRate={handleRate}
                     onQuickAction={handleQuickAction}
+                    onOpenNotebooks={() => setNotebooksOpen(true)}
                   />
                 ))}
                 {(() => {
@@ -668,6 +678,8 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
           </div>
         )}
 
+        <NotebooksDialog open={notebooksOpen} onOpenChange={setNotebooksOpen} />
+        <ProjectsDialog open={projectsOpen} onOpenChange={setProjectsOpen} />
         <PromptLibrary open={promptsOpen} onOpenChange={setPromptsOpen} onPick={handlePickPrompt} />
 
         <CommandPalette
@@ -737,6 +749,8 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
           onClearChats={handleClearAll}
           chatCount={store.conversations.length}
           speechSupported={voice.speechSupported}
+          onOpenNotebooks={() => { setSettingsOpen(false); setNotebooksOpen(true); }}
+          onOpenProjects={() => { setSettingsOpen(false); setProjectsOpen(true); }}
         />
       </div>
       {tourOpen && <WelcomeTour onClose={closeTour} />}
