@@ -5,8 +5,8 @@ import { getServerUserSession, AccountSuspendedError } from "../helpers/getServe
 import { schema, type OutputType, type SyncConversation } from "./sync_POST.schema";
 
 /** One small row per person (their chats as JSON). Capped so it can never grow into a hosting cost. */
-const MAX_CONVERSATIONS = 80;
-const MAX_BYTES = 2_500_000;
+const MAX_CONVERSATIONS = 60;
+const MAX_BYTES = 1_500_000;
 const TOMBSTONE_MS = 60 * 24 * 60 * 60 * 1000;
 const RATE = { max: 40, windowMs: 60_000 };
 const buckets = new Map<number, { count: number; resetAt: number }>();

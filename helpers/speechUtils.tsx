@@ -147,6 +147,8 @@ export function pickVoice(lang: string): SpeechSynthesisVoice | null {
   return best;
 }
 
+import { primeNaturalAudio } from "./speakNatural";
+
 export type VoiceGender = "auto" | "female" | "male";
 const GENDER_KEY = "smith:voiceGender:v1";
 
@@ -213,6 +215,7 @@ export function voicePitch(gender: VoiceGender, voice: SpeechSynthesisVoice | nu
 
 /** Phones only allow speech after a tap. Calling this inside a tap handler unlocks it for later replies. */
 export function primeSpeech(): void {
+  primeNaturalAudio();
   if (!speechSynthesisAvailable()) return;
   try {
     const u = new SpeechSynthesisUtterance(" ");

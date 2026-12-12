@@ -1,3 +1,4 @@
+import { MAX_CHUNK, naturalAvailable, playNatural, prefetchNatural, splitForVoice, stopNatural } from "./speakNatural";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, listenerAvailable, type Listener } from "./speechListener";
 import {
@@ -95,6 +96,7 @@ export function useVoiceCall(opts: {
     queueRef.current = [];
     speakingRef.current = false;
     clearTimeout(watchdogRef.current);
+    stopNatural();
     try {
       if (speechSynthesisAvailable()) window.speechSynthesis.cancel();
     } catch {
@@ -211,32 +213,62 @@ export function useVoiceCall(opts: {
       speakingRef.current = false;
       api.current.pump();
     };
-    try {
-      const lang = resolveLang(langRef.current);
-      const u = new SpeechSynthesisUtterance(next);
-      u.lang = lang;
-      const gender = getGenderPref();
-      const voice = pickVoiceFor(lang, gender);
-      if (voice) u.voice = voice;
-      u.pitch = voicePitch(gender, voice);
-      u.rate = 1.03;
-      u.onend = end;
-      u.onerror = end;
+    const lang = resolveLang(langRef.current);
+    const gender = getGenderPref();
+    const speakWithPhoneVoice = (text: string) => {
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang;
+        const voice = pickVoiceFor(lang, gender);
+        if (voice) u.voice = voice;
+        u.pitch = voicePitch(gender, voice);
+        u.rate = 1.03;
+        u.onend = end;
+        u.onerror = end;
+        clearTimeout(watchdogRef.current);
+        watchdogRef.current = setTimeout(end, 4000 + text.length * 140);
+        window.speechSynthesis.speak(u);
+      } catch {
+        end();
+      }
+    };
+
+    if (naturalAvailable(lang)) {
+      // A natural voice from the server, one short piece at a time. Anything it cannot do goes to the phone's voice.
+      const pieces = splitForVoice(next);
+      const text = pieces[0] ?? next;
+      if (pieces.length > 1) queueRef.current.unshift(...pieces.slice(1));
+      setCaption(text);
+      if (queueRef.current.length >= 2 || replyDoneRef.current) {
+        const upcoming = queueRef.current[0];
+        if (upcoming && upcoming.length <= MAX_CHUNK) prefetchNatural(upcoming, gender);
+      }
       clearTimeout(watchdogRef.current);
-      watchdogRef.current = setTimeout(end, 4000 + next.length * 140);
-      window.speechSynthesis.speak(u);
-    } catch {
-      end();
+      watchdogRef.current = setTimeout(end, 20000 + text.length * 120);
+      void playNatural(text, gender).then((ok) => {
+        if (token !== speakTokenRef.current || ended) return;
+        if (ok) end();
+        else if (speechSynthesisAvailable()) speakWithPhoneVoice(text);
+        else end();
+      });
+      return;
     }
+    speakWithPhoneVoice(next);
   };
 
   const enqueue = (chunks: string[]) => {
     if (chunks.length === 0) return;
-    if (!speechSynthesisAvailable()) {
+    const natural = naturalAvailable(resolveLang(langRef.current));
+    if (!speechSynthesisAvailable() && !natural) {
       setCaption(chunks[chunks.length - 1]);
       return;
     }
-    queueRef.current.push(...chunks);
+    for (const chunk of chunks) {
+      const q = queueRef.current;
+      // Fewer, fuller pieces sound smoother and use less of the free voice time.
+      if (natural && q.length > 0 && q[q.length - 1].length + 1 + chunk.length <= MAX_CHUNK) q[q.length - 1] += ` ${chunk}`;
+      else q.push(chunk);
+    }
     api.current.pump();
   };
 

@@ -8,13 +8,14 @@ type Store = ReturnType<typeof useSmithStore>;
 const KEY = "smith:cloudSync:v1";
 const PUSH_DELAY = 5000;
 const PULL_EVERY = 2 * 60 * 1000;
-const CHUNK_BYTES = 700_000;
+const CHUNK_BYTES = 400_000;
 
+/** On for everyone unless the person turned it off, so chats are never lost when a phone is replaced. */
 function readEnabled(): boolean {
   try {
-    return localStorage.getItem(KEY) === "1";
+    return localStorage.getItem(KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -38,7 +39,7 @@ function strip(c: Conversation): SyncConversation {
 }
 
 /**
- * Optional backup so chats follow the person to a new phone. Off until they turn it on.
+ * Automatic backup so chats follow the person to a new phone. They can turn it off in the account menu.
  * One small row per person, written a few seconds after a chat changes, so it stays cheap.
  */
 export function useCloudSync(store: Store) {
@@ -150,7 +151,7 @@ export function useCloudSync(store: Store) {
 
   const disable = useCallback(async () => {
     try {
-      localStorage.removeItem(KEY);
+      localStorage.setItem(KEY, "0");
     } catch {
       // ignore
     }
