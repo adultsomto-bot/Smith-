@@ -1,3 +1,4 @@
+import { logAudit } from "../helpers/adminAudit";
 import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../helpers/db";
@@ -451,10 +452,10 @@ async function listUsers(input: {
 
 export async function handle(request: Request) {
   // Only signed-in admins may use this endpoint.
-  let me: { id: number; role: "admin" | "user" };
+  let me: { id: number; role: "admin" | "user"; email: string };
   try {
     const { user } = await getServerUserSession(request);
-    me = { id: user.id, role: user.role };
+    me = { id: user.id, role: user.role, email: user.email };
   } catch (err) {
     if (err instanceof AccountSuspendedError) return json({ message: err.message }, 403);
     return json({ message: "Please sign in." }, 401);
@@ -518,7 +519,11 @@ export async function handle(request: Request) {
       }
 
       case "settings": {
-        if (input.patch) return json(await saveAppSettings(input.patch));
+        if (input.patch) {
+          const saved = await saveAppSettings(input.patch);
+          await logAudit(me, "Changed settings", Object.keys(input.patch).join(", "), JSON.stringify(input.patch).slice(0, 300));
+          return json(saved);
+        }
         return json(await getAppSettings({ fresh: true }));
       }
 
@@ -581,6 +586,7 @@ export async function handle(request: Request) {
             });
             break;
         }
+        await logAudit(me, `User: ${input.action}`, target.email, input.action === "set_limit" ? `limit ${input.limit ?? "default"}` : null);
         return json({ ok: true });
       }
     }

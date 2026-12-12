@@ -125,8 +125,9 @@ export default {
             try {
               const { backupIfDue } = await import("../helpers/backup");
               await backupIfDue();
-              const { checkAdminAlerts } = await import("../helpers/adminAlerts");
+              const { checkAdminAlerts, sendDailyReport } = await import("../helpers/adminAlerts");
               await checkAdminAlerts();
+              if (new Date().getUTCHours() >= 4) await sendDailyReport();
             } catch (err) {
               console.error("backup or alerts failed", err);
             }

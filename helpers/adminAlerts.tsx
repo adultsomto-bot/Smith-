@@ -38,3 +38,30 @@ export async function checkAdminAlerts(): Promise<string[]> {
   await mark("alert.last");
   return problems;
 }
+
+/** One short morning summary on the owner's phone: new people, messages, problems. Sent once a day by the cron. */
+export async function sendDailyReport(): Promise<boolean> {
+  const today = new Date().toISOString().slice(0, 10);
+  const last = await db.selectFrom("appSettings").select("value").where("key", "=", "report.last").executeTakeFirst();
+  if (last?.value === today) return false;
+  const r = await sql<{ users: number; newusers: number; messages: number; active: number; failed: number }>`
+    select (select count(*)::int from users) as users,
+      (select count(*)::int from users where created_at > now() - interval '24 hours') as newusers,
+      (select count(*)::int from app_events where kind = 'message' and created_at > now() - interval '24 hours') as messages,
+      (select count(distinct user_id)::int from app_events where created_at > now() - interval '24 hours') as active,
+      (select count(*)::int from ai_events where not ok and routing <> 'test' and created_at > now() - interval '24 hours') as failed`.execute(db);
+  const x = r.rows[0];
+  const subs = await sql<{ subscription: unknown }>`
+    select s.subscription from push_subscriptions s join users u on u.id = s.user_id where u.role = 'admin' limit 5`.execute(db);
+  const value = today;
+  await db.insertInto("appSettings").values({ key: "report.last", value }).onConflict((oc) => oc.column("key").doUpdateSet({ value })).execute();
+  if (!x || subs.rows.length === 0) return false;
+  await sendPushNotifications(subs.rows.map((s) => s.subscription), {
+    title: "Smith daily report",
+    body: `${x.messages} messages from ${x.active} people yesterday · ${x.newusers} new (${x.users} total) · ${x.failed} AI failures`,
+    tag: "smith-daily-report",
+    url: "/admin",
+    ttl: 12 * 3600,
+  });
+  return true;
+}

@@ -31,13 +31,13 @@ interface StatTileProps {
   label: string;
   value: string;
   hint?: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   accent?: boolean;
 }
 
 export const StatTile = ({ label, value, hint, icon, accent }: StatTileProps) => (
   <div className={`${styles.tile} ${accent ? styles.tileAccent : ""}`}>
-    <span className={styles.tileIcon}>{icon}</span>
+    {icon && <span className={styles.tileIcon}>{icon}</span>}
     <span className={styles.tileLabel}>{label}</span>
     <strong className={styles.tileValue}>{value}</strong>
     {hint && <span className={styles.tileHint}>{hint}</span>}

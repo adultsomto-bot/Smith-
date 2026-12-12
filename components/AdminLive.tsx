@@ -1,0 +1,114 @@
+import { useQuery } from "@tanstack/react-query";
+import { Activity, AlertTriangle, MessageSquare, Radio, UserPlus, Users } from "lucide-react";
+import { getLive } from "../endpoints/admin/monitor_POST.schema";
+import { fmtDateTime, nf, timeAgo } from "../helpers/adminFormat";
+import { AdminCard, EmptyNote, ErrorNote, LoadingBlock, StatTile } from "./AdminUi";
+import styles from "./AdminMonitor.module.css";
+
+export const Gauge = ({ label, value, max, unit = "", note }: { label: string; value: number; max: number; unit?: string; note?: string }) => {
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  return (
+    <div className={styles.gauge}>
+      <div className={styles.gaugeTop}>
+        <span>{label}</span>
+        <span className={styles.num}>
+          {nf.format(Math.round(value * 10) / 10)}
+          {unit} / {nf.format(max)}
+          {unit} ({Math.round(pct)}%)
+        </span>
+      </div>
+      <div className={styles.track} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+        <div className={`${styles.fill} ${pct >= 90 ? styles.danger : pct >= 70 ? styles.warn : ""}`} style={{ width: `${Math.max(pct, 1)}%` }} />
+      </div>
+      {note && <span className={styles.sub}>{note}</span>}
+    </div>
+  );
+};
+
+/** What is happening right now, refreshed every 20 seconds, plus how close the free limits are. */
+export const AdminLive = () => {
+  const q = useQuery({ queryKey: ["admin", "live"], queryFn: getLive, refetchInterval: 20_000, staleTime: 10_000 });
+  if (q.isError) return <ErrorNote message={q.error instanceof Error ? q.error.message : "Couldn't load the live view."} onRetry={() => void q.refetch()} />;
+  const d = q.data;
+  if (!d) return <LoadingBlock label="Loading the live view…" />;
+  const maxMsg = Math.max(1, ...d.hourly.map((h) => h.messages));
+  const failRate = d.aiCalls1h > 0 ? Math.round((d.errors1h / d.aiCalls1h) * 100) : 0;
+  const backupAgeDays = d.lastBackupAt ? (Date.now() - new Date(d.lastBackupAt).getTime()) / 86_400_000 : null;
+
+  return (
+    <div className={styles.stack}>
+      <span className={styles.live}>
+        <span className={styles.dot} aria-hidden="true" /> Live · updated {timeAgo(d.at)}
+      </span>
+      <div className={styles.tiles}>
+        <StatTile accent icon={<Radio size={17} />} label="Online now" value={nf.format(d.activeNow)} hint={`${nf.format(d.active1h)} in the last hour`} />
+        <StatTile icon={<MessageSquare size={17} />} label="Messages, last hour" value={nf.format(d.messages1h)} hint={`${nf.format(d.messages24h)} in 24 hours`} />
+        <StatTile icon={<Users size={17} />} label="Active, 24 hours" value={nf.format(d.active24h)} hint={`${nf.format(d.totalUsers)} users in total`} />
+        <StatTile icon={<UserPlus size={17} />} label="New users" value={nf.format(d.signups24h)} hint={`${nf.format(d.signups7d)} this week`} />
+        <StatTile icon={<AlertTriangle size={17} />} label="AI failures, last hour" value={`${nf.format(d.errors1h)}`} hint={d.aiCalls1h ? `${failRate}% of ${nf.format(d.aiCalls1h)} calls` : "No AI calls yet"} />
+        <StatTile icon={<Activity size={17} />} label="Usual AI speed" value={d.aiAvgMs1h ? `${(d.aiAvgMs1h / 1000).toFixed(1)}s` : "–"} hint="Last hour" />
+        <StatTile label="Unread inbox" value={nf.format(d.inboxNew)} hint="Support messages" />
+        <StatTile label="Paused accounts" value={nf.format(d.suspended)} hint="Suspended users" />
+      </div>
+
+      <AdminCard title="Messages per hour" subtitle="The last 24 hours, in your time">
+        <div className={styles.bars} role="img" aria-label="Messages per hour">
+          {d.hourly.map((h) => (
+            <div key={h.hour} className={styles.col} title={`${new Date(h.hour).toLocaleTimeString([], { hour: "numeric" })}: ${h.messages} messages, ${h.users} people`}>
+              <div className={styles.bar} style={{ height: `${Math.max((h.messages / maxMsg) * 100, 2)}%` }} />
+            </div>
+          ))}
+        </div>
+        <div className={styles.axis}>
+          <span>{new Date(d.hourly[0].hour).toLocaleTimeString([], { hour: "numeric" })}</span>
+          <span>now</span>
+        </div>
+      </AdminCard>
+
+      <AdminCard title="Free limits" subtitle="How close Smith is to the free allowances. Nothing here can cost money.">
+        <div className={styles.stack}>
+          <Gauge label="Database space" value={d.dbMb} max={d.dbLimitMb} unit=" MB" note="Neon free plan" />
+          <Gauge label="Natural voice (Groq), today" value={d.voice.groqToday} max={d.voice.groqLimit} note={`${d.voice.usersToday} people used voice today`} />
+          <Gauge label="Backup voice (Cloudflare), today" value={d.voice.cloudflareNeuronsToday} max={d.voice.cloudflareLimit} />
+          <div className={styles.row}>
+            <span>Saved answers (cache)</span>
+            <span className={styles.num}>{nf.format(d.cache.entries)} stored · used {nf.format(d.cache.hits)} times</span>
+          </div>
+          <div className={styles.row}>
+            <span>Last backup</span>
+            <span className={`${styles.pill} ${backupAgeDays == null || backupAgeDays > 8 ? styles.pillBad : styles.pillOk}`}>{d.lastBackupAt ? timeAgo(d.lastBackupAt) : "none yet"}</span>
+          </div>
+        </div>
+      </AdminCard>
+
+      <AdminCard title="Recent AI problems" subtitle="Failed calls in the last 24 hours">
+        {d.problems.length === 0 ? (
+          <EmptyNote>No failures. Everything is answering.</EmptyNote>
+        ) : (
+          <ul className={styles.list}>
+            {d.problems.map((p, i) => (
+              <li key={i} className={styles.item}>
+                <span className={styles.itemMain}>
+                  <strong>{p.provider}</strong> · {p.model}
+                  <span className={styles.sub}> · {p.kind ?? "error"}{p.status ? ` (${p.status})` : ""}</span>
+                </span>
+                <span className={styles.sub}>{fmtDateTime(p.at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </AdminCard>
+
+      <AdminCard title="Biggest tables" subtitle="Where the database space goes">
+        <ul className={styles.list}>
+          {d.tables.map((t) => (
+            <li key={t.name} className={styles.item}>
+              <span className={styles.itemMain}>{t.name}</span>
+              <span className={styles.num}>{nf.format(t.rows)} rows · {t.mb} MB</span>
+            </li>
+          ))}
+        </ul>
+      </AdminCard>
+    </div>
+  );
+};

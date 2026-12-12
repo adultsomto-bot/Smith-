@@ -3,7 +3,6 @@ import { Database, Users, Eye, BellRing } from "lucide-react";
 import { adminSystem } from "../endpoints/admin/system_POST.schema";
 import { nf, timeAgo } from "../helpers/adminFormat";
 import { AdminCard, ErrorNote, LoadingBlock, StatTile } from "./AdminUi";
-import { AdminSecurity } from "./AdminSecurity";
 import styles from "./AdminSystem.module.css";
 
 /** A health check of the Cloudflare side: which secrets are set (names only), what is stored, and whether the cron runs. */
@@ -18,7 +17,6 @@ export const AdminSystem = () => {
 
   return (
     <div className={styles.stack}>
-      <AdminSecurity />
       <div className={styles.tiles}>
         <StatTile accent icon={<Users size={17} />} label="Accounts" value={nf.format(d.database.users)} hint="Registered users" />
         <StatTile icon={<Database size={17} />} label="Database size" value={`${d.database.sizeMb} MB`} hint="Neon free plan: 0.5 GB" />

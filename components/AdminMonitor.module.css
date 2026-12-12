@@ -1,0 +1,26 @@
+.stack { display: flex; flex-direction: column; gap: var(--spacing-4); min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-3); }
+@media (min-width: 40rem) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 6rem; }
+.col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
+.bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--primary); min-height: 2px; }
+.axis { display: flex; justify-content: space-between; font-size: 0.72rem; opacity: 0.65; margin-top: 4px; }
+.gauge { display: grid; gap: 4px; }
+.gaugeTop { display: flex; justify-content: space-between; gap: 8px; font-size: 0.9rem; flex-wrap: wrap; }
+.track { height: 10px; border-radius: 999px; background: var(--secondary); overflow: hidden; }
+.fill { height: 100%; border-radius: 999px; background: var(--primary); }
+.warn { background: #e8a317; }
+.danger { background: #d64545; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 12px; border-radius: 14px; background: var(--secondary); min-width: 0; }
+.itemMain { min-width: 0; overflow-wrap: anywhere; }
+.sub { font-size: 0.8rem; opacity: 0.7; }
+.num { font-weight: 700; white-space: nowrap; }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: var(--accent); color: var(--accent-foreground); }
+.pillBad { background: #fde3e3; color: #9b1c1c; }
+.pillOk { background: #dff5e8; color: #17653a; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.empty { margin: 0; opacity: 0.7; font-size: 0.9rem; }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; opacity: 0.8; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #1fb26a; animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { opacity: 0.3; } }

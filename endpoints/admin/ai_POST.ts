@@ -1,3 +1,4 @@
+import { logAudit } from "../../helpers/adminAudit";
 import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../../helpers/db";
@@ -78,11 +79,14 @@ export async function handle(request: Request) {
 
     if (input.op === "toggleProvider") {
       await setAiSetting(`ai.p.${p.id}.enabled`, String(input.enabled));
+      await logAudit(user, input.enabled ? "AI provider on" : "AI provider off", p.id);
     } else if (input.op === "toggleModel") {
       if (!p.models.some((m) => m.id === input.model)) return json({ message: "Unknown model." }, 400);
       await setAiSetting(`ai.m.${p.id}/${input.model}.enabled`, String(input.enabled));
+      await logAudit(user, input.enabled ? "AI model on" : "AI model off", `${p.id}/${input.model}`);
     } else if (input.op === "setPriority") {
       await setAiSetting(`ai.p.${p.id}.priority`, String(input.priority));
+      await logAudit(user, "AI priority changed", p.id, String(input.priority));
     }
     return json({ ok: true });
   } catch (err) {

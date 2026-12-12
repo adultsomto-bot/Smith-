@@ -1,3 +1,4 @@
+import { logAudit } from "../../helpers/adminAudit";
 import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../../helpers/db";
@@ -42,17 +43,21 @@ export async function handle(request: Request) {
       if (!(await verifyTotp(secret, input.code))) return json({ message: "That code is not right. Check the code in your authenticator app and try again." }, 400);
       if (input.op === "totpConfirm") {
         await setSetting(secretKey, secret);
+        await logAudit(user, "Two-step sign-in turned on", user.email);
         await sql`delete from app_settings where key = ${`totp.pending:${user.id}`}`.execute(db);
       } else {
         await sql`delete from app_settings where key = ${secretKey}`.execute(db);
+        await logAudit(user, "Two-step sign-in turned off", user.email);
       }
       return json({ ok: true });
     }
     if (input.op === "backupNow") {
       const r = await makeBackup("manual");
+      await logAudit(user, "Manual backup", `#${r.id}`);
       return json({ id: r.id });
     }
     if (input.op === "backupDownload") {
+      await logAudit(user, "Downloaded backup", `#${input.id}`);
       const r = await sql<{ data: unknown }>`select data from db_backups where id = ${input.id}`.execute(db);
       if (!r.rows[0]) return json({ message: "That backup no longer exists." }, 404);
       return new Response(JSON.stringify(r.rows[0].data), {

@@ -1,3 +1,4 @@
+import { logAudit } from "../../helpers/adminAudit";
 import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../../helpers/db";
@@ -34,10 +35,12 @@ function json(body: unknown, status = 200) {
 // Owner-only: notification numbers and a one-off message to every phone that turned notifications on.
 export async function handle(request: Request) {
   let adminId = 0;
+  let adminEmail = "";
   try {
     const { user } = await getServerUserSession(request);
     if (user.role !== "admin") return json({ message: "Admins only." }, 403);
     adminId = user.id;
+    adminEmail = user.email;
   } catch {
     return json({ message: "Please sign in." }, 401);
   }
@@ -142,6 +145,7 @@ export async function handle(request: Request) {
         urgency: "normal",
       },
     });
+    await logAudit({ id: adminId, email: adminEmail }, "Sent notification to everyone", input.title, input.body);
     const step = await drain();
     const out: BroadcastResult = { ...step, total: devices };
     return json(out);

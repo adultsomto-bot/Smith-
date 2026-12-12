@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, BellRing, Cpu, ExternalLink, Inbox, LayoutDashboard, LogOut, RefreshCw, Settings2, ShieldOff, Smartphone, ThumbsUp, Users } from "lucide-react";
+import { Activity, BellRing, Cpu, ExternalLink, Inbox, LayoutDashboard, LogOut, RefreshCw, Settings2, ShieldOff, Smartphone, ThumbsUp, Users, Radio, LineChart, ShieldCheck } from "lucide-react";
 import { useAuth } from "../helpers/useAuth";
 import { useInstallApp } from "../helpers/useInstallApp";
 import { adminStats } from "../endpoints/admin_POST.schema";
@@ -21,20 +21,26 @@ import { AdminInbox } from "../components/AdminInbox";
 import { AdminAi } from "../components/AdminAi";
 import { AdminReliability } from "../components/AdminReliability";
 import { AdminBoundary } from "../components/AdminBoundary";
+import { AdminLive } from "../components/AdminLive";
+import { AdminInsights } from "../components/AdminInsights";
+import { AdminSafety } from "../components/AdminSafety";
 import { AdminSystem } from "../components/AdminSystem";
 import { toast } from "../helpers/toast";
 import styles from "./admin.module.css";
 
-type TabId = "overview" | "activity" | "users" | "feedback" | "inbox" | "ai" | "push" | "controls";
+type TabId = "overview" | "live" | "insights" | "safety" | "activity" | "users" | "feedback" | "inbox" | "ai" | "push" | "controls";
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "overview", label: "Overview", icon: <LayoutDashboard size={19} /> },
+  { id: "live", label: "Live", icon: <Radio size={19} /> },
   { id: "activity", label: "Activity", icon: <Activity size={19} /> },
   { id: "users", label: "Users", icon: <Users size={19} /> },
   { id: "feedback", label: "Feedback", icon: <ThumbsUp size={19} /> },
   { id: "inbox", label: "Inbox", icon: <Inbox size={19} /> },
   { id: "ai", label: "AI", icon: <Cpu size={19} /> },
   { id: "push", label: "Alerts", icon: <BellRing size={19} /> },
+  { id: "insights", label: "Insights", icon: <LineChart size={19} /> },
+  { id: "safety", label: "Security", icon: <ShieldCheck size={19} /> },
   { id: "controls", label: "Controls", icon: <Settings2 size={19} /> },
 ];
 
@@ -149,6 +155,9 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
         <div className={styles.heading}>
           <h1 className={styles.title}>
             {tab === "overview" && "Overview"}
+            {tab === "live" && "Live monitor"}
+            {tab === "insights" && "Insights"}
+            {tab === "safety" && "Security and activity log"}
             {tab === "activity" && "Activity"}
             {tab === "users" && "Users"}
             {tab === "feedback" && "Feedback"}
@@ -162,6 +171,9 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
 
         <AdminBoundary key={tab}>
         {tab === "overview" && <AdminOverview stats={stats.data} error={statsError} onRetry={refresh} />}
+        {tab === "live" && <AdminLive />}
+        {tab === "insights" && <AdminInsights />}
+        {tab === "safety" && <AdminSafety />}
         {tab === "activity" && <AdminActivity />}
         {tab === "users" && <AdminUsers meId={user.id} />}
         {tab === "feedback" && <AdminFeedback />}
