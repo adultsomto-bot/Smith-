@@ -11,6 +11,7 @@ import {
   setLangPref,
   speechSynthesisAvailable,
   toSpeakable,
+  getSpeedPref,
 } from "./speechUtils";
 
 export type CallPhase = "listening" | "transcribing" | "thinking" | "speaking" | "paused" | "muted" | "error";
@@ -41,6 +42,7 @@ export function useVoiceCall(opts: {
   const [phase, setPhaseState] = useState<CallPhase>("listening");
   const [heard, setHeard] = useState("");
   const [caption, setCaption] = useState("");
+  const [voiceSource, setVoiceSource] = useState<"natural" | "phone" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -222,7 +224,7 @@ export function useVoiceCall(opts: {
         const voice = pickVoiceFor(lang, gender);
         if (voice) u.voice = voice;
         u.pitch = voicePitch(gender, voice);
-        u.rate = 1.03;
+        u.rate = Math.min(2, Math.max(0.5, 1.03 * getSpeedPref()));
         u.onend = end;
         u.onerror = end;
         clearTimeout(watchdogRef.current);
@@ -247,8 +249,13 @@ export function useVoiceCall(opts: {
       watchdogRef.current = setTimeout(end, 20000 + text.length * 120);
       void playNatural(text, gender).then((ok) => {
         if (token !== speakTokenRef.current || ended) return;
-        if (ok) end();
-        else if (speechSynthesisAvailable()) speakWithPhoneVoice(text);
+        if (ok) {
+          setVoiceSource("natural");
+          end();
+        } else if (speechSynthesisAvailable()) {
+          setVoiceSource("phone");
+          speakWithPhoneVoice(text);
+        }
         else end();
       });
       return;
@@ -419,6 +426,7 @@ export function useVoiceCall(opts: {
     muted,
     level,
     langPref,
+    voiceSource,
     tapOrb,
     toggleMute,
     changeLang,

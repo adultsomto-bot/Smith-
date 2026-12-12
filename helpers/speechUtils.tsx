@@ -170,6 +170,8 @@ export function setGenderPref(gender: VoiceGender): void {
   }
 }
 
+export { VOICE_SPEEDS, getSpeedPref, setSpeedPref } from "./voiceSpeed";
+
 const FEMALE_NAMES =
   /female|woman|samantha|karen|moira|tessa|fiona|victoria|zira|susan|hazel|heera|aria|jenny|emma|ava|libby|sonia|natasha|clara|michelle|joanna|ivy|kendra|kimberly|salli|amy|sara|nicole|allison|serena|ellen|catherine|google us english/i;
 const MALE_NAMES =
@@ -214,7 +216,7 @@ export function voicePitch(gender: VoiceGender, voice: SpeechSynthesisVoice | nu
   if (gender === "boy") return 1.6;
   if (gender === "girl") return 1.7;
   if (voice && voiceGender(voice) === gender) return 1;
-  return gender === "female" ? 1.2 : 0.78;
+  return gender === "female" ? 1.2 : 0.7;
 }
 
 /** Phones only allow speech after a tap. Calling this inside a tap handler unlocks it for later replies. */

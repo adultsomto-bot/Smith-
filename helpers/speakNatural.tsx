@@ -1,6 +1,7 @@
 // Plays natural-sounding server voices during a call. Falls back to the phone's own voice when they are unavailable.
 import { postSpeak, SpeakFallback } from "../endpoints/speak_POST.schema";
 import type { VoiceGender } from "./speechUtils";
+import { getSpeedPref } from "./voiceSpeed";
 
 type NaturalGender = "female" | "male" | "boy" | "girl";
 const naturalGender = (g: VoiceGender): NaturalGender => (g === "male" || g === "boy" || g === "girl" ? g : "female");
@@ -110,8 +111,9 @@ export async function playNatural(text: string, gender: VoiceGender): Promise<bo
       const g = naturalGender(gender);
       (el as any).preservesPitch = g === "female" || g === "male";
       (el as any).webkitPreservesPitch = g === "female" || g === "male";
-      el.defaultPlaybackRate = PLAY_RATE[g];
-      el.playbackRate = PLAY_RATE[g];
+      const rate = Math.min(2, Math.max(0.5, PLAY_RATE[g] * getSpeedPref()));
+      el.defaultPlaybackRate = rate;
+      el.playbackRate = rate;
     } catch {
       // ignore
     }

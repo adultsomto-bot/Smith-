@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { useVoiceCall, type CallLatest, type CallPhase } from "../helpers/useVoiceCall";
-import { VOICE_LANGS, getGenderPref, setGenderPref, type VoiceGender } from "../helpers/speechUtils";
+import { VOICE_LANGS, getGenderPref, setGenderPref, getSpeedPref, setSpeedPref, VOICE_SPEEDS, type VoiceGender } from "../helpers/speechUtils";
 import { SmithMark } from "./SmithMark";
 import styles from "./VoiceCall.module.css";
 
@@ -75,6 +75,20 @@ export const VoiceCall = ({ latest, send, stop, onEnd }: VoiceCallProps) => {
           </select>
         </label>
         <label className={styles.lang}>
+          <span className={styles.srOnly}>How fast Smith talks</span>
+          <select
+            defaultValue={String(getSpeedPref())}
+            onChange={(e) => setSpeedPref(Number(e.target.value))}
+            aria-label="How fast Smith talks"
+          >
+            {VOICE_SPEEDS.map((o) => (
+              <option key={o.value} value={String(o.value)}>
+                Speed: {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.lang}>
           <span className={styles.srOnly}>Language</span>
           <select value={call.langPref} onChange={(e) => call.changeLang(e.target.value)}>
             {VOICE_LANGS.map((l) => (
@@ -116,6 +130,11 @@ export const VoiceCall = ({ latest, send, stop, onEnd }: VoiceCallProps) => {
         </p>
 
         <div className={styles.captions} aria-live="polite">
+          {call.voiceSource === "phone" && (
+            <p className={styles.caption} style={{ fontSize: "0.78rem", opacity: 0.75 }}>
+              Using your phone's built-in voice. Smith's natural voices have a free daily limit and are resting for now.
+            </p>
+          )}
           {call.heard && phase !== "speaking" && <p className={styles.heard}>{call.heard}</p>}
           {call.caption && (phase === "speaking" || phase === "thinking") && (
             <p className={styles.caption}>{call.caption}</p>

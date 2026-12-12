@@ -13,8 +13,8 @@ const CHARS_PER_USER_PER_DAY = 2400;
 
 // Children: no free service offers real child voices, so the lightest adult voices are used and the phone raises
 // their pitch a little while playing (see helpers/speakNatural.tsx).
-const GROQ_VOICE: Record<NaturalVoice, string> = { female: "hannah", male: "troy", boy: "austin", girl: "autumn" };
-const CF_VOICE: Record<NaturalVoice, string> = { female: "asteria", male: "orion", boy: "arcas", girl: "luna" };
+const GROQ_VOICE: Record<NaturalVoice, string> = { female: "hannah", male: "daniel", boy: "austin", girl: "autumn" };
+const CF_VOICE: Record<NaturalVoice, string> = { female: "asteria", male: "zeus", boy: "arcas", girl: "luna" };
 
 /** Small touches that make speech sound less like reading: laughs become real laughs, stage words are dropped. */
 function humanize(text: string, forGroq: boolean): string {
