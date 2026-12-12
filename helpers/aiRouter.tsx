@@ -2,6 +2,7 @@
 // available one for each task, falls back automatically, respects documented free limits and records real usage.
 // API keys only ever come from server environment variables and are never returned to the browser.
 
+import { sanitizeMemoryFact } from "./security";
 import { sql } from "kysely";
 import { db } from "./db";
 import { getEnv } from "./env";
@@ -582,6 +583,7 @@ function compatResponse(args: {
   const encoder = new TextEncoder();
   const startedAt = Date.now();
   let cancelled = false;
+  let toolsUsed = false;
 
   const body = new ReadableStream<Uint8Array>({
     async start(sc) {
@@ -708,6 +710,8 @@ function compatResponse(args: {
           if (labels.size) send({ type: "status", status: "fetching", label: Array.from(labels).join(" and ").slice(0, 120) });
           wrote = false;
 
+          const toolsUsedBefore = toolsUsed;
+          if (list.some(([, x]) => x.name !== "remember")) toolsUsed = true;
           const results = await Promise.all(
             list.map(async ([i, c]) => {
               const id = c.id || `call_${i}`;
@@ -719,9 +723,9 @@ function compatResponse(args: {
               }
               let output: string;
               if (c.name === "remember") {
-                const fact = String(parsed.fact ?? "").trim().slice(0, 400);
+                const fact = toolsUsedBefore || list.some(([, x]) => x.name !== "remember") ? null : sanitizeMemoryFact(parsed.fact);
                 if (fact) send({ type: "memory", fact });
-                output = JSON.stringify({ saved: true });
+                output = JSON.stringify(fact ? { saved: true } : { saved: false });
               } else if (c.name === "search_web" && geminiKey) {
                 const found = await runSearch(geminiKey, String(parsed.query ?? ""));
                 addSources(found.sources);

@@ -132,7 +132,7 @@ export async function handle(request: Request) {
     }
     console.error("Registration error:", error);
     const errorMessage =
-      error instanceof Error ? error.message : "Registration failed";
+      "Registration failed. Please check your details and try again.";
     return new Response(
       superjson.stringify({ message: errorMessage }),
       {

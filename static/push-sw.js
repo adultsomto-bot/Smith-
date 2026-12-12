@@ -163,7 +163,13 @@ self.addEventListener("notificationclick", (event) => {
   const data = notification.data || {};
   const action = event.action || "";
   const picked = (data.actions || []).find((a) => a.action === action);
-  const target = (picked && picked.url) || data.url || "/";
+  let target = (picked && picked.url) || data.url || "/";
+  try {
+    const u = new URL(target, self.location.origin);
+    target = u.origin === self.location.origin ? u.pathname + u.search + u.hash : "/";
+  } catch (e) {
+    target = "/";
+  }
   const click = {
     id: String(Date.now()) + "-" + Math.random().toString(36).slice(2),
     ts: Date.now(),

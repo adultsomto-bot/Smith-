@@ -94,7 +94,7 @@ export async function handle(request: Request) {
   } catch (error: unknown) {
     console.error("Password reset error:", error);
     const message =
-      error instanceof Error ? error.message : "Could not reset the password";
+      "Could not reset the password. Please try again.";
     return new Response(superjson.stringify({ message }), {
       status: 400,
       headers: { "Content-Type": "application/json" },

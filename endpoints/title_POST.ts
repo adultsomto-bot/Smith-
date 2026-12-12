@@ -48,7 +48,7 @@ export async function handle(request: Request) {
 
     return new Response(superjson.stringify({ title } satisfies OutputType));
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Invalid request";
+    const message = "Invalid request";
     return new Response(superjson.stringify({ error: message }), { status: 400 });
   }
 }

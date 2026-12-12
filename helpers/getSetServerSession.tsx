@@ -3,7 +3,13 @@ import { getEnv } from "./env";
 
 const encoder = new TextEncoder();
 // Read at use time: on Cloudflare the secret only exists once a request is running.
-const secretKey = () => encoder.encode(getEnv("JWT_SECRET") ?? "");
+const secretKey = () => {
+  const secret = getEnv("JWT_SECRET") ?? "";
+  // Refuse to sign or trust sessions with a missing or weak secret.
+  if (secret.length < 8) throw new Error("JWT_SECRET is missing or far too short.");
+  if (secret.length < 32) console.warn("JWT_SECRET is shorter than 32 characters; please set a longer random one.");
+  return encoder.encode(secret);
+};
 
 // People stay signed in on their device for about six months after their last visit
 // (every visit renews it), so nobody has to log in again and again.

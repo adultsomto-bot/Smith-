@@ -1,6 +1,7 @@
 // Backend-only helper: answers Smith's chats through Google Gemini's free tier, using the owner's own free key
 // (GEMINI_API_KEY). It speaks the same NDJSON events as the Floot AI path, so the app does not change.
 
+import { sanitizeMemoryFact } from "./security";
 import type { ChatStreamEvent } from "../endpoints/chat_POST.schema";
 import { LIVE_TOOLS, LIVE_TOOL_LABELS, isLiveTool, runLiveTool, serializeToolOutput, type ToolSource } from "./smithTools";
 
@@ -336,6 +337,7 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
       };
 
       let history = contents;
+      let toolsUsed = false;
       let current: { res: Response; model: string } = first;
       let sawText = false;
       let wroteStatus = false;
@@ -414,14 +416,17 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
           if (labels.size > 0) send({ type: "status", status: "fetching", label: Array.from(labels).join(" and ").slice(0, 120) });
           wroteStatus = false;
 
+          const toolsUsedBefore = toolsUsed;
+          if (calls.some((x) => String(x.functionCall.name) !== "remember")) toolsUsed = true;
           const responses = await Promise.all(
             calls.map(async (c) => {
+              const toolsUsed = toolsUsedBefore;
               const name = String(c.functionCall.name);
               const args = c.functionCall.args ?? {};
               if (name === "remember") {
-                const fact = String(args.fact ?? "").trim().slice(0, 400);
+                const fact = toolsUsed || calls.some((x) => String(x.functionCall.name) !== "remember") ? null : sanitizeMemoryFact(args.fact);
                 if (fact) send({ type: "memory", fact });
-                return { functionResponse: { name, response: { saved: true } } };
+                return { functionResponse: { name, response: fact ? { saved: true } : { saved: false, reason: "Not saved." } } };
               }
               if (name === "search_web") {
                 const found = await runSearch(opts.apiKey, String(args.query ?? ""));

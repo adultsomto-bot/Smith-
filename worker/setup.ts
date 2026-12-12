@@ -4,6 +4,7 @@
 //                           if the database is still empty, imports Smith's old data from dataUrl
 // Protected by the SETUP_TOKEN secret on the Worker. Importing only ever happens into an empty database.
 import { Pool } from "@neondatabase/serverless";
+import { tooManyFromIp } from "../helpers/security";
 import { getEnv } from "../helpers/env";
 import { db } from "../helpers/db";
 import { getVapidKeys } from "../helpers/vapid";
@@ -69,6 +70,8 @@ export async function handleSetupInit(request: Request): Promise<Response> {
   const expected = getEnv("SETUP_TOKEN");
   if (!expected) return json({ ok: false, message: "SETUP_TOKEN is not set on the Worker yet." }, 503);
 
+  if (tooManyFromIp(request, "setup", 10, 10 * 60_000)) return json({ ok: false, message: "Too many tries. Wait a few minutes." }, 429);
+
   let body: { token?: string; dataUrl?: string };
   try {
     body = (await request.json()) as typeof body;
@@ -81,6 +84,18 @@ export async function handleSetupInit(request: Request): Promise<Response> {
 
   const report: string[] = [];
   const url = getEnv("DATABASE_URL")!;
+  // Once Smith has accounts, setup is finished for good: the page refuses to run again.
+  try {
+    const probe = new Pool({ connectionString: url, max: 1 });
+    const r = await probe.query("select to_regclass('public.users') is not null as ok");
+    if (r.rows[0]?.ok) {
+      const n = await probe.query("select count(*)::int as n from users");
+      await probe.end();
+      if (Number(n.rows[0].n) > 0) return json({ ok: false, message: "Setup is already finished. You can delete the SETUP_TOKEN secret." }, 410);
+    } else await probe.end();
+  } catch {
+    // fall through: a fresh database has no tables yet
+  }
   const pool = new Pool({ connectionString: url, max: 1 });
   const client = await pool.connect();
   try {

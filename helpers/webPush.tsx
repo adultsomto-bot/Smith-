@@ -1,6 +1,7 @@
 // Web Push for Cloudflare Workers (replaces Floot's `sendPushNotifications`).
 // Implements RFC 8291 (aes128gcm payload encryption) and RFC 8292 (VAPID) with WebCrypto only.
 // Secrets on the Worker: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (both base64url) and optionally VAPID_SUBJECT.
+import { isAllowedPushEndpoint } from "./security";
 import { getEnv } from "./env";
 import { getVapidKeys } from "./vapid";
 
@@ -129,6 +130,10 @@ export async function sendPushNotifications(
     if (!sub?.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) {
       // A native token or a broken record: nothing the web push service can deliver to.
       results.push({ success: false, gone: false });
+      continue;
+    }
+    if (!isAllowedPushEndpoint(sub.endpoint)) {
+      results.push({ success: false, gone: true });
       continue;
     }
     try {

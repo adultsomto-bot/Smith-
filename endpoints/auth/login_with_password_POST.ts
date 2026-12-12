@@ -121,6 +121,8 @@ export async function handle(request: Request) {
         .execute();
 
       if (userResults.length === 0) {
+        // Do the same slow password work so timing does not reveal whether the account exists.
+        await sql`select crypt(${password}, gen_salt('bf', 10))`.execute(trx);
         // Log failed attempt for non-existent user
         await trx
           .insertInto("loginAttempts")

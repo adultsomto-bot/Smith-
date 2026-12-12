@@ -47,7 +47,7 @@ export async function handle(request: Request) {
     return new Response(
       superjson.stringify({
         error: "Logout failed",
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: "Unknown error",
       }),
       {
         status: 500,

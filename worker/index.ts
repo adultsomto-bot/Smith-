@@ -7,6 +7,7 @@ import { setEnv } from "../helpers/env";
 import { runRequestWithDatabase, runWithDatabase } from "../helpers/db";
 import { db } from "../helpers/db";
 import { processPushQueue } from "../helpers/pushQueue";
+import { tooManyFromIp } from "../helpers/security";
 import { routes } from "./routes";
 import { handleSetupInit, setupPage } from "./setup";
 
@@ -15,6 +16,25 @@ export interface Env {
   DATABASE_URL?: string;
   [key: string]: unknown;
 }
+
+const HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=()",
+};
+function withSecurity(res: Response): Response {
+  try {
+    const out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(HEADERS)) out.headers.set(k, v);
+    return out;
+  } catch {
+    return res;
+  }
+}
+const MAX_BODY = 12 * 1024 * 1024;
+const AUTH_PATHS = ["/_api/auth/login_with_password", "/_api/auth/register_with_password", "/_api/auth/request_password_reset", "/_api/auth/reset_password"];
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -32,24 +52,45 @@ async function runEndpoint(request: Request, key: string): Promise<Response> {
   }
 }
 
+async function handleFetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+  setEnv(env);
+  const url = new URL(request.url);
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
+
+  if (path === "/setup") return setupPage();
+
+  if (path.startsWith("/_api/")) {
+    const databaseUrl = env.DATABASE_URL;
+    if (!databaseUrl) return json({ message: "Smith is not connected to its database yet." }, 503);
+    const method = request.method === "HEAD" ? "GET" : request.method;
+
+    // The daily-notification job is started only by the scheduler, never from the internet.
+    if (path === "/_api/push/daily") return json({ message: "Not found" }, 404);
+
+    if (method !== "GET" && method !== "OPTIONS") {
+      // Only Smith's own pages may send changes (blocks other websites from acting for a signed-in person).
+      const origin = request.headers.get("origin");
+      if (origin && origin !== url.origin) return json({ message: "That request was blocked." }, 403);
+      if (request.headers.get("sec-fetch-site") === "cross-site") return json({ message: "That request was blocked." }, 403);
+      const len = Number(request.headers.get("content-length") ?? 0);
+      if (len > MAX_BODY) return json({ message: "That is too large to send." }, 413);
+      if (AUTH_PATHS.includes(path) && tooManyFromIp(request, "auth", 30, 10 * 60_000)) {
+        return json({ message: "Too many tries from this connection. Please wait a few minutes." }, 429);
+      }
+    }
+    if (method === "OPTIONS") return new Response(null, { status: 204 });
+
+    return runRequestWithDatabase(databaseUrl, (p) => ctx.waitUntil(p), () =>
+      path === "/_api/setup/init" ? handleSetupInit(request) : runEndpoint(request, `${method} ${path}`),
+    );
+  }
+
+  return env.ASSETS.fetch(request);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
-    setEnv(env);
-    const url = new URL(request.url);
-    const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
-
-    if (path === "/setup") return setupPage();
-
-    if (path.startsWith("/_api/")) {
-      const databaseUrl = env.DATABASE_URL;
-      if (!databaseUrl) return json({ message: "Smith is not connected to its database yet." }, 503);
-      const method = request.method === "HEAD" ? "GET" : request.method;
-      return runRequestWithDatabase(databaseUrl, (p) => ctx.waitUntil(p), () =>
-        path === "/_api/setup/init" ? handleSetupInit(request) : runEndpoint(request, `${method} ${path}`),
-      );
-    }
-
-    return env.ASSETS.fetch(request);
+    return withSecurity(await handleFetch(request, env, ctx));
   },
 
   // Cron Triggers (see wrangler.jsonc):

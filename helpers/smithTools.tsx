@@ -487,6 +487,7 @@ function parseSafeUrl(raw: string): URL {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new ToolError("Only http and https links can be opened.");
   if (url.username || url.password) throw new ToolError("Links with embedded credentials cannot be opened.");
+  if (url.port && !["80", "443", "8080", "8443"].includes(url.port)) throw new ToolError("That port cannot be opened.");
   if (isBlockedHost(url.hostname)) throw new ToolError("That address cannot be opened.");
   return url;
 }

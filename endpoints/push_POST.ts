@@ -1,3 +1,4 @@
+import { isAllowedPushEndpoint } from "../helpers/security";
 import superjson from "superjson";
 import { db } from "../helpers/db";
 import { getServerUserSession } from "../helpers/getServerUserSession";
@@ -47,6 +48,8 @@ export async function handle(request: Request) {
       return json({ ok: true });
     }
 
+    const ep = (input.subscription as Record<string, unknown>).endpoint;
+    if (ep !== undefined && !isAllowedPushEndpoint(ep)) return json({ message: "That device can't receive notifications." }, 400);
     const identity = identityOf(input.subscription);
     if (!identity) return json({ message: "That device can't receive notifications." }, 400);
 
