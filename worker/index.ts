@@ -121,6 +121,14 @@ export default {
           if (event.cron.startsWith("30 ")) {
             const { checkWatches } = await import("../helpers/pageWatch");
             await checkWatches();
+            try {
+              const { backupIfDue } = await import("../helpers/backup");
+              await backupIfDue();
+              const { checkAdminAlerts } = await import("../helpers/adminAlerts");
+              await checkAdminAlerts();
+            } catch (err) {
+              console.error("backup or alerts failed", err);
+            }
           }
         } catch (err) {
           console.error("cron failed", err);
