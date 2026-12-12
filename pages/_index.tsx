@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, BookOpen, Download, FileText, Menu, PanelLeft, PanelLeftClose, SquarePen, UploadCloud } from "lucide-react";
+import { ArrowDown, BookOpen, GraduationCap, Download, FileText, Menu, PanelLeft, PanelLeftClose, SquarePen, UploadCloud } from "lucide-react";
 import { StreakChip } from "../components/StreakChip";
 import { WelcomeTour } from "../components/WelcomeTour";
 import { OfflineBar } from "../components/OfflineBar";
@@ -26,6 +26,9 @@ import type { SmithPrompt } from "../helpers/smithPrompts";
 import { InstallDialog } from "../components/InstallDialog";
 import { useInstallApp } from "../helpers/useInstallApp";
 import { toast } from "../helpers/toast";
+import { StudySpaceDialog } from "../components/StudySpaceDialog";
+import { daysUntil, nextExam, study, useBadgeToasts, useStudy } from "../helpers/studySpace";
+import { useWorkspace } from "../helpers/workspace";
 import { ShareMenu } from "../components/ShareMenu";
 import { WelcomeScreen } from "../components/WelcomeScreen";
 import { SmithMark } from "../components/SmithMark";
@@ -145,6 +148,19 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [notebooksOpen, setNotebooksOpen] = useState(false);
+  const [studyOpen, setStudyOpen] = useState(false);
+  const studyState = useStudy();
+  const workspaceState = useWorkspace();
+  const studyStats = useMemo(
+    () => ({
+      questions: store.conversations.reduce((n, c) => n + c.messages.filter((m) => m.role === "user").length, 0),
+      bestStreak: Math.max(streak.best, streak.streak),
+      notebookEntries: workspaceState.notebooks.reduce((n, nb) => n + nb.entries.length, 0),
+      chats: store.conversations.length,
+    }),
+    [store.conversations, streak.best, streak.streak, workspaceState.notebooks],
+  );
+  useBadgeToasts(studyStats, store.ready);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -316,6 +332,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
     voice.stopSpeaking();
     if (voice.listening) voice.stopDictation();
     setDrawerOpen(false);
+    study.mark("voice");
     setCallOpen(true);
   }, [voice]);
 
@@ -602,9 +619,14 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
                 onSetGoal={streak.setGoal}
               />
               {!isMobile && (
+                <>
+                <IconButtonTip label="Study space" size="icon-md" onClick={() => setStudyOpen(true)}>
+                  <GraduationCap />
+                </IconButtonTip>
                 <IconButtonTip label="Research notebooks" size="icon-md" onClick={() => setNotebooksOpen(true)}>
                   <BookOpen />
                 </IconButtonTip>
+                </>
               )}
               {conversation && messages.length > 2 && !chat.isStreaming && (
                 <IconButtonTip label="Summarise this chat" size="icon-md" onClick={handleSummarise}>
@@ -645,6 +667,8 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
                   name={store.settings.name}
                   disabled={chat.isStreaming}
                   onSnap={handleSnap}
+                  onOpenStudy={() => setStudyOpen(true)}
+                  nextExam={nextExam(studyState.exams)}
                   weekly={weekly}
                   onPick={(prompt) => handleSend(prompt, [])}
                 />
@@ -743,6 +767,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
         )}
 
         <NotebooksDialog open={notebooksOpen} onOpenChange={setNotebooksOpen} />
+        <StudySpaceDialog open={studyOpen} onOpenChange={setStudyOpen} stats={studyStats} onAsk={(p) => handleSend(p, [])} />
         <ProjectsDialog open={projectsOpen} onOpenChange={setProjectsOpen} />
         <PromptLibrary open={promptsOpen} onOpenChange={setPromptsOpen} onPick={handlePickPrompt} />
 

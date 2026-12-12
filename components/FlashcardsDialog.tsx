@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { study } from "../helpers/studySpace";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./Dialog";
 import { Button } from "./Button";
 
@@ -36,6 +37,9 @@ const box: React.CSSProperties = {
 
 /** Flip-through practice for the question and answer pairs in a reply. */
 export const FlashcardsDialog = ({ open, onOpenChange, cards }: { open: boolean; onOpenChange: (o: boolean) => void; cards: Card[] }) => {
+  useEffect(() => {
+    if (open) study.mark("quiz");
+  }, [open]);
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(false);
   const [known, setKnown] = useState<Set<number>>(new Set());

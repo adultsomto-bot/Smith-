@@ -1,5 +1,6 @@
 import { Camera, Code2, FileText, GraduationCap, Lightbulb, ListChecks, Puzzle } from "lucide-react";
 import { SmithMark } from "./SmithMark";
+import { daysUntil } from "../helpers/studySpace";
 import styles from "./WelcomeScreen.module.css";
 
 interface WelcomeScreenProps {
@@ -10,7 +11,14 @@ interface WelcomeScreenProps {
   onSnap?: () => void;
   /** This week at a glance, when there is something to show. */
   weekly?: { questions: number; days: number } | null;
+  onOpenStudy?: () => void;
+  nextExam?: { title: string; date: string } | null;
 }
+
+const studyDays = (date: string) => {
+  const d = daysUntil(date);
+  return d === 0 ? "today!" : d === 1 ? "tomorrow" : `${d} days to go`;
+};
 
 const SUGGESTIONS = [
   {
@@ -52,7 +60,7 @@ function greeting(date: Date): string {
   return "Good evening";
 }
 
-export const WelcomeScreen = ({ name, onPick, disabled, onSnap, weekly }: WelcomeScreenProps) => {
+export const WelcomeScreen = ({ name, onPick, disabled, onSnap, weekly, onOpenStudy, nextExam }: WelcomeScreenProps) => {
   const first = name.trim().split(/\s+/)[0];
   return (
     <div className={styles.root}>
@@ -67,6 +75,17 @@ export const WelcomeScreen = ({ name, onPick, disabled, onSnap, weekly }: Welcom
         <p className={styles.sub} style={{ fontWeight: 600 }}>
           This week: {weekly.questions} question{weekly.questions === 1 ? "" : "s"} asked on {weekly.days} day{weekly.days === 1 ? "" : "s"}. Keep it going!
         </p>
+      )}
+      {onOpenStudy && (
+        <button type="button" className={styles.card} style={{ width: "100%", marginBottom: 10 }} onClick={onOpenStudy}>
+          <span className={styles.cardIcon}><GraduationCap size={17} /></span>
+          <span className={styles.cardText}>
+            <span className={styles.cardLabel}>
+              {nextExam ? `${nextExam.title}: ${studyDays(nextExam.date)}` : "Study space"}
+            </span>
+            <span className={styles.cardPrompt}>Exam countdowns, a focus timer and badges to earn.</span>
+          </span>
+        </button>
       )}
       {onSnap && (
         <button type="button" className={styles.card} style={{ width: "100%", marginBottom: 10 }} onClick={onSnap} disabled={disabled}>

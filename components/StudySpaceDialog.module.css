@@ -1,0 +1,26 @@
+.content { width: min(34rem, 94vw); max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.head { padding: var(--spacing-6) var(--spacing-6) var(--spacing-3); }
+.tabs { display: flex; gap: 6px; padding: 0 var(--spacing-6) var(--spacing-3); border-bottom: 1px solid var(--border); }
+.tab { flex: 1; padding: 9px 8px; border-radius: 999px; font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--foreground); background: transparent; border: 1px solid var(--border); cursor: pointer; }
+.tabOn { background: var(--accent); color: var(--accent-foreground); border-color: transparent; }
+.body { padding: var(--spacing-4) var(--spacing-6) var(--spacing-6); overflow-y: auto; display: grid; gap: 14px; align-content: start; }
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fields { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.exam { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--secondary); min-width: 0; }
+.examName { font-weight: 600; overflow-wrap: anywhere; }
+.examDate { font-size: 0.82rem; opacity: 0.7; }
+.days { font-weight: 800; font-size: 1.25rem; color: var(--primary-text); white-space: nowrap; text-align: right; }
+.days small { display: block; font-size: 0.7rem; font-weight: 600; opacity: 0.7; }
+.soon { color: #d9480f; }
+.clock { text-align: center; font-size: 3.4rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--primary-text); margin: 4px 0; }
+.mode { text-align: center; font-weight: 600; opacity: 0.75; margin: 0; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.note { margin: 0; font-size: 0.9rem; opacity: 0.75; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 10px; }
+.badge { padding: 12px; border-radius: 16px; background: var(--secondary); display: grid; gap: 2px; text-align: center; }
+.badgeOff { opacity: 0.45; filter: grayscale(1); }
+.badgeEmoji { font-size: 1.8rem; }
+.badgeTitle { font-weight: 700; font-size: 0.9rem; }
+.badgeHint { font-size: 0.75rem; opacity: 0.75; }
+.date { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--background); color: var(--foreground); font: inherit; }
