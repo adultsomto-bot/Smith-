@@ -33,6 +33,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [needCode, setNeedCode] = useState(false);
   const { onLogin } = useAuth();
   const navigate = useNavigate();
 
@@ -40,6 +41,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
     defaultValues: {
       email: "",
       password: "",
+      code: "",
     },
     schema,
   });
@@ -54,7 +56,8 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
       onLogin(result.user);
       setTimeout(() => navigate("/"), 200);
     } catch (err) {
-      console.error("Login error:", err);
+      if ((err as { code?: string } | null)?.code === "TOTP_REQUIRED") setNeedCode(true);
+      else console.error("Login error:", err);
       setError(
         err instanceof Error ? err.message : "Login failed. Please try again."
       );
@@ -125,6 +128,24 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
           </FormControl>
           <FormMessage />
         </FormItem>
+
+        {needCode && (
+          <FormItem name="code">
+            <FormLabel>Authenticator code</FormLabel>
+            <FormControl>
+              <Input
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="6-digit code"
+                maxLength={8}
+                disabled={isLoading}
+                value={form.values.code ?? ""}
+                onChange={(e) => form.setValues((prev) => ({ ...prev, code: e.target.value }))}
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
 
         <button
           type="button"

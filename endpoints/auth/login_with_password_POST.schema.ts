@@ -5,6 +5,7 @@ import superjson from "superjson";
 export const schema = z.object({
   email: z.string().email("Email is required"),
   password: z.string().min(1, "Password is required"),
+  code: z.string().max(10).optional(),
 });
 
 export type OutputType = {
@@ -28,8 +29,10 @@ export const postLogin = async (
   });
 
   if (!result.ok) {
-    const errorData = superjson.parse<{ message: string }>(await result.text());
-    throw new Error(errorData.message || "Login failed");
+    const errorData = superjson.parse<{ message: string; code?: string }>(await result.text());
+    const err = new Error(errorData.message || "Login failed") as Error & { code?: string };
+    if ((errorData as { code?: string }).code) err.code = (errorData as { code?: string }).code;
+    throw err;
   }
 
   return superjson.parse<OutputType>(await result.text());

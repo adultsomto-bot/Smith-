@@ -8,6 +8,7 @@ import { Textarea } from "./Textarea";
 import { Switch } from "./Switch";
 import { ToggleGroup, ToggleGroupItem } from "./ToggleGroup";
 import { IconButtonTip } from "./IconButtonTip";
+import { postDeleteAccount } from "../endpoints/auth/delete_account_POST.schema";
 import styles from "./SettingsDialog.module.css";
 
 interface SettingsDialogProps {
@@ -59,6 +60,10 @@ export const SettingsDialog = ({
 }: SettingsDialogProps) => {
   const [newMemory, setNewMemory] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const addMemory = () => {
     const text = newMemory.trim();
@@ -270,6 +275,46 @@ export const SettingsDialog = ({
             ) : (
               <Button variant="outline" disabled={chatCount === 0} onClick={() => setConfirmClear(true)} className={styles.clear}>
                 <Trash2 /> Delete all chats
+              </Button>
+            )}
+          </section>
+          <section className={styles.section}>
+            <h3 className={styles.sectionTitle}>Privacy and account</h3>
+            <p className={styles.sectionNote}>
+              Read the <a href="/privacy" target="_blank" rel="noreferrer">privacy policy</a> and the <a href="/terms" target="_blank" rel="noreferrer">terms of use</a>.
+            </p>
+            {confirmDelete ? (
+              <div className={styles.confirm}>
+                <p>This permanently deletes your account, your saved memories and your synced chats from Smith's server. It cannot be undone. Enter your password to confirm.</p>
+                <Input type="password" autoComplete="current-password" placeholder="Your password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+                {deleteError && <p role="alert" style={{ color: "var(--error, #c0392b)", margin: "6px 0 0" }}>{deleteError}</p>}
+                <div className={styles.confirmRow}>
+                  <Button variant="ghost" size="sm" onClick={() => { setConfirmDelete(false); setDeletePassword(""); setDeleteError(""); }}>Cancel</Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={!deletePassword || deleting}
+                    onClick={async () => {
+                      setDeleting(true);
+                      setDeleteError("");
+                      try {
+                        await postDeleteAccount({ password: deletePassword });
+                        try { localStorage.clear(); } catch { /* ignore */ }
+                        window.location.href = "/login";
+                      } catch (err) {
+                        setDeleteError(err instanceof Error ? err.message : "Could not delete the account.");
+                      } finally {
+                        setDeleting(false);
+                      }
+                    }}
+                  >
+                    {deleting ? "Deleting..." : "Delete my account"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="outline" onClick={() => setConfirmDelete(true)} className={styles.clear}>
+                <Trash2 /> Delete my account
               </Button>
             )}
           </section>

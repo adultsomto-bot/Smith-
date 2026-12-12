@@ -10,6 +10,7 @@ import {
 } from "../../helpers/getSetServerSession";
 import { User } from "../../helpers/User";
 import { logAccountEvent } from "../../helpers/usageTracking";
+import { verifyTotp } from "../../helpers/totp";
 import { noteSignIn } from "../../helpers/newDeviceAlert";
 import superjson from "superjson";
 
@@ -45,7 +46,7 @@ function safeToDate(
 export async function handle(request: Request) {
   try {
     const json = superjson.parse(await request.text());
-    const { email, password } = schema.parse(json);
+    const { email, password, code } = schema.parse(json);
 
     // One account per address: emails are stored and compared in lowercase.
     const normalizedEmail = email.trim().toLowerCase();
@@ -163,6 +164,18 @@ export async function handle(request: Request) {
         return { type: "suspended" as const };
       }
 
+      // Admin accounts with two-step sign-in switched on also need the 6-digit code.
+      if (user.role === "admin") {
+        const t = await trx.selectFrom("appSettings").select("value").where("key", "=", `totp:${user.id}`).executeTakeFirst();
+        if (t) {
+          if (!code) return { type: "totp_required" as const };
+          if (!(await verifyTotp(t.value, code))) {
+            await trx.insertInto("loginAttempts").values({ email: normalizedEmail, attemptedAt: now, success: false }).execute();
+            return { type: "totp_bad" as const };
+          }
+        }
+      }
+
       // Password is valid - log successful attempt
       await trx
         .insertInto("loginAttempts")
@@ -235,6 +248,16 @@ export async function handle(request: Request) {
             "Content-Type": "application/json",
           },
         }
+      );
+    }
+
+    if (result.type === "totp_required" || result.type === "totp_bad") {
+      return new Response(
+        superjson.stringify({
+          code: "TOTP_REQUIRED",
+          message: result.type === "totp_required" ? "Enter the 6-digit code from your authenticator app." : "That code is not right. Try the newest code.",
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } }
       );
     }
 
