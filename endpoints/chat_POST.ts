@@ -1,3 +1,4 @@
+import { cacheKeyFor, cachedResponse, captureForCache, getCached } from "../helpers/replyCache";
 import superjson from "superjson";
 import { schema, type InputType, type ChatStreamEvent } from "./chat_POST.schema";
 import { buildSmithInstructions } from "../helpers/smithInstructions";
@@ -403,6 +404,16 @@ async function handleChat(request: Request) {
     "Use your Python tool to calculate and to check (sympy, numpy and scipy if available, otherwise plain Python with fractions and decimal). Run it, read the real output, and base your answer on it.";
   const NO_PY_SENTENCE =
     "Calculate very carefully, one small step at a time, writing every intermediate result, and re-compute each number a second way to double-check it.";
+  const cacheKey = cacheKeyFor(input as any, task);
+  if (cacheKey) {
+    const hit = await getCached(cacheKey);
+    if (hit) {
+      const sent = input.messages[input.messages.length - 1];
+      await logMessage(account.id, effectiveMode, null, { images: 0, searched: false, action: "cache" });
+      void sent;
+      return cachedResponse(hit);
+    }
+  }
   const routed = await routeReply({
     userId: account.id,
     task,
@@ -429,7 +440,7 @@ async function handleChat(request: Request) {
       searched: input.webSearch,
       action: input.quickAction ?? null,
     });
-    return routed.response;
+    return cacheKey ? captureForCache(routed.response, cacheKey) : routed.response;
   }
 
   // Every free provider was tried (or none is connected). There is no paid fallback.

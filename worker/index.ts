@@ -22,6 +22,7 @@ const HEADERS: Record<string, string> = {
   "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Content-Security-Policy": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
   "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=()",
 };
 function withSecurity(res: Response): Response {
