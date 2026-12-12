@@ -163,9 +163,8 @@ export const PROVIDERS: ProviderDef[] = [
     site: "https://build.nvidia.com",
     keyPage: "https://build.nvidia.com/settings/api-keys",
     envKeys: ["NVIDIA_API_KEY"],
-    free: "Free hosted API for development and prototyping, about 40 requests/minute (reported by developers; read NVIDIA's terms before relying on it). Stays off until you switch it on.",
+    free: "Free hosted API for development and prototyping, about 40 requests/minute (reported by developers; read NVIDIA's terms before relying on it). On automatically once NVIDIA_API_KEY is set.",
     limits: { rpm: 40 },
-    defaultEnabled: false,
     models: [
       model("minimaxai/minimax-m3.1-flash", "MiniMax M3.1 Flash", 131_072, { stem: 6, code: 6, reasoning: 6, general: 6, voice: 6 }),
       model("nvidia/nemotron-3.5-super-vl-120b-a12b", "Nemotron 3.5 Super VL", 131_072, { stem: 8, code: 7, reasoning: 8, vision: 7, general: 7, voice: 3 }, { vision: true }),
