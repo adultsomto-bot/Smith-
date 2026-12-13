@@ -14,6 +14,9 @@ type Eligible = {
   profile: { name?: string; instructions?: string; persona?: string; style: string; memories: string[]; project?: string; notebooks?: string };
 };
 
+/** Anything that depends on the clock or on live facts must never be served from the shared cache. */
+const TIMELY = /\b(time|date|today|tonight|tomorrow|yesterday|now|current|currently|latest|recent|this (week|month|year|morning|evening)|year|clock|day is it|weather|score|price|rate|news|trending|o'clock)\b/i;
+
 export function cacheKeyFor(input: Eligible, task: string): string | null {
   if (input.messages.length !== 1) return null;
   const m = input.messages[0];
@@ -23,7 +26,7 @@ export function cacheKeyFor(input: Eligible, task: string): string | null {
   if (p.name || p.instructions || p.project || p.notebooks || p.memories.length > 0) return null;
   if (p.persona && p.persona !== "default") return null;
   const text = m.content.trim().toLowerCase().replace(/\s+/g, " ");
-  if (text.length < 12 || text.length > 160 || PERSONAL.test(text) || /[0-9]{4,}|```|https?:/.test(text)) return null;
+  if (text.length < 12 || text.length > 160 || PERSONAL.test(text) || TIMELY.test(text) || /[0-9]{4,}|```|https?:/.test(text)) return null;
   return `${p.style}|${text}`;
 }
 

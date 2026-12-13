@@ -103,7 +103,7 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
         },
         clientTime: {
           iso: new Date().toISOString(),
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Lagos",
         },
       };
 

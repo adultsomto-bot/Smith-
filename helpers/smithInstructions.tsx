@@ -32,12 +32,17 @@ function formatNow(clientTime: SmithClientTime): string {
   if (Number.isNaN(date.getTime())) {
     return new Date().toUTCString();
   }
+  let tz = clientTime.timeZone;
   try {
-    return new Intl.DateTimeFormat("en-US", {
-      dateStyle: "full",
-      timeStyle: "short",
-      timeZone: clientTime.timeZone,
-    }).format(date) + ` (${clientTime.timeZone})`;
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+  } catch {
+    tz = "Africa/Lagos";
+  }
+  try {
+    const long = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "short", timeZone: tz }).format(date);
+    const h24 = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(date);
+    const off = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(date).find((p) => p.type === "timeZoneName")?.value ?? "";
+    return `${long} (${tz}, ${off}; 24-hour ${h24})`;
   } catch {
     return date.toUTCString();
   }
@@ -258,7 +263,7 @@ export function buildSmithInstructions(opts: {
 - When the user shares a file, ground your answer in its actual content and point to specific parts of it.
 
 ## Right now
-The user's current date and time: ${formatNow(clientTime)}.`);
+The user's current date and time, in THEIR own time zone: ${formatNow(clientTime)}.\nWhen asked the time or date (or 'what day is it', 'how long until...'), answer from this line only, in this time zone, and say the time zone if it helps. Never use the time in earlier messages of this chat, the time of your servers, or UTC, and do not call world_time for the user's own place. Use world_time only for a different city or country.`);
 
   const profileLines: string[] = [];
   if (profile.name?.trim()) {
