@@ -24,10 +24,12 @@ import {
   Volume2,
   VolumeX,
   GraduationCap,
+  Download,
 } from "lucide-react";
 import { sendSupportMessage } from "../endpoints/support_POST.schema";
 import { toast } from "../helpers/toast";
 import { FlashcardsDialog, parseCards } from "./FlashcardsDialog";
+import { downloadCsv, downloadDocx, downloadPptx, downloadXlsx, tablesIn, titleFor } from "../helpers/fileBuilders";
 import type { Message } from "../helpers/useSmithStore";
 import { copyToClipboard } from "../helpers/copyToClipboard";
 import { SmithMark } from "./SmithMark";
@@ -385,6 +387,7 @@ const AssistantMessage = ({
               {copied ? <Check /> : <Copy />}
             </IconButtonTip>
             <SaveToNotebook message={message} onOpenNotebooks={onOpenNotebooks} />
+            <SaveAsFile content={message.content} />
             {speechSupported && (
               <IconButtonTip
                 label={speaking ? "Stop reading" : "Read aloud"}
@@ -595,6 +598,33 @@ const SaveToNotebook = ({ message, onOpenNotebooks }: { message: Message; onOpen
             </DropdownMenuItem>
           </>
         )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+const SaveAsFile = ({ content }: { content: string }) => {
+  const hasTable = useMemo(() => tablesIn(content).length > 0, [content]);
+  const run = (fn: () => unknown) => {
+    try {
+      fn();
+    } catch {
+      toast.error("Couldn't make that file.");
+    }
+  };
+  const title = titleFor(content);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Download this answer as a file" title="Download as a file">
+          <Download />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top">
+        <DropdownMenuItem onSelect={() => run(() => downloadDocx(title, content))}>Word document (.docx)</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run(() => downloadXlsx(title, content))}>Excel sheet (.xlsx){hasTable ? "" : " · lines"}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run(() => downloadPptx(title, content))}>PowerPoint (.pptx)</DropdownMenuItem>
+        {hasTable && <DropdownMenuItem onSelect={() => run(() => downloadCsv(title, content))}>CSV table (.csv)</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );
