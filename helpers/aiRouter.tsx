@@ -180,9 +180,9 @@ export const PROVIDERS: ProviderDef[] = [
     free: "Free for prototyping with any GitHub account, rate-limited per model (roughly 15 requests/minute and 150 to 1,000 requests/day, reported by developers). Use a token with the 'models' permission. On automatically once GITHUB_MODELS_TOKEN is set.",
     limits: { rpm: 15, rpd: 150 },
     models: [
-      model("gpt-4o", "GPT-4o", 128_000, { stem: 8, code: 8, reasoning: 7, vision: 8, general: 8, voice: 6 }, { vision: true }),
-      model("gpt-4o-mini", "GPT-4o mini", 128_000, { stem: 6, code: 7, reasoning: 6, vision: 6, general: 7, voice: 8 }, { vision: true }),
-      model("Llama-3.3-70B-Instruct", "Llama 3.3 70B", 128_000, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
+      model("openai/gpt-4o", "GPT-4o", 128_000, { stem: 8, code: 8, reasoning: 7, vision: 8, general: 8, voice: 6 }, { vision: true }),
+      model("openai/gpt-4o-mini", "GPT-4o mini", 128_000, { stem: 6, code: 7, reasoning: 6, vision: 6, general: 7, voice: 8 }, { vision: true }),
+      model("meta/Llama-3.3-70B-Instruct", "Llama 3.3 70B", 128_000, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
     ],
   },
   {
@@ -244,7 +244,7 @@ function baseUrl(p: ProviderDef): string | null {
     case "cohere": return "https://api.cohere.ai/compatibility/v1";
     case "nvidia": return "https://integrate.api.nvidia.com/v1";
     case "mistral": return "https://api.mistral.ai/v1";
-    case "github": return "https://models.inference.ai.azure.com";
+    case "github": return "https://models.github.ai/inference";
     case "huggingface": return "https://router.huggingface.co/v1";
     case "chutes": return "https://llm.chutes.ai/v1";
     case "cloudflare": {
@@ -539,6 +539,7 @@ async function openCompat(p: ProviderDef, base: string, modelId: string, message
         "Content-Type": "application/json",
         Authorization: `Bearer ${key}`,
         ...(p.id === "openrouter" ? { "X-Title": "Smith" } : {}),
+        ...(p.id === "github" ? { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } : {}),
       },
       body: JSON.stringify({
         model: modelId,
@@ -1049,7 +1050,7 @@ export async function testProvider(id: string, modelId?: string): Promise<{ ok: 
           const res = await fetch(`${base}/chat/completions`, {
             method: "POST",
             signal: AbortSignal.timeout(20_000),
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${keys[i]}` },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${keys[i]}`, ...(p.id === "github" ? { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } : {}) },
             body: JSON.stringify({ model: m.id, messages: [{ role: "user", content: "Reply with the single word OK." }], max_tokens: 64 }),
           });
           const raw = await res.text().catch(() => "");
