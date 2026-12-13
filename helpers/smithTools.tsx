@@ -135,6 +135,16 @@ export const LIVE_TOOLS = [
     },
   ),
   strictTool(
+    "sports_scores",
+    "Live and recent sports: scores, fixtures and league tables. Use for football (soccer), basketball, American football, baseball, hockey and more, whenever the person asks about a match, a result, 'who is playing', or the table. Leagues: epl, la_liga, serie_a, bundesliga, ligue_1, champions_league, europa_league, mls, nfl, nba, wnba, mlb, nhl, ncaaf, ncaam. Data type 'scores' shows games for a day (default today); 'standings' shows the league table. Never guess a score: call this tool.",
+    {
+      league: { type: "string", enum: ["epl", "la_liga", "serie_a", "bundesliga", "ligue_1", "champions_league", "europa_league", "mls", "nfl", "nba", "wnba", "mlb", "nhl", "ncaaf", "ncaam"], description: "The league." },
+      data_type: { type: "string", enum: ["scores", "standings"], description: "scores or standings." },
+      date: { type: ["string", "null"], description: "YYYY-MM-DD for scores on another day, or null for today." },
+      team: { type: ["string", "null"], description: "Only show games with this team name (part of the name is fine), or null for all." },
+    },
+  ),
+  strictTool(
     "manage_reminders",
     "Set, list or cancel reminders for the signed-in user. Use action 'add' when they say 'remind me to ...' or ask to be told something later. Give EITHER in_minutes (for 'in 20 minutes', 'in 2 hours' = 120) OR at (an ISO 8601 date-time WITH the person's UTC offset, worked out from their current local time and time zone, e.g. 2026-12-14T18:00:00+01:00). Use 'list' to show pending reminders and 'cancel' with the id to remove one.",
     {
@@ -196,6 +206,7 @@ export const LIVE_TOOL_LABELS: Record<string, string> = {
   google_calendar: "Checking your Google Calendar",
   google_gmail: "Checking your Gmail",
   world_time: "Checking the time",
+  sports_scores: "Checking the scores",
 };
 
 // ---------- helpers ----------
@@ -323,6 +334,54 @@ const WEATHER_CODES: Record<number, string> = {
   96: "Thunderstorm with hail",
   99: "Severe thunderstorm with hail",
 };
+
+const ESPN: Record<string, string> = {
+  epl: "soccer/eng.1", la_liga: "soccer/esp.1", serie_a: "soccer/ita.1", bundesliga: "soccer/ger.1", ligue_1: "soccer/fra.1",
+  champions_league: "soccer/uefa.champions", europa_league: "soccer/uefa.europa", mls: "soccer/usa.1",
+  nfl: "football/nfl", nba: "basketball/nba", wnba: "basketball/wnba", mlb: "baseball/mlb", nhl: "hockey/nhl",
+  ncaaf: "football/college-football", ncaam: "basketball/mens-college-basketball",
+};
+
+async function sportsScores(league: string, dataType: string, date: string | null, team: string | null): Promise<ToolResult> {
+  const path = ESPN[league];
+  if (!path) throw new ToolError("That league is not supported.");
+  const src = `https://www.espn.com/${path.split("/")[0] === "soccer" ? "soccer" : path.split("/")[1]}/`;
+  if (dataType === "standings") {
+    const data = await fetchJson(`https://site.api.espn.com/apis/v2/sports/${path}/standings`);
+    const groups: any[] = data?.children?.length ? data.children : [data];
+    const tables = groups.slice(0, 6).map((g) => ({
+      group: str(g?.name),
+      rows: (g?.standings?.entries ?? []).slice(0, 24).map((e: any) => {
+        const stat = (n: string) => (e?.stats ?? []).find((x: any) => x?.name === n)?.displayValue;
+        return { team: str(e?.team?.displayName), played: stat("gamesPlayed"), won: stat("wins"), drawn: stat("ties") ?? stat("draws"), lost: stat("losses"), points: stat("points"), rank: stat("rank") };
+      }),
+    }));
+    if (!tables.some((t) => t.rows.length)) throw new ToolError("No table is available for that league right now.");
+    return { output: { league, tables }, sources: [{ url: src, title: "ESPN standings" }] };
+  }
+  const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `?dates=${date.replace(/-/g, "")}` : "";
+  const data = await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/${path}/scoreboard${day}`);
+  const want = team?.toLowerCase().trim();
+  const games = (data?.events ?? [])
+    .map((ev: any) => {
+      const comp = ev?.competitions?.[0];
+      const sides: any[] = comp?.competitors ?? [];
+      const home = sides.find((c) => c?.homeAway === "home") ?? sides[0];
+      const away = sides.find((c) => c?.homeAway === "away") ?? sides[1];
+      return {
+        match: `${str(home?.team?.displayName)} vs ${str(away?.team?.displayName)}`,
+        home: { team: str(home?.team?.displayName), score: home?.score ?? null },
+        away: { team: str(away?.team?.displayName), score: away?.score ?? null },
+        status: str(ev?.status?.type?.detail ?? ev?.status?.type?.description),
+        state: str(ev?.status?.type?.state), // pre, in, post
+        starts: str(ev?.date),
+      };
+    })
+    .filter((g: any) => !want || g.match.toLowerCase().includes(want))
+    .slice(0, 20);
+  if (games.length === 0) throw new ToolError(want ? `No ${league} games for "${team}" on that day.` : `No ${league} games on that day.`);
+  return { output: { league, day: date ?? "today", games, note: "starts is in UTC; convert it to the person's time zone." }, sources: [{ url: src, title: "ESPN scores" }] };
+}
 
 async function getWeather(location: string): Promise<ToolResult> {
   const parts = location.split(",").map((p) => p.trim()).filter(Boolean);
@@ -1272,6 +1331,8 @@ export async function runLiveTool(name: string, rawArgs: unknown, ctx: { userId?
           const { manageReminders } = await import("./reminders");
           return { output: await manageReminders(ctx.userId, str(args.action), str(args.text), args.in_minutes, args.at, args.id) };
         }
+        case "sports_scores":
+          return await sportsScores(str(args.league), str(args.data_type), typeof args.date === "string" ? args.date : null, typeof args.team === "string" ? args.team : null);
         case "world_time":
           return worldTime(str(args.timezone));
         case "edit_image": {

@@ -446,6 +446,10 @@ export function saveBlob(blob: Blob, name: string) {
 
 const fileBase = (title: string) => title.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 50) || "smith";
 
+export async function downloadPdf(title: string, md: string) {
+  const { buildPdfBytes } = await import("./pdfBuilder");
+  saveBlob(toBlob(buildPdfBytes(title, md), "application/pdf"), `${fileBase(title)}.pdf`);
+}
 export const downloadDocx = (title: string, md: string) => saveBlob(toBlob(buildDocxBytes(title, md), MIME.docx), `${fileBase(title)}.docx`);
 export const downloadXlsx = (title: string, md: string) => saveBlob(toBlob(buildXlsxBytes(title, md), MIME.xlsx), `${fileBase(title)}.xlsx`);
 export const downloadPptx = (title: string, md: string) => saveBlob(toBlob(buildPptxBytes(title, md), MIME.pptx), `${fileBase(title)}.pptx`);

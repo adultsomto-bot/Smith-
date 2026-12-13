@@ -30,7 +30,7 @@ import { sendSupportMessage } from "../endpoints/support_POST.schema";
 import { toast } from "../helpers/toast";
 import { FlashcardsDialog, parseCards } from "./FlashcardsDialog";
 import { openPhotoStudio } from "../helpers/photoStudioBus";
-import { downloadCsv, downloadDocx, downloadPptx, downloadXlsx, tablesIn, titleFor } from "../helpers/fileBuilders";
+import { downloadCsv, downloadDocx, downloadPdf, downloadPptx, downloadXlsx, tablesIn, titleFor } from "../helpers/fileBuilders";
 import type { Message } from "../helpers/useSmithStore";
 import { copyToClipboard } from "../helpers/copyToClipboard";
 import { SmithMark } from "./SmithMark";
@@ -608,7 +608,7 @@ const SaveAsFile = ({ content }: { content: string }) => {
   const hasTable = useMemo(() => tablesIn(content).length > 0, [content]);
   const run = (fn: () => unknown) => {
     try {
-      fn();
+      Promise.resolve(fn()).catch(() => toast.error("Couldn't make that file."));
     } catch {
       toast.error("Couldn't make that file.");
     }
@@ -622,6 +622,8 @@ const SaveAsFile = ({ content }: { content: string }) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top">
+        <DropdownMenuItem onSelect={() => run(() => downloadPdf(title, content))}>PDF document (.pdf)</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run(() => downloadPdf(title, content))}>PDF document (.pdf)</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => run(() => downloadDocx(title, content))}>Word document (.docx)</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => run(() => downloadXlsx(title, content))}>Excel sheet (.xlsx){hasTable ? "" : " · lines"}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => run(() => downloadPptx(title, content))}>PowerPoint (.pptx)</DropdownMenuItem>

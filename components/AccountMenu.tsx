@@ -1,3 +1,4 @@
+import { startSlideshow } from "../helpers/slideshowVideo";
 import {
   BellOff,
   BellRing,
@@ -87,6 +88,9 @@ export const AccountMenu = ({ name, email, isAdmin, onLogout, onContact, unreadR
         )}
         <DropdownMenuItem onSelect={() => openPhotoStudio()}>
           <ImageIcon size={15} /> Photo studio
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => startSlideshow()}>
+          <ImageIcon size={15} /> Make a video from photos
         </DropdownMenuItem>
         {extras && (
           <>
