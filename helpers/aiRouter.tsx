@@ -191,8 +191,9 @@ export const PROVIDERS: ProviderDef[] = [
     site: "https://huggingface.co",
     keyPage: "https://huggingface.co/settings/tokens",
     envKeys: ["HUGGINGFACE_API_KEY"],
-    free: "Free monthly inference credits on Hugging Face's router with community rate limits. Use a token with 'Make calls to Inference Providers'. On automatically once HUGGINGFACE_API_KEY is set; Smith stops using it when the free credits run out.",
+    free: "Hugging Face's router answered HTTP 402 asking for pre-paid credits (or a PRO subscription) on a real test, so it cannot be used for free right now and stays off.",
     limits: { rpm: 20 },
+    defaultEnabled: false,
     models: [
       model("meta-llama/Llama-3.3-70B-Instruct", "Llama 3.3 70B", 128_000, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
       model("Qwen/Qwen2.5-72B-Instruct", "Qwen 2.5 72B", 32_768, { stem: 7, code: 8, reasoning: 7, general: 7, voice: 5 }),
@@ -207,8 +208,9 @@ export const PROVIDERS: ProviderDef[] = [
     free: "Community open-source models; free access varies and may need a small balance, so use the Test button in Admin → AI. On automatically once CHUTES_API_KEY is set.",
     limits: { rpm: 20 },
     models: [
-      model("deepseek-ai/DeepSeek-V3-0324", "DeepSeek V3", 128_000, { stem: 7, code: 8, reasoning: 7, general: 7, voice: 5 }),
-      model("Qwen/Qwen3-235B-A22B", "Qwen3 235B", 128_000, { stem: 8, code: 8, reasoning: 8, general: 7, voice: 4 }),
+      model("Qwen/Qwen3.8-27B-TEE", "Qwen3.8 27B", 131_072, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
+      model("zai-org/GLM-5.1-TEE", "GLM 5.1", 131_072, { stem: 8, code: 8, reasoning: 8, general: 7, voice: 4 }),
+      model("google/gemma-4-31B-turbo-TEE", "Gemma 4 31B turbo", 131_072, { stem: 6, code: 6, reasoning: 6, general: 6, voice: 7 }),
     ],
   },
 ];
@@ -1049,10 +1051,12 @@ export async function testProvider(id: string, modelId?: string): Promise<{ ok: 
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${keys[i]}` },
             body: JSON.stringify({ model: m.id, messages: [{ role: "user", content: "Reply with the single word OK." }], max_tokens: 64 }),
           });
-          const data: any = await res.json().catch(() => null);
+          const raw = await res.text().catch(() => "");
+          let data: any = null;
+          try { data = JSON.parse(raw); } catch { /* not JSON */ }
           const keyOk = res.ok && Array.isArray(data?.choices);
           const reply = String(data?.choices?.[0]?.message?.content ?? "").trim().slice(0, 40);
-          const why = String(data?.error?.message ?? data?.message ?? data?.detail ?? data?.error ?? "").slice(0, 200);
+          const why = String(data?.error?.message ?? data?.message ?? data?.detail ?? data?.error ?? (data ? "" : raw)).slice(0, 200) || (res.ok && !keyOk ? `unexpected reply: ${raw.slice(0, 160)}` : "");
           note = keyOk ? `${m.label} answered${reply ? `: "${reply}"` : "."}` : `${p.name} answered with HTTP ${res.status}${why ? `: ${why}` : "."}`;
           if (keyOk) {
             ok = true;
