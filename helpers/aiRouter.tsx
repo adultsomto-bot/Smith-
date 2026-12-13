@@ -625,6 +625,8 @@ function compatResponse(args: {
   searchOn?: boolean;
   key: string;
   userId: number;
+  /** The photos in the person's latest message, for the picture-editing tool. */
+  userImages?: string[];
   /** Opens another provider to finish a reply that was cut off. Returns null when nobody else can. */
   recover?: (messages: any[]) => Promise<Response | null>;
 }): Response {
@@ -781,7 +783,7 @@ function compatResponse(args: {
                 addSources(found.sources);
                 output = serializeToolOutput(found.output);
               } else if (isLiveTool(c.name)) {
-                const outcome = await runLiveTool(c.name, parsed, { userId: args.userId });
+                const outcome = await runLiveTool(c.name, parsed, { userId: args.userId, images: args.userImages });
                 if (outcome.sources) addSources(outcome.sources);
                 for (const img of outcome.images ?? []) send({ type: "image", id: crypto.randomUUID(), dataUrl: img.dataUrl, caption: img.caption, url: img.url });
                 output = serializeToolOutput(outcome.output);
@@ -842,6 +844,8 @@ function compatResponse(args: {
 
 export interface RouteOptions {
   userId: number;
+  /** Photos from the person's latest message (data URLs), for editing. */
+  userImages?: string[];
   task: Task;
   /** Builds Smith's instructions. `true` means a Python sandbox is available (only Gemini has one). */
   instructions: (runCode: boolean) => string;
@@ -906,6 +910,7 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
         kind: o.geminiKind,
         webSearch: o.webSearch,
         userId: o.userId,
+        userImages: o.userImages,
         runCode: o.canRunCode,
         maxTokens: o.maxTokens,
         allowedModels: allowed,
@@ -972,7 +977,7 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
           }
           return null;
         };
-        const response = compatResponse({ p: e.p, base, modelId: e.m.id, messages, tools, maxTokens, first: success.res, controller, geminiKey: o.webSearch ? geminiKey : "", searchOn: o.webSearch, key: success.key, userId: o.userId, recover });
+        const response = compatResponse({ p: e.p, base, modelId: e.m.id, messages, tools, maxTokens, first: success.res, controller, geminiKey: o.webSearch ? geminiKey : "", searchOn: o.webSearch, key: success.key, userId: o.userId, userImages: o.userImages, recover });
         return { response, tried };
       }
       penalize(e.p, e.m.id, lastFail?.failed ?? 429, lastFail?.retryAfter);

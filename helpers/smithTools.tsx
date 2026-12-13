@@ -2,7 +2,7 @@
 // Every tool uses free public sources that need no API key, and every tool fails soft: if a source is down
 // the model receives a short error instead of the whole reply failing.
 
-import { ImageError, generateImage } from "./imageGen";
+import { ImageError, editImage, generateImage } from "./imageGen";
 import { GoogleError, calendarAction, gmailAction } from "./google";
 import { BrowserError, browserConfigured, renderedHtml, takeBrowserBudget, takeScreenshot, type ShotDevice } from "./browserRun";
 
@@ -120,8 +120,19 @@ export const LIVE_TOOLS = [
   ),
   strictTool(
     "generate_image",
-    "Draw a picture from a text description. Use it ONLY when the user clearly asks you to create, draw, generate or design an image, picture, illustration, logo idea, poster or wallpaper. Write the prompt in English as one vivid, detailed sentence or two: subject, setting, style (photo, painting, cartoon, 3D, flat illustration), lighting and mood. Each person gets 3 pictures a day, so do not call it for vague chat or when they only want a description. The picture appears in the chat by itself.",
-    { prompt: { type: "string", description: "Detailed English description of the picture to draw." } },
+    "Draw a NEW picture from a text description. Use it ONLY when the user clearly asks you to create, draw, generate or design an image, picture, illustration, logo idea, poster, wallpaper or artwork. Write the prompt in English as a rich, specific description of 2 to 4 sentences: the subject and what it is doing, the setting, the art style or medium (photograph, oil painting, flat vector illustration, 3D render, anime, pencil sketch), the composition and camera view (close-up, wide shot, low angle), the lighting and colour palette, and the mood. Put any words that must appear in the picture in quotes and keep them short. Say what to avoid in positive terms. Pick aspect to suit the use: square for avatars and logos, portrait for posters and phone wallpapers, landscape for scenes, wide for banners and covers, tall for stories. Each person gets 3 AI pictures a day (drawing and editing share them), so do not call it for vague chat or when they only want a description. The picture appears in the chat by itself.",
+    {
+      prompt: { type: "string", description: "Rich English description of the picture." },
+      aspect: { type: "string", enum: ["square", "portrait", "landscape", "wide", "tall"], description: "Shape of the picture." },
+    },
+  ),
+  strictTool(
+    "edit_image",
+    "Change the photo the person attached to their message, following their instruction: change the background or time of day, add or remove objects, change clothes or colours, apply an art style (watercolour, anime, oil painting, pencil sketch), restore or colourise an old photo, or place the subject in a new scene. Use it ONLY when a photo is attached and they clearly want it changed. Write the instruction in English as a clear command that also says what must stay the same, for example: 'Change the background to a sunny beach at sunset. Keep the person, their face, pose and clothes exactly the same.' For simple fixes like brightness, contrast, sharpness, cropping or rotating, do NOT use this tool: tell the person to use the free Photo studio instead (the Edit button on their photo), which has no daily limit and keeps every pixel. Counts towards the person's 3 AI pictures a day.",
+    {
+      instruction: { type: "string", description: "English command describing the change and what to keep." },
+      aspect: { type: ["string", "null"], enum: ["square", "portrait", "landscape", "wide", "tall", null], description: "Null to keep the photo's own shape." },
+    },
   ),
   strictTool(
     "manage_reminders",
@@ -179,6 +190,7 @@ export const LIVE_TOOL_LABELS: Record<string, string> = {
   compare_websites: "Comparing the websites",
   crawl_site: "Exploring the website",
   generate_image: "Drawing your picture",
+  edit_image: "Editing your photo",
   watch_page: "Setting up the page watch",
   manage_reminders: "Setting your reminder",
   google_calendar: "Checking your Google Calendar",
@@ -1206,7 +1218,7 @@ function worldTime(timezone: string): ToolResult {
 
 // ---------- dispatcher ----------
 
-export async function runLiveTool(name: string, rawArgs: unknown, ctx: { userId?: number } = {}): Promise<ToolResult> {
+export async function runLiveTool(name: string, rawArgs: unknown, ctx: { userId?: number; images?: string[] } = {}): Promise<ToolResult> {
   let args: Record<string, unknown> = {};
   try {
     const parsed = typeof rawArgs === "string" ? JSON.parse(rawArgs || "{}") : rawArgs;
@@ -1262,8 +1274,16 @@ export async function runLiveTool(name: string, rawArgs: unknown, ctx: { userId?
         }
         case "world_time":
           return worldTime(str(args.timezone));
+        case "edit_image": {
+          const made = await editImage(str(args.instruction), ctx.images, ctx.userId, str(args.aspect) || undefined);
+          const short = str(args.instruction).replace(/\s+/g, " ").trim().slice(0, 90);
+          return {
+            output: { image_created: true, shown_to_the_user: true, pictures_left_today: made.remaining, note: "The edited photo is displayed in the chat. You cannot see it yourself; do not describe details of the result. Say that faces and fine details can shift a little in AI edits, and tell the person how many AI pictures they have left today." },
+            images: [{ dataUrl: made.dataUrl, caption: `Drawn by Smith: ${short}`, url: "" }],
+          };
+        }
         case "generate_image": {
-          const made = await generateImage(str(args.prompt), ctx.userId);
+          const made = await generateImage(str(args.prompt), ctx.userId, str(args.aspect, "square"));
           const short = str(args.prompt).replace(/\s+/g, " ").trim().slice(0, 90);
           return {
             output: { image_created: true, shown_to_the_user: true, pictures_left_today: made.remaining, note: "The picture is displayed in the chat. You cannot see it yourself; do not invent details about how it looks. Tell the person how many pictures they have left today." },

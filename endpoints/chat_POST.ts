@@ -414,8 +414,16 @@ async function handleChat(request: Request) {
       return cachedResponse(hit);
     }
   }
+  // Photos from the newest message that has any, so "make this brighter" can be done on the picture just sent.
+  const userImages: string[] = [];
+  for (let i = input.messages.length - 1; i >= 0 && userImages.length === 0; i--) {
+    for (const a of input.messages[i].attachments ?? []) {
+      if (a.kind === "image" && a.dataUrl && /^data:image\/(png|jpe?g|webp);base64,/.test(a.dataUrl) && userImages.length < 2) userImages.push(a.dataUrl);
+    }
+  }
   const routed = await routeReply({
     userId: account.id,
+    userImages,
     task,
     instructions: (runCode) => (runCode ? makeInstructions(true) : makeInstructions(false).replace(PY_SENTENCE, NO_PY_SENTENCE)),
     messages: (voiceCall ? input.messages.slice(-10) : input.messages) as any,

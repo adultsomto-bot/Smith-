@@ -98,6 +98,10 @@ function cleanSchema(schema: any): any {
       if (value.includes("null")) out.nullable = true;
       continue;
     }
+    if (key === "enum" && Array.isArray(value)) {
+      out.enum = value.filter((v) => v !== null);
+      continue;
+    }
     out[key] = cleanSchema(value);
   }
   return out;
@@ -314,6 +318,7 @@ export type GeminiOptions = {
   kind: GeminiKind;
   webSearch: boolean;
   userId?: number;
+  userImages?: string[];
   /** Maths, physics and chemistry: Gemini's own Python sandbox calculates and checks the answer. */
   runCode: boolean;
   maxTokens: number;
@@ -458,7 +463,7 @@ export async function startGeminiReply(opts: GeminiOptions): Promise<Response | 
                 addSources(found.sources);
                 return { functionResponse: { name, response: { result: serializeToolOutput(found.output) } } };
               }
-              const outcome = await runLiveTool(name, args, { userId: opts.userId });
+              const outcome = await runLiveTool(name, args, { userId: opts.userId, images: opts.userImages });
               if (outcome.sources) addSources(outcome.sources);
               for (const img of outcome.images ?? []) send({ type: "image", id: crypto.randomUUID(), dataUrl: img.dataUrl, caption: img.caption, url: img.url });
               return { functionResponse: { name, response: { result: serializeToolOutput(outcome.output) } } };
