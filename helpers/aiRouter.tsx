@@ -171,6 +171,46 @@ export const PROVIDERS: ProviderDef[] = [
       model("mistralai/mistral-large-4-1t-a52b", "Mistral Large 4", 131_072, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 4 }),
     ],
   },
+  {
+    id: "github",
+    name: "GitHub Models",
+    site: "https://github.com/marketplace/models",
+    keyPage: "https://github.com/settings/tokens",
+    envKeys: ["GITHUB_MODELS_TOKEN"],
+    free: "Free for prototyping with any GitHub account, rate-limited per model (roughly 15 requests/minute and 150 to 1,000 requests/day, reported by developers). Use a token with the 'models' permission. On automatically once GITHUB_MODELS_TOKEN is set.",
+    limits: { rpm: 15, rpd: 150 },
+    models: [
+      model("openai/gpt-4o", "GPT-4o", 128_000, { stem: 8, code: 8, reasoning: 7, vision: 8, general: 8, voice: 6 }, { vision: true }),
+      model("openai/gpt-4o-mini", "GPT-4o mini", 128_000, { stem: 6, code: 7, reasoning: 6, vision: 6, general: 7, voice: 8 }, { vision: true }),
+      model("meta/Llama-3.3-70B-Instruct", "Llama 3.3 70B", 128_000, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
+    ],
+  },
+  {
+    id: "huggingface",
+    name: "Hugging Face",
+    site: "https://huggingface.co",
+    keyPage: "https://huggingface.co/settings/tokens",
+    envKeys: ["HUGGINGFACE_API_KEY"],
+    free: "Free monthly inference credits on Hugging Face's router with community rate limits. Use a token with 'Make calls to Inference Providers'. On automatically once HUGGINGFACE_API_KEY is set; Smith stops using it when the free credits run out.",
+    limits: { rpm: 20 },
+    models: [
+      model("meta-llama/Llama-3.3-70B-Instruct", "Llama 3.3 70B", 128_000, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
+      model("Qwen/Qwen2.5-72B-Instruct", "Qwen 2.5 72B", 32_768, { stem: 7, code: 8, reasoning: 7, general: 7, voice: 5 }),
+    ],
+  },
+  {
+    id: "chutes",
+    name: "Chutes",
+    site: "https://chutes.ai",
+    keyPage: "https://chutes.ai/app/api",
+    envKeys: ["CHUTES_API_KEY"],
+    free: "Community open-source models; free access varies and may need a small balance, so use the Test button in Admin → AI. On automatically once CHUTES_API_KEY is set.",
+    limits: { rpm: 20 },
+    models: [
+      model("deepseek-ai/DeepSeek-V3-0324", "DeepSeek V3", 128_000, { stem: 7, code: 8, reasoning: 7, general: 7, voice: 5 }),
+      model("Qwen/Qwen3-235B-A22B", "Qwen3 235B", 128_000, { stem: 8, code: 8, reasoning: 8, general: 7, voice: 4 }),
+    ],
+  },
 ];
 
 export const findProvider = (id: string) => PROVIDERS.find((p) => p.id === id) ?? null;
@@ -201,6 +241,9 @@ function baseUrl(p: ProviderDef): string | null {
     case "cohere": return "https://api.cohere.ai/compatibility/v1";
     case "nvidia": return "https://integrate.api.nvidia.com/v1";
     case "mistral": return "https://api.mistral.ai/v1";
+    case "github": return "https://models.github.ai/inference";
+    case "huggingface": return "https://router.huggingface.co/v1";
+    case "chutes": return "https://llm.chutes.ai/v1";
     case "cloudflare": {
       const id = env("CLOUDFLARE_ACCOUNT_ID");
       return /^[a-f0-9]{16,64}$/i.test(id) ? `https://api.cloudflare.com/client/v4/accounts/${id}/ai/v1` : null;
