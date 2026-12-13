@@ -135,12 +135,7 @@ export function useSmithStore() {
       normalised.sort((a, b) => b.updatedAt - a.updatedAt);
       savedRef.current = new Map(normalised.map((c) => [c.id, c]));
       setConversations(normalised);
-      try {
-        const last = localStorage.getItem(ACTIVE_KEY);
-        if (last && normalised.some((c) => c.id === last)) setActiveId(last);
-      } catch {
-        // ignore
-      }
+      // Every time Smith is opened it starts on a fresh chat. Older chats stay in the history list.
       setReady(true);
     });
     return () => {

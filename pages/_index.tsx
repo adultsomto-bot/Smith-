@@ -3,7 +3,6 @@ import { ArrowDown, BookOpen, GraduationCap, Download, FileText, Menu, PanelLeft
 import { StreakChip } from "../components/StreakChip";
 import { WelcomeTour } from "../components/WelcomeTour";
 import { OfflineBar } from "../components/OfflineBar";
-import { DailyCard } from "../components/DailyCard";
 import { useStreak } from "../helpers/useStreak";
 import { useCloudSync } from "../helpers/useCloudSync";
 import { useMemorySync } from "../helpers/useMemorySync";
@@ -678,27 +677,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
               </div>
             ) : messages.length === 0 ? (
               <>
-                <DailyCard
-                  name={store.settings.name}
-                  streak={streak.streak}
-                  today={streak.today}
-                  goal={streak.goal}
-                  disabled={chat.isStreaming}
-                  lastChat={(() => {
-                    const recent = store.conversations.find((c) => c.messages.length > 0);
-                    return recent ? { title: recent.title, onResume: () => handleSelect(recent.id) } : null;
-                  })()}
-                  onPick={(prompt) => handleSend(prompt, [])}
-                />
-                <WelcomeScreen
-                  name={store.settings.name}
-                  disabled={chat.isStreaming}
-                  onSnap={handleSnap}
-                  onOpenStudy={() => setStudyOpen(true)}
-                  nextExam={nextExam(studyState.exams)}
-                  weekly={weekly}
-                  onPick={(prompt) => handleSend(prompt, [])}
-                />
+                <WelcomeScreen name={store.settings.name || user.displayName} />
               </>
 
             ) : (
