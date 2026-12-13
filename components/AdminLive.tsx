@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Switch } from "./Switch";
 import { Activity, AlertTriangle, MessageSquare, Radio, UserPlus, Users } from "lucide-react";
-import { getLive } from "../endpoints/admin/monitor_POST.schema";
+import { getImageGen, getLive, setImageGen } from "../endpoints/admin/monitor_POST.schema";
 import { fmtDateTime, nf, timeAgo } from "../helpers/adminFormat";
 import { AdminCard, EmptyNote, ErrorNote, LoadingBlock, StatTile } from "./AdminUi";
 import styles from "./AdminMonitor.module.css";
@@ -22,6 +23,34 @@ export const Gauge = ({ label, value, max, unit = "", note }: { label: string; v
       </div>
       {note && <span className={styles.sub}>{note}</span>}
     </div>
+  );
+};
+
+const ImageCard = () => {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin", "imageGen"], queryFn: getImageGen, refetchInterval: 30_000 });
+  const m = useMutation({ mutationFn: setImageGen, onSuccess: (d) => qc.setQueryData(["admin", "imageGen"], d) });
+  const d = q.data;
+  return (
+    <AdminCard
+      title="Picture drawing"
+      subtitle="Smith draws pictures with Cloudflare's free image model. Each person gets a few a day; the daily total for everyone is capped so the free allowance lasts."
+      action={d ? <Switch checked={d.enabled} disabled={m.isPending} onCheckedChange={(v) => m.mutate({ enabled: v })} aria-label="Allow Smith to draw pictures" /> : undefined}
+    >
+      {q.isError || m.isError ? <ErrorNote message="Couldn't load or save the picture settings." onRetry={() => void q.refetch()} /> : !d ? <LoadingBlock /> : (
+        <div className={styles.stack}>
+          {!d.configured && <span className={`${styles.pill} ${styles.pillBad}`}>Cloudflare keys missing</span>}
+          <Gauge label="Pictures drawn today" value={d.usedToday} max={d.cap} note={`${d.peopleToday} people today · ${d.week} in the last 7 days · ${d.perUser} per person per day`} />
+          <div className={styles.row}>
+            <span>Daily total for everyone: <strong>{d.cap}</strong></span>
+            <span>
+              <button type="button" disabled={m.isPending || d.cap <= 0} onClick={() => m.mutate({ cap: Math.max(0, d.cap - 5) })}>-5</button>{" "}
+              <button type="button" disabled={m.isPending || d.cap >= 500} onClick={() => m.mutate({ cap: Math.min(500, d.cap + 5) })}>+5</button>
+            </span>
+          </div>
+        </div>
+      )}
+    </AdminCard>
   );
 };
 
@@ -64,6 +93,8 @@ export const AdminLive = () => {
           <span>now</span>
         </div>
       </AdminCard>
+
+      <ImageCard />
 
       <AdminCard title="Free limits" subtitle="How close Smith is to the free allowances. Nothing here can cost money.">
         <div className={styles.stack}>

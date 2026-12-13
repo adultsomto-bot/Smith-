@@ -602,10 +602,11 @@ const SaveToNotebook = ({ message, onOpenNotebooks }: { message: Message; onOpen
 
 const ShotCard = ({ img }: { img: { id: string; dataUrl: string; caption: string } }) => {
   const [open, setOpen] = useState(false);
+  const drawn = img.caption.startsWith("Drawn by Smith");
   return (
     <figure className={`${styles.shot} ${open ? styles.shotOpen : ""}`}>
-      <button type="button" className={styles.shotButton} onClick={() => setOpen((v) => !v)} aria-label={open ? "Show smaller" : `Show the screenshot of ${img.caption} larger`}>
-        <img src={img.dataUrl} alt={`Screenshot of ${img.caption}`} className={styles.shotImg} />
+      <button type="button" className={styles.shotButton} onClick={() => setOpen((v) => !v)} aria-label={open ? "Show smaller" : (drawn ? "Show the picture larger" : `Show the screenshot of ${img.caption} larger`)}>
+        <img src={img.dataUrl} alt={drawn ? img.caption : `Screenshot of ${img.caption}`} className={styles.shotImg} />
       </button>
       <figcaption className={styles.shotCaption}>
         <span>{img.caption}</span>

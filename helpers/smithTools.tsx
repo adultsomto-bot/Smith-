@@ -2,6 +2,7 @@
 // Every tool uses free public sources that need no API key, and every tool fails soft: if a source is down
 // the model receives a short error instead of the whole reply failing.
 
+import { ImageError, generateImage } from "./imageGen";
 import { BrowserError, browserConfigured, renderedHtml, takeBrowserBudget, takeScreenshot, type ShotDevice } from "./browserRun";
 
 export type ToolSource = { url: string; title: string; snippet?: string; checked?: string };
@@ -116,6 +117,11 @@ export const LIVE_TOOLS = [
     "Get the exact current date and time in any time zone. Use it for 'what time is it in Tokyo' or to schedule across time zones.",
     { timezone: { type: "string", description: "IANA time zone id such as 'Asia/Tokyo', 'Africa/Lagos' or 'America/New_York'." } },
   ),
+  strictTool(
+    "generate_image",
+    "Draw a picture from a text description. Use it ONLY when the user clearly asks you to create, draw, generate or design an image, picture, illustration, logo idea, poster or wallpaper. Write the prompt in English as one vivid, detailed sentence or two: subject, setting, style (photo, painting, cartoon, 3D, flat illustration), lighting and mood. Each person gets 3 pictures a day, so do not call it for vague chat or when they only want a description. The picture appears in the chat by itself.",
+    { prompt: { type: "string", description: "Detailed English description of the picture to draw." } },
+  ),
 ];
 
 const LIVE_NAMES = new Set(LIVE_TOOLS.map((t) => t.name));
@@ -133,6 +139,7 @@ export const LIVE_TOOL_LABELS: Record<string, string> = {
   screenshot_website: "Taking a screenshot",
   compare_websites: "Comparing the websites",
   crawl_site: "Exploring the website",
+  generate_image: "Drawing your picture",
   watch_page: "Setting up the page watch",
   world_time: "Checking the time",
 };
@@ -1200,16 +1207,24 @@ export async function runLiveTool(name: string, rawArgs: unknown, ctx: { userId?
         }
         case "world_time":
           return worldTime(str(args.timezone));
+        case "generate_image": {
+          const made = await generateImage(str(args.prompt), ctx.userId);
+          const short = str(args.prompt).replace(/\s+/g, " ").trim().slice(0, 90);
+          return {
+            output: { image_created: true, shown_to_the_user: true, pictures_left_today: made.remaining, note: "The picture is displayed in the chat. You cannot see it yourself; do not invent details about how it looks. Tell the person how many pictures they have left today." },
+            images: [{ dataUrl: made.dataUrl, caption: `Drawn by Smith: ${short}`, url: "" }],
+          };
+        }
         default:
           throw new ToolError("Unknown tool.");
       }
     };
-    const slow = name === "screenshot_website" || (name === "inspect_website" && args.render === true);
+    const slow = name === "screenshot_website" || name === "generate_image" || (name === "inspect_website" && args.render === true);
     return await withTimeout(run(), slow ? 55_000 : TOOL_TIMEOUT_MS, "The data source took too long to answer.");
   } catch (err) {
     const message =
-      err instanceof ToolError
-        ? err.message
+      err instanceof ToolError || err instanceof ImageError
+        ? (err as Error).message
         : (err as { name?: string } | null)?.name === "AbortError"
           ? "The data source took too long to answer."
           : "The data source could not be reached.";

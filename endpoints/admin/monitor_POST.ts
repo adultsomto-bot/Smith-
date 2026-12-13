@@ -2,7 +2,8 @@ import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../../helpers/db";
 import { getServerUserSession, AccountSuspendedError } from "../../helpers/getServerUserSession";
-import { ensureAuditTable } from "../../helpers/adminAudit";
+import { ensureAuditTable, logAudit } from "../../helpers/adminAudit";
+import { imageStats, setImageConfig } from "../../helpers/imageGen";
 import { schema, type AuditRow, type InsightsInfo, type LiveInfo, type SecurityEvents } from "./monitor_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -171,6 +172,12 @@ export async function handle(request: Request) {
         return json(await insights());
       case "security":
         return json(await security());
+      case "imageGen": {
+        if (input.enabled === undefined && input.cap === undefined) return json(await imageStats());
+        const out = await setImageConfig({ enabled: input.enabled, cap: input.cap });
+        await logAudit(user, "Changed image generation", null, JSON.stringify({ enabled: input.enabled, cap: input.cap }));
+        return json(out);
+      }
       case "audit":
         return json(await audit(input.limit));
       case "auditCsv": {
