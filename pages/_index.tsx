@@ -283,6 +283,23 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
     return () => window.removeEventListener("online", flush);
   }, []);
 
+  // Google sends people back with ?google=connected (or denied/failed/notconfigured).
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      const g = url.searchParams.get("google");
+      if (!g) return;
+      url.searchParams.delete("google");
+      window.history.replaceState({}, "", url.pathname + (url.search || "") + url.hash);
+      if (g === "connected") toast.success("Google connected. Try: what's on my calendar this week?");
+      else if (g === "denied") toast.error("Google access was not allowed, so nothing was connected.");
+      else if (g === "notconfigured") toast.error("Google isn't set up on this Smith yet.");
+      else toast.error("Couldn't connect Google. Please try again.");
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // A shared link like smith.../?q=question opens Smith with that question ready to send.
   useEffect(() => {
     if (!store.ready) return;
