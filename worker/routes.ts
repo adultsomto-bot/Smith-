@@ -22,6 +22,7 @@ export const routes: Record<string, () => Promise<Handler>> = {
   "GET /_api/push/daily": () => import("../endpoints/push/daily_GET"),
   "GET /_api/push/key": () => import("../endpoints/push/key_GET"),
   "POST /_api/push": () => import("../endpoints/push_POST"),
+  "POST /_api/reminders": () => import("../endpoints/reminders_POST"),
   "POST /_api/speak": () => import("../endpoints/speak_POST"),
   "POST /_api/support": () => import("../endpoints/support_POST"),
   "POST /_api/sync": () => import("../endpoints/sync_POST"),

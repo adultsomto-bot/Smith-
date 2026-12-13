@@ -3,6 +3,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "./toast";
 
 export type Exam = { id: string; title: string; date: string };
+export type Habit = { id: string; title: string; days: string[] };
+export type Goal = { id: string; title: string; done: boolean };
 export type FocusTimer = { mode: "focus" | "break"; minutes: number; endsAt: number };
 type State = {
   exams: Exam[];
@@ -11,10 +13,12 @@ type State = {
   timer: FocusTimer | null;
   flags: Record<string, number>;
   unlocked: string[];
+  habits: Habit[];
+  goals: Goal[];
 };
 
 const KEY = "smith:study:v1";
-const EMPTY: State = { exams: [], focus: {}, timer: null, flags: {}, unlocked: [] };
+const EMPTY: State = { exams: [], focus: {}, timer: null, flags: {}, unlocked: [], habits: [], goals: [] };
 
 function load(): State {
   try {
@@ -132,11 +136,49 @@ export const study = {
   stopTimer() {
     commit({ ...state, timer: null });
   },
+  addHabit(title: string) {
+    if (!title.trim()) return;
+    commit({ ...state, habits: [...state.habits, { id: id(), title: title.trim().slice(0, 50), days: [] }].slice(0, 10) });
+  },
+  toggleHabit(habitId: string) {
+    const today = dayKey();
+    commit({
+      ...state,
+      habits: state.habits.map((h) => (h.id !== habitId ? h : { ...h, days: h.days.includes(today) ? h.days.filter((d) => d !== today) : [...h.days, today].slice(-400) })),
+    });
+  },
+  removeHabit(habitId: string) {
+    commit({ ...state, habits: state.habits.filter((h) => h.id !== habitId) });
+  },
+  addGoal(title: string) {
+    if (!title.trim()) return;
+    commit({ ...state, goals: [...state.goals, { id: id(), title: title.trim().slice(0, 80), done: false }].slice(0, 20) });
+  },
+  toggleGoal(goalId: string) {
+    commit({ ...state, goals: state.goals.map((g) => (g.id === goalId ? { ...g, done: !g.done } : g)) });
+  },
+  removeGoal(goalId: string) {
+    commit({ ...state, goals: state.goals.filter((g) => g.id !== goalId) });
+  },
   mark(flag: string) {
     if (state.flags[flag]) return;
     commit({ ...state, flags: { ...state.flags, [flag]: 1 } });
   },
 };
+
+/** Days in a row that a habit was ticked, counting back from today (or yesterday, so the streak is alive until the day ends). */
+export function habitStreak(h: Habit): number {
+  const set = new Set(h.days);
+  const d = new Date();
+  if (!set.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(dayKey(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+export const habitDoneToday = (h: Habit) => h.days.includes(dayKey());
 
 export const focusMinutesTotal = (s: State) => Object.values(s.focus).reduce((a, b) => a + b, 0);
 export const focusMinutesToday = (s: State) => s.focus[dayKey()] ?? 0;
@@ -156,6 +198,8 @@ export const BADGES: Badge[] = [
   { id: "exam", emoji: "🗓️", title: "Planner", hint: "Add an exam or deadline", done: (_s, st) => st.exams.length > 0 },
   { id: "notes", emoji: "📓", title: "Note taker", hint: "Save something to a notebook", done: (s) => s.notebookEntries >= 1 },
   { id: "voice", emoji: "🎙️", title: "Voice caller", hint: "Start a voice call", done: (_s, st) => !!st.flags.voice },
+  { id: "habit7", emoji: "🌱", title: "Habit builder", hint: "Keep any habit going for 7 days", done: (_s, st) => st.habits.some((h) => habitStreak(h) >= 7) },
+  { id: "goals3", emoji: "🎯", title: "Goal getter", hint: "Complete 3 goals", done: (_s, st) => st.goals.filter((g) => g.done).length >= 3 },
   { id: "quiz", emoji: "🃏", title: "Quiz time", hint: "Open a set of practice cards", done: (_s, st) => !!st.flags.quiz },
 ];
 
@@ -170,5 +214,5 @@ export function useBadgeToasts(stats: Stats, ready: boolean) {
     const firstRun = st.unlocked.length === 0 && !st.flags.seen;
     commit({ ...state, unlocked: [...state.unlocked, ...fresh.map((b) => b.id)], flags: { ...state.flags, seen: 1 } });
     if (!firstRun) for (const b of fresh.slice(0, 2)) toast.success(`Badge unlocked: ${b.emoji} ${b.title}`);
-  }, [stats.questions, stats.bestStreak, stats.notebookEntries, st.exams.length, st.flags.voice, st.flags.quiz, st.focus, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stats.questions, stats.bestStreak, stats.notebookEntries, st.exams.length, st.flags.voice, st.flags.quiz, st.focus, st.habits, st.goals, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 }
