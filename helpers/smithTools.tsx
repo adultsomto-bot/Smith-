@@ -3,6 +3,7 @@
 // the model receives a short error instead of the whole reply failing.
 
 import { getEnv } from "./env";
+import { calculate, convertUnits, tidy } from "./calc";
 import { ImageError, editImage, generateImage } from "./imageGen";
 import { GoogleError, calendarAction, gmailAction } from "./google";
 import { BrowserError, browserConfigured, renderedHtml, takeBrowserBudget, takeScreenshot, type ShotDevice } from "./browserRun";
@@ -156,6 +157,17 @@ export const LIVE_TOOLS = [
     },
   ),
   strictTool(
+    "calculator",
+    "Exact arithmetic and unit conversion. Use it for ANY calculation with more than a couple of steps, percentages, interest, powers, roots, trigonometry (angles in radians; use rad(30) for degrees), factorials, and for unit conversions (length, mass, volume, speed, area, data size, time, energy, pressure, power, temperature). Never do long arithmetic in your head. For 'expression' give something like '1000*(1+0.05/12)^(12*10)'. For 'convert' give the number in value, the unit to convert from in from_unit and to in to_unit.",
+    {
+      mode: { type: "string", enum: ["expression", "convert"], description: "expression or convert." },
+      expression: { type: ["string", "null"], description: "The math expression, for mode expression. Null otherwise." },
+      value: { type: ["number", "null"], description: "The number to convert, for mode convert. Null otherwise." },
+      from_unit: { type: ["string", "null"], description: "Unit to convert from, like km, lb, F, GB, mph. Null otherwise." },
+      to_unit: { type: ["string", "null"], description: "Unit to convert to. Null otherwise." },
+    },
+  ),
+  strictTool(
     "manage_reminders",
     "Set, list or cancel reminders for the signed-in user. Use action 'add' when they say 'remind me to ...' or ask to be told something later. Give EITHER in_minutes (for 'in 20 minutes', 'in 2 hours' = 120) OR at (an ISO 8601 date-time WITH the person's UTC offset, worked out from their current local time and time zone, e.g. 2026-12-14T18:00:00+01:00). Use 'list' to show pending reminders and 'cancel' with the id to remove one.",
     {
@@ -218,6 +230,7 @@ export const LIVE_TOOL_LABELS: Record<string, string> = {
   google_gmail: "Checking your Gmail",
   world_time: "Checking the time",
   sports_scores: "Checking the scores",
+  calculator: "Calculating",
   github_lookup: "Looking at GitHub",
 };
 
@@ -1386,6 +1399,19 @@ export async function runLiveTool(name: string, rawArgs: unknown, ctx: { userId?
         }
         case "github_lookup":
           return await githubLookup(str(args.action), typeof args.repo === "string" ? args.repo : null, typeof args.path === "string" ? args.path : null, typeof args.query === "string" ? args.query : null);
+        case "calculator": {
+          try {
+            if (str(args.mode) === "convert") {
+              if (typeof args.value !== "number" || typeof args.from_unit !== "string" || typeof args.to_unit !== "string") throw new Error("Give a value, a from unit and a to unit.");
+              const r = convertUnits(args.value, args.from_unit, args.to_unit);
+              return { output: { result: tidy(r.value), text: `${tidy(args.value)} ${args.from_unit} = ${tidy(r.value)} ${args.to_unit}`, family: r.family } };
+            }
+            const expr = str(args.expression);
+            return { output: { expression: expr, result: tidy(calculate(expr)) } };
+          } catch (e) {
+            throw new ToolError(e instanceof Error ? e.message : "That could not be calculated.");
+          }
+        }
         case "sports_scores":
           return await sportsScores(str(args.league), str(args.data_type), typeof args.date === "string" ? args.date : null, typeof args.team === "string" ? args.team : null);
         case "world_time":

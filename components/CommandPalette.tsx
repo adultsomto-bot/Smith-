@@ -25,6 +25,7 @@ import {
 } from "./Command";
 import { DialogDescription, DialogTitle } from "./Dialog";
 import { openPhotoStudio } from "../helpers/photoStudioBus";
+import { openLectureRecorder } from "../helpers/lectureBus";
 import { startSlideshow } from "../helpers/slideshowVideo";
 import type { Conversation } from "../helpers/useSmithStore";
 import styles from "./CommandPalette.module.css";
@@ -66,6 +67,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   };
 
   const actions: Action[] = [
+    { id: "lecture", label: "Record a lecture or meeting", icon: ImageIcon, run: () => openLectureRecorder(), keywords: ["notes", "transcribe", "class", "audio"] },
     { id: "video", label: "Make a video from photos", icon: ImageIcon, run: () => startSlideshow(), keywords: ["slideshow", "movie", "clip"] },
     { id: "photo", label: "Open Photo studio", icon: ImageIcon, run: () => openPhotoStudio(), keywords: ["edit", "enhance", "sharpen", "crop", "picture"] },
     { id: "new", label: "New chat", icon: SquarePen, run: props.onNewChat, shortcut: "Ctrl Shift O" },

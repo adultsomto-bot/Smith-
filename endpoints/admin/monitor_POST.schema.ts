@@ -8,6 +8,7 @@ export const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("audit"), limit: z.number().int().min(10).max(300).default(100) }),
   z.object({ op: z.literal("auditCsv") }),
   z.object({ op: z.literal("pulse") }),
+  z.object({ op: z.literal("limits") }),
   z.object({ op: z.literal("imageGen"), enabled: z.boolean().optional(), cap: z.number().int().min(0).max(500).optional() }),
 ]);
 
@@ -103,6 +104,12 @@ export interface PulseInfo {
   providers: { name: string; ok: number; fail: number; ms: number }[];
   secrets: { name: string; set: boolean }[];
 }
+export interface LimitsInfo {
+  resetsInMinutes: number;
+  rows: { provider: string; used: number; guide: number | null; failed: number }[];
+  images: { used: number; cap: number; neuronsGuess: number };
+}
+export const getLimits = () => call<LimitsInfo>({ op: "limits" });
 export const getPulse = () => call<PulseInfo>({ op: "pulse" });
 export const getImageGen = () => call<ImageGenInfo>({ op: "imageGen" });
 export const setImageGen = (patch: { enabled?: boolean; cap?: number }) => call<ImageGenInfo>({ op: "imageGen", ...patch });

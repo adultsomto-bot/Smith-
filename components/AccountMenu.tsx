@@ -1,3 +1,4 @@
+import { openLectureRecorder } from "../helpers/lectureBus";
 import { startSlideshow } from "../helpers/slideshowVideo";
 import {
   BellOff,
@@ -13,6 +14,7 @@ import {
   Phone,
   Share2,
   Image as ImageIcon,
+  Mic,
 } from "lucide-react";
 import { useMenuExtras } from "../helpers/menuExtras";
 import { openPhotoStudio } from "../helpers/photoStudioBus";
@@ -88,6 +90,9 @@ export const AccountMenu = ({ name, email, isAdmin, onLogout, onContact, unreadR
         )}
         <DropdownMenuItem onSelect={() => openPhotoStudio()}>
           <ImageIcon size={15} /> Photo studio
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => openLectureRecorder()}>
+          <Mic size={15} /> Lecture recorder
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => startSlideshow()}>
           <ImageIcon size={15} /> Make a video from photos

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Switch } from "./Switch";
 import { Activity, AlertTriangle, MessageSquare, Radio, UserPlus, Users } from "lucide-react";
-import { getImageGen, getLive, getPulse, setImageGen } from "../endpoints/admin/monitor_POST.schema";
+import { getImageGen, getLimits, getLive, getPulse, setImageGen } from "../endpoints/admin/monitor_POST.schema";
 import { fmtDateTime, nf, timeAgo } from "../helpers/adminFormat";
 import { AdminCard, EmptyNote, ErrorNote, LoadingBlock, StatTile } from "./AdminUi";
 import styles from "./AdminMonitor.module.css";
@@ -48,6 +48,37 @@ const ImageCard = () => {
               <button type="button" disabled={m.isPending || d.cap >= 500} onClick={() => m.mutate({ cap: Math.min(500, d.cap + 5) })}>+5</button>
             </span>
           </div>
+        </div>
+      )}
+    </AdminCard>
+  );
+};
+
+const LimitsCard = () => {
+  const q = useQuery({ queryKey: ["admin", "limits"], queryFn: getLimits, refetchInterval: 120_000 });
+  const d = q.data;
+  const hrs = d ? Math.floor(d.resetsInMinutes / 60) : 0;
+  return (
+    <AdminCard title="Free limits today" subtitle="How much of each free service's day has been used. The guides are rough: providers change them. Everything resets at midnight (Lagos).">
+      {q.isError ? <ErrorNote message="Couldn't read today's usage." onRetry={() => void q.refetch()} /> : !d ? <LoadingBlock /> : (
+        <div className={styles.stack}>
+          {d.rows.length === 0 && <EmptyNote>No AI requests yet today.</EmptyNote>}
+          {d.rows.map((r) => {
+            const pct = r.guide ? Math.round((r.used / r.guide) * 100) : null;
+            return (
+              <div key={r.provider} className={styles.row}>
+                <span>{r.provider}</span>
+                <span className={`${styles.pill} ${pct !== null && pct >= 80 ? styles.pillBad : styles.pillOk}`}>
+                  {nf.format(r.used)}{r.guide ? ` of about ${nf.format(r.guide)}` : ""}{r.failed ? ` · ${r.failed} failed` : ""}
+                </span>
+              </div>
+            );
+          })}
+          <div className={styles.row}>
+            <span>AI pictures</span>
+            <span className={styles.pill}>{d.images.used} of {d.images.cap} · about {nf.format(d.images.neuronsGuess)} of Cloudflare's 10,000 daily points</span>
+          </div>
+          <EmptyNote>Resets in about {hrs}h {d.resetsInMinutes % 60}m.</EmptyNote>
         </div>
       )}
     </AdminCard>
@@ -127,6 +158,8 @@ export const AdminLive = () => {
       </AdminCard>
 
       <PulseCard />
+
+      <LimitsCard />
 
       <ImageCard />
 

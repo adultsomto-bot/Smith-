@@ -5,7 +5,7 @@ import { getServerUserSession, AccountSuspendedError } from "../../helpers/getSe
 import { ensureAuditTable, logAudit } from "../../helpers/adminAudit";
 import { imageStats, setImageConfig } from "../../helpers/imageGen";
 import { getEnv } from "../../helpers/env";
-import { schema, type PulseInfo, type AuditRow, type InsightsInfo, type LiveInfo, type SecurityEvents } from "./monitor_POST.schema";
+import { schema, type LimitsInfo, type PulseInfo, type AuditRow, type InsightsInfo, type LiveInfo, type SecurityEvents } from "./monitor_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
@@ -46,6 +46,28 @@ async function pulse(): Promise<PulseInfo> {
     slowestProvider: slow ? { name: slow.name, ms: slow.ms } : null,
     providers,
     secrets: names.map((name) => ({ name, set: !!(getEnv(name) ?? "").trim() })),
+  };
+}
+
+// Rough daily request guides for the free tiers. Providers change these, so they are only a warning light.
+const FREE_GUIDE: Record<string, number> = { gemini: 1500, groq: 14400, openrouter: 50, cerebras: 14400, sambanova: 1000, github: 150, cloudflare: 3000 };
+
+/** How much of each free provider's day has been used (Lagos day), so the owner sees a limit coming before people do. */
+async function limits(): Promise<LimitsInfo> {
+  const startQ = await sql<{ start: Date; mins: number }>`
+    select (date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos') as start,
+           greatest(0, ceil(extract(epoch from ((date_trunc('day', now() at time zone 'Africa/Lagos') + interval '1 day') at time zone 'Africa/Lagos' - now())) / 60))::int as mins`.execute(db);
+  const start = startQ.rows[0].start;
+  const r = await sql<{ provider: string; used: number; failed: number }>`
+    select provider, count(*)::int as used, count(*) filter (where not ok)::int as failed
+    from ai_events where created_at >= ${start} and routing <> 'test' group by provider order by count(*) desc`.execute(db);
+  const img = await safe(sql<{ n: number }>`select count(*)::int as n from image_gen where created_at >= ${start}`.execute(db), { rows: [{ n: 0 }] } as any);
+  const capRow = await safe(sql<{ value: string }>`select value from app_settings where key = 'image.cap'`.execute(db), { rows: [] } as any);
+  const used = (img.rows as any[])[0]?.n ?? 0;
+  return {
+    resetsInMinutes: startQ.rows[0].mins,
+    rows: r.rows.map((x) => ({ provider: x.provider, used: x.used, failed: x.failed, guide: FREE_GUIDE[x.provider] ?? null })),
+    images: { used, cap: Number((capRow.rows as any[])[0]?.value) || 60, neuronsGuess: used * 104 },
   };
 }
 
@@ -218,6 +240,8 @@ export async function handle(request: Request) {
         await logAudit(user, "Changed image generation", null, JSON.stringify({ enabled: input.enabled, cap: input.cap }));
         return json(out);
       }
+      case "limits":
+        return json(await limits());
       case "pulse":
         return json(await pulse());
       case "audit":

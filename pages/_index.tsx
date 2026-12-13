@@ -44,6 +44,8 @@ import { useDailyNotifications } from "../helpers/useDailyNotifications";
 import { useReminders } from "../helpers/useReminders";
 import { usePhotoStudioRequests } from "../helpers/photoStudioBus";
 import { PhotoStudio } from "../components/PhotoStudio";
+import { LectureRecorder } from "../components/LectureRecorder";
+import { useLectureRequests } from "../helpers/lectureBus";
 import { PushPrompt } from "../components/PushPrompt";
 import { InstallGate } from "../components/InstallGate";
 import { VoiceCall } from "../components/VoiceCall";
@@ -154,6 +156,8 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
   const [studyOpen, setStudyOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioSource, setStudioSource] = useState<string | File | null>(null);
+  const [lectureOpen, setLectureOpen] = useState(false);
+  useLectureRequests(useCallback(() => setLectureOpen(true), []));
   usePhotoStudioRequests(useCallback((src: string | File | null) => {
     setStudioSource(src);
     setStudioOpen(true);
@@ -773,6 +777,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
         )}
 
         <NotebooksDialog open={notebooksOpen} onOpenChange={setNotebooksOpen} />
+        <LectureRecorder open={lectureOpen} onOpenChange={setLectureOpen} onSend={(t) => handleSend(t, [])} />
         <PhotoStudio open={studioOpen} onOpenChange={setStudioOpen} source={studioSource} onSendToSmith={(f) => { composerRef.current?.addFiles([f]); setTimeout(() => composerRef.current?.fill("Edit this photo: "), 150); }} />
         <StudySpaceDialog open={studyOpen} onOpenChange={setStudyOpen} stats={studyStats} onAsk={(p) => handleSend(p, [])} />
         <ProjectsDialog open={projectsOpen} onOpenChange={setProjectsOpen} />
