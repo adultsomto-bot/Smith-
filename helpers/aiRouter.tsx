@@ -177,8 +177,9 @@ export const PROVIDERS: ProviderDef[] = [
     site: "https://github.com/marketplace/models",
     keyPage: "https://github.com/settings/tokens",
     envKeys: ["GITHUB_MODELS_TOKEN"],
-    free: "Free for prototyping with any GitHub account, rate-limited per model (roughly 15 requests/minute and 150 to 1,000 requests/day, reported by developers). Use a token with the 'models' permission. On automatically once GITHUB_MODELS_TOKEN is set.",
+    free: "Free for prototyping with any GitHub account, rate-limited per model (roughly 15 requests/minute and 150 to 1,000 requests/day, reported by developers). Use a token with the 'models' permission. Real tests from the Worker returned a plain "OK" instead of an AI answer (HTTP 200) and the older address no longer exists, so it stays off until that is understood.",
     limits: { rpm: 15, rpd: 150 },
+    defaultEnabled: false,
     models: [
       model("openai/gpt-4o", "GPT-4o", 128_000, { stem: 8, code: 8, reasoning: 7, vision: 8, general: 8, voice: 6 }, { vision: true }),
       model("openai/gpt-4o-mini", "GPT-4o mini", 128_000, { stem: 6, code: 7, reasoning: 6, vision: 6, general: 7, voice: 8 }, { vision: true }),
