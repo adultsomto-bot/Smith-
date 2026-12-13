@@ -180,9 +180,9 @@ export const PROVIDERS: ProviderDef[] = [
     free: "Free for prototyping with any GitHub account, rate-limited per model (roughly 15 requests/minute and 150 to 1,000 requests/day, reported by developers). Use a token with the 'models' permission. On automatically once GITHUB_MODELS_TOKEN is set.",
     limits: { rpm: 15, rpd: 150 },
     models: [
-      model("openai/gpt-4o", "GPT-4o", 128_000, { stem: 8, code: 8, reasoning: 7, vision: 8, general: 8, voice: 6 }, { vision: true }),
-      model("openai/gpt-4o-mini", "GPT-4o mini", 128_000, { stem: 6, code: 7, reasoning: 6, vision: 6, general: 7, voice: 8 }, { vision: true }),
-      model("meta/Llama-3.3-70B-Instruct", "Llama 3.3 70B", 128_000, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
+      model("gpt-4o", "GPT-4o", 128_000, { stem: 8, code: 8, reasoning: 7, vision: 8, general: 8, voice: 6 }, { vision: true }),
+      model("gpt-4o-mini", "GPT-4o mini", 128_000, { stem: 6, code: 7, reasoning: 6, vision: 6, general: 7, voice: 8 }, { vision: true }),
+      model("Llama-3.3-70B-Instruct", "Llama 3.3 70B", 128_000, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
     ],
   },
   {
@@ -205,8 +205,9 @@ export const PROVIDERS: ProviderDef[] = [
     site: "https://chutes.ai",
     keyPage: "https://chutes.ai/app/api",
     envKeys: ["CHUTES_API_KEY"],
-    free: "Community open-source models; free access varies and may need a small balance, so use the Test button in Admin → AI. On automatically once CHUTES_API_KEY is set.",
+    free: "A real test returned HTTP 402 (payment or balance needed), so it is off and cannot be used for free right now.",
     limits: { rpm: 20 },
+    defaultEnabled: false,
     models: [
       model("Qwen/Qwen3.8-27B-TEE", "Qwen3.8 27B", 131_072, { stem: 7, code: 7, reasoning: 7, general: 7, voice: 6 }),
       model("zai-org/GLM-5.1-TEE", "GLM 5.1", 131_072, { stem: 8, code: 8, reasoning: 8, general: 7, voice: 4 }),
@@ -243,7 +244,7 @@ function baseUrl(p: ProviderDef): string | null {
     case "cohere": return "https://api.cohere.ai/compatibility/v1";
     case "nvidia": return "https://integrate.api.nvidia.com/v1";
     case "mistral": return "https://api.mistral.ai/v1";
-    case "github": return "https://models.github.ai/inference";
+    case "github": return "https://models.inference.ai.azure.com";
     case "huggingface": return "https://router.huggingface.co/v1";
     case "chutes": return "https://llm.chutes.ai/v1";
     case "cloudflare": {
@@ -1056,7 +1057,8 @@ export async function testProvider(id: string, modelId?: string): Promise<{ ok: 
           try { data = JSON.parse(raw); } catch { /* not JSON */ }
           const keyOk = res.ok && Array.isArray(data?.choices);
           const reply = String(data?.choices?.[0]?.message?.content ?? "").trim().slice(0, 40);
-          const why = String(data?.error?.message ?? data?.message ?? data?.detail ?? data?.error ?? (data ? "" : raw)).slice(0, 200) || (res.ok && !keyOk ? `unexpected reply: ${raw.slice(0, 160)}` : "");
+          const asText = (v: any) => (v == null ? "" : typeof v === "string" ? v : JSON.stringify(v));
+          const why = (asText(data?.error?.message) || asText(data?.message) || asText(data?.detail) || asText(data?.error) || (data ? "" : raw)).slice(0, 220) || (res.ok && !keyOk ? `unexpected reply: ${raw.slice(0, 160)}` : "");
           note = keyOk ? `${m.label} answered${reply ? `: "${reply}"` : "."}` : `${p.name} answered with HTTP ${res.status}${why ? `: ${why}` : "."}`;
           if (keyOk) {
             ok = true;
