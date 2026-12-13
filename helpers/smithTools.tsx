@@ -122,6 +122,17 @@ export const LIVE_TOOLS = [
     "Draw a picture from a text description. Use it ONLY when the user clearly asks you to create, draw, generate or design an image, picture, illustration, logo idea, poster or wallpaper. Write the prompt in English as one vivid, detailed sentence or two: subject, setting, style (photo, painting, cartoon, 3D, flat illustration), lighting and mood. Each person gets 3 pictures a day, so do not call it for vague chat or when they only want a description. The picture appears in the chat by itself.",
     { prompt: { type: "string", description: "Detailed English description of the picture to draw." } },
   ),
+  strictTool(
+    "manage_reminders",
+    "Set, list or cancel reminders for the signed-in user. Use action 'add' when they say 'remind me to ...' or ask to be told something later. Give EITHER in_minutes (for 'in 20 minutes', 'in 2 hours' = 120) OR at (an ISO 8601 date-time WITH the person's UTC offset, worked out from their current local time and time zone, e.g. 2026-12-14T18:00:00+01:00). Use 'list' to show pending reminders and 'cancel' with the id to remove one.",
+    {
+      action: { type: "string", enum: ["add", "list", "cancel"], description: "add, list or cancel." },
+      text: { type: ["string", "null"], description: "What the reminder should say, short and in the second person, like 'Call Mum'. Null for list and cancel." },
+      in_minutes: { type: ["number", "null"], description: "Minutes from now. Null when 'at' is used." },
+      at: { type: ["string", "null"], description: "ISO 8601 date-time with offset. Null when in_minutes is used." },
+      id: { type: ["number", "null"], description: "Reminder id, only for cancel." },
+    },
+  ),
 ];
 
 const LIVE_NAMES = new Set(LIVE_TOOLS.map((t) => t.name));
@@ -141,6 +152,7 @@ export const LIVE_TOOL_LABELS: Record<string, string> = {
   crawl_site: "Exploring the website",
   generate_image: "Drawing your picture",
   watch_page: "Setting up the page watch",
+  manage_reminders: "Setting your reminder",
   world_time: "Checking the time",
 };
 
@@ -1204,6 +1216,11 @@ export async function runLiveTool(name: string, rawArgs: unknown, ctx: { userId?
           const { manageWatch } = await import("./pageWatch");
           const out = await manageWatch(ctx.userId, action, str(args.url), str(args.label), str(args.watch_for));
           return { output: out };
+        }
+        case "manage_reminders": {
+          if (!ctx.userId) throw new ToolError("Reminders need the person to be signed in.");
+          const { manageReminders } = await import("./reminders");
+          return { output: await manageReminders(ctx.userId, str(args.action), str(args.text), args.in_minutes, args.at, args.id) };
         }
         case "world_time":
           return worldTime(str(args.timezone));

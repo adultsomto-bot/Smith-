@@ -42,6 +42,7 @@ import { SupportDialog } from "../components/SupportDialog";
 import { ContactTipBanner } from "../components/ContactTipBanner";
 import { useContactTip } from "../helpers/useContactTip";
 import { useDailyNotifications } from "../helpers/useDailyNotifications";
+import { useReminders } from "../helpers/useReminders";
 import { PushPrompt } from "../components/PushPrompt";
 import { InstallGate } from "../components/InstallGate";
 import { VoiceCall } from "../components/VoiceCall";
@@ -116,6 +117,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("install") === "1";
   const contactTip = useContactTip(true);
   const push = useDailyNotifications(true);
+  useReminders(true);
   const openSupport = () => {
     setSupportOpen(true);
     contactTip.markFound();

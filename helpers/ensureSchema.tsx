@@ -33,6 +33,15 @@ const STATEMENTS = [
     first_seen_at timestamptz not null default now(),
     primary key (user_id, device_hash)
   )`,
+  `create table if not exists reminders (
+    id serial primary key,
+    user_id integer not null references users(id) on delete cascade,
+    text text not null,
+    due_at timestamptz not null,
+    sent_at timestamptz,
+    created_at timestamptz not null default now()
+  )`,
+  `create index if not exists reminders_due_idx on reminders (due_at) where sent_at is null`,
   `alter table users add column if not exists daily_limit_override integer`,
 ];
 
@@ -48,6 +57,7 @@ export async function ensureSchema(): Promise<void> {
       to_regclass('public.user_memories') is not null
       and to_regclass('public.page_watches') is not null
       and to_regclass('public.login_devices') is not null
+      and to_regclass('public.reminders') is not null
       and exists (select 1 from information_schema.columns where table_name = 'users' and column_name = 'daily_limit_override')
     ) as ok`.execute(db);
     if (r.rows[0]?.ok) {

@@ -96,6 +96,7 @@ export default {
 
   // Cron Triggers (see wrangler.jsonc):
   //   "30 4,9,12,16,19 * * *"   the five daily notification slots (Lagos 5:30, 10:30, 13:30, 17:30, 20:30)
+  //   "0 * * * *"                hourly: delivers reminders that are due
   //   "31-55 4,9,12,16,19 * * *" sends the queued notifications in small batches
   async scheduled(event: { cron: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
     setEnv(env);
@@ -119,6 +120,12 @@ export default {
             }
           }
           await processPushQueue();
+          try {
+            const { deliverDueReminders } = await import("../helpers/reminders");
+            await deliverDueReminders();
+          } catch (err) {
+            console.error("reminders failed", err);
+          }
           if (event.cron.startsWith("30 ")) {
             const { checkWatches } = await import("../helpers/pageWatch");
             await checkWatches();
