@@ -12,6 +12,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  Camera,
   Code2,
   FileText,
   Globe,
@@ -22,10 +23,12 @@ import {
   Paperclip,
   Sparkles,
   Square,
+  Video,
   Zap,
 } from "lucide-react";
 import type { Attachment, SmithSettings } from "../helpers/useSmithStore";
 import { processFile } from "../helpers/smithFiles";
+import { isVideoFile, videoToFrames } from "../helpers/videoFrames";
 import { useMediaQuery } from "../helpers/useMediaQuery";
 import { toast } from "../helpers/toast";
 import { Button } from "./Button";
@@ -125,6 +128,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const cameraInputRef = useRef<HTMLInputElement>(null);
+    const videoInputRef = useRef<HTMLInputElement>(null);
     const dictationBaseRef = useRef("");
     const attachmentsRef = useRef(attachments);
     attachmentsRef.current = attachments;
@@ -140,8 +145,32 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
     useEffect(resize, [text, resize]);
     useEffect(() => writeDraft(text), [text]);
 
-    const addFiles = useCallback(async (files: File[]) => {
-      if (files.length === 0) return;
+    const addFiles = useCallback(async (input: File[]) => {
+      if (input.length === 0) return;
+      let files = input;
+      if (input.some(isVideoFile)) {
+        // Smith looks at a few still frames of a video (no sound). They are cut on this device.
+        const space = MAX_ATTACHMENTS - attachmentsRef.current.length;
+        const videos = input.filter(isVideoFile);
+        const others = input.filter((f) => !isVideoFile(f));
+        const perVideo = Math.max(1, Math.min(6, Math.floor(Math.max(space - others.length, 1) / videos.length)));
+        setProcessing((n) => n + 1);
+        const out: File[] = [...others];
+        try {
+          for (const v of videos) {
+            try {
+              out.push(...(await videoToFrames(v, perVideo)));
+              toast("Smith will look at key moments from your video (no sound).");
+            } catch {
+              toast.error("Couldn't read that video. Try a shorter clip, or send a photo instead.");
+            }
+          }
+        } finally {
+          setProcessing((n) => n - 1);
+        }
+        files = out;
+        if (files.length === 0) return;
+      }
       const room = MAX_ATTACHMENTS - attachmentsRef.current.length;
       if (room <= 0) {
         toast.error(`You can attach up to ${MAX_ATTACHMENTS} files at a time.`);
@@ -303,6 +332,20 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" side="top" className={styles.menu}>
+                  <DropdownMenuItem onSelect={() => cameraInputRef.current?.click()} className={styles.modeItem}>
+                    <Camera size={16} className={styles.modeIcon} />
+                    <span className={styles.modeText}>
+                      <strong>Camera</strong>
+                      <small>Take a photo for Smith to read, solve or edit</small>
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => videoInputRef.current?.click()} className={styles.modeItem}>
+                    <Video size={16} className={styles.modeIcon} />
+                    <span className={styles.modeText}>
+                      <strong>Record video</strong>
+                      <small>Smith looks at key moments (no sound)</small>
+                    </span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => imageInputRef.current?.click()} className={styles.modeItem}>
                     <ImageIcon size={16} className={styles.modeIcon} />
                     <span className={styles.modeText}>
@@ -325,6 +368,38 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(
                 type="file"
                 accept="image/*"
                 multiple
+                tabIndex={-1}
+                aria-hidden="true"
+                className={styles.fileInput}
+                onChange={(e) => {
+                  const input = e.currentTarget;
+                  const files = Array.from(input.files ?? []);
+                  void addFiles(files).finally(() => {
+                    input.value = "";
+                  });
+                }}
+              />
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                tabIndex={-1}
+                aria-hidden="true"
+                className={styles.fileInput}
+                onChange={(e) => {
+                  const input = e.currentTarget;
+                  const files = Array.from(input.files ?? []);
+                  void addFiles(files).finally(() => {
+                    input.value = "";
+                  });
+                }}
+              />
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/*"
+                capture="environment"
                 tabIndex={-1}
                 aria-hidden="true"
                 className={styles.fileInput}

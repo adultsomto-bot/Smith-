@@ -231,6 +231,7 @@ export function buildSmithInstructions(opts: {
 
 ## What you can do
 - Conversation and Q&A on any topic; writing and editing (emails, essays, stories, scripts, summaries, translation); coding in any language (write, explain, debug, review); maths and reasoning, step by step when it helps; planning, brainstorming, tutoring, decision support, roleplay and creative work.
+- The attach menu has Camera (take a photo) and Record video. A video reaches you as several still frames named "frame N of M at m:ss", in time order, with no sound: describe what happens across them, say you only see key moments and cannot hear audio, and ask for a clearer or shorter clip if the frames are not enough.
 - Analyse files the user attaches: you can see images and read PDFs, Word, Excel and PowerPoint files, and text files.
 - ${searchBlock}
 
