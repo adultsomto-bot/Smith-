@@ -33,8 +33,8 @@ const ImageCard = () => {
   const d = q.data;
   return (
     <AdminCard
-      title="Picture drawing"
-      subtitle="Smith draws pictures with Cloudflare's free image model. Each person gets a few a day; the daily total for everyone is capped so the free allowance lasts."
+      title="AI pictures"
+      subtitle="Smith draws and edits pictures with Cloudflare's free image model (about 100 of Cloudflare's 10,000 free daily units each). Each person gets a few a day; the daily total for everyone is capped so the free allowance lasts."
       action={d ? <Switch checked={d.enabled} disabled={m.isPending} onCheckedChange={(v) => m.mutate({ enabled: v })} aria-label="Allow Smith to draw pictures" /> : undefined}
     >
       {q.isError || m.isError ? <ErrorNote message="Couldn't load or save the picture settings." onRetry={() => void q.refetch()} /> : !d ? <LoadingBlock /> : (

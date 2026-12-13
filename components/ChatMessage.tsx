@@ -29,6 +29,7 @@ import {
 import { sendSupportMessage } from "../endpoints/support_POST.schema";
 import { toast } from "../helpers/toast";
 import { FlashcardsDialog, parseCards } from "./FlashcardsDialog";
+import { openPhotoStudio } from "../helpers/photoStudioBus";
 import { downloadCsv, downloadDocx, downloadPptx, downloadXlsx, tablesIn, titleFor } from "../helpers/fileBuilders";
 import type { Message } from "../helpers/useSmithStore";
 import { copyToClipboard } from "../helpers/copyToClipboard";
@@ -640,6 +641,11 @@ const ShotCard = ({ img }: { img: { id: string; dataUrl: string; caption: string
       </button>
       <figcaption className={styles.shotCaption}>
         <span>{img.caption}</span>
+        {drawn && (
+          <button type="button" className={styles.shotEdit} onClick={() => openPhotoStudio(img.dataUrl)}>
+            Edit
+          </button>
+        )}
         <a href={img.dataUrl} download={`${img.caption.replace(/[^a-z0-9]+/gi, "-").slice(0, 40) || "screenshot"}.jpg`}>
           Save
         </a>

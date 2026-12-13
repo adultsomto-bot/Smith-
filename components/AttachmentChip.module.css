@@ -81,6 +81,23 @@
   line-height: 0;
 }
 
+.imageOnly { position: relative; }
+.editPhoto {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+  background: rgba(16, 38, 58, 0.78);
+  cursor: pointer;
+}
+
 .bigThumb {
   display: block;
   width: min(15rem, 62vw);

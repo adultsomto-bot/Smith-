@@ -591,3 +591,5 @@
   color: var(--primary-text, var(--primary));
   cursor: pointer;
 }
+
+.shotEdit { border: 0; background: none; padding: 0; margin-right: 12px; font: inherit; color: var(--primary-text, #1b6fa3); text-decoration: underline; cursor: pointer; }

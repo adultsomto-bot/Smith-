@@ -1,4 +1,5 @@
 import { FileText, X } from "lucide-react";
+import { openPhotoStudio } from "../helpers/photoStudioBus";
 import type { Attachment } from "../helpers/useSmithStore";
 import styles from "./AttachmentChip.module.css";
 
@@ -23,6 +24,9 @@ export const AttachmentChip = ({ attachment, onRemove, variant = "composer", cla
     return (
       <div className={`${styles.imageOnly} ${className ?? ""}`}>
         <img src={attachment.dataUrl} alt={attachment.name} className={styles.bigThumb} />
+        <button type="button" className={styles.editPhoto} onClick={() => openPhotoStudio(attachment.dataUrl)} aria-label="Edit this photo in the Photo studio">
+          Edit
+        </button>
       </div>
     );
   }

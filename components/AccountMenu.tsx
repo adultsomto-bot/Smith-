@@ -11,8 +11,10 @@ import {
   MessageSquareHeart,
   Phone,
   Share2,
+  Image as ImageIcon,
 } from "lucide-react";
 import { useMenuExtras } from "../helpers/menuExtras";
+import { openPhotoStudio } from "../helpers/photoStudioBus";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./DropdownMenu";
 import { toast } from "../helpers/toast";
 import styles from "./AccountMenu.module.css";
@@ -83,6 +85,9 @@ export const AccountMenu = ({ name, email, isAdmin, onLogout, onContact, unreadR
             <Phone size={15} /> Start a voice call
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem onSelect={() => openPhotoStudio()}>
+          <ImageIcon size={15} /> Photo studio
+        </DropdownMenuItem>
         {extras && (
           <>
             <DropdownMenuItem onSelect={extras.onToggleSync} disabled={extras.syncBusy}>
