@@ -21,12 +21,15 @@ const SECRETS: { name: string; what: string; required: boolean }[] = [
   { name: "CLOUDFLARE_API_TOKEN", what: "Cloudflare Workers AI token", required: false },
   { name: "BROWSER_API_TOKEN", what: "Cloudflare token with Browser Run - Edit (screenshots)", required: false },
   { name: "CLOUDFLARE_ACCOUNT_ID", what: "Cloudflare account id for Workers AI", required: false },
+  { name: "TAVILY_API_KEY", what: "Tavily web search (backup when Google search fails)", required: false },
+  { name: "GOOGLE_CLIENT_ID", what: "Google sign-in for Calendar and Gmail (Connect Google)", required: false },
+  { name: "GOOGLE_CLIENT_SECRET", what: "Google sign-in secret for Calendar and Gmail", required: false },
   { name: "BREVO_API_KEY", what: "Brevo email (reset codes, new sign-in alerts)", required: false },
   { name: "EMAIL_FROM_ADDRESS", what: "Verified sender address in Brevo", required: false },
 ];
-const OPTIONAL_NAMES = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "SAMBANOVA_API_KEY", "MISTRAL_API_KEY"];
+const OPTIONAL_NAMES = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "SAMBANOVA_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN", "HUGGINGFACE_API_KEY", "CHUTES_API_KEY"];
 const KNOWN = new Set<string>([...SECRETS.map((s) => s.name), ...OPTIONAL_NAMES]);
-const isKnown = (n: string) => KNOWN.has(n) || /^(GEMINI|GROQ|OPENROUTER|NVIDIA|COHERE|SAMBANOVA|MISTRAL|CLOUDFLARE)_API_KEY_[23]$/.test(n);
+const isKnown = (n: string) => KNOWN.has(n) || /^(GEMINI|GROQ|OPENROUTER|NVIDIA|COHERE|SAMBANOVA|MISTRAL|CLOUDFLARE|TAVILY|HUGGINGFACE|CHUTES)_API_KEY_[23]$/.test(n);
 
 function guess(name: string): string | null {
   const first = name.toUpperCase().replace(/[^A-Z0-9]+/g, "_").split("_")[0];
