@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from "crypto";
 import superjson from "superjson";
 import { schema } from "./reset_password_POST.schema";
 import { generatePasswordHash } from "../../helpers/generatePasswordHash";
+import { weakPasswordReason } from "../../helpers/accountGuard";
 
 const MAX_ATTEMPTS_PER_CODE = 5;
 
@@ -27,6 +28,9 @@ export async function handle(request: Request) {
     const { email, code, newPassword } = schema.parse(json);
     const normalizedEmail = email.trim().toLowerCase();
     const now = new Date();
+
+    const weak = weakPasswordReason(newPassword, normalizedEmail);
+    if (weak) return new Response(superjson.stringify({ message: weak }), { status: 400, headers: { "Content-Type": "application/json" } });
 
     const user = await db
       .selectFrom("users")

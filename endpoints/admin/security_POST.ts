@@ -7,6 +7,8 @@ import { backupIfDue, listBackups, makeBackup } from "../../helpers/backup";
 import { newTotpSecret, otpauthUrl, verifyTotp } from "../../helpers/totp";
 import { tooManyFromIp } from "../../helpers/security";
 import { schema } from "./security_POST.schema";
+import { findDuplicates } from "../../helpers/accountGuard";
+import { getEnv } from "../../helpers/env";
 
 const json = (body: unknown, status = 200) =>
   new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -30,6 +32,21 @@ export async function handle(request: Request) {
     if (input.op === "status") {
       await backupIfDue().catch(() => undefined);
       return json({ totpEnabled: !!(await getSetting(secretKey)), backups: await listBackups(), alerts: true });
+    }
+    if (input.op === "review") {
+      const admins = await sql<{ n: number; withtotp: number }>`
+        select count(*)::int as n,
+          (select count(*)::int from app_settings where key like 'totp:%') as withtotp from users where role = 'admin'`.execute(db);
+      const a = admins.rows[0] ?? { n: 0, withtotp: 0 };
+      const jwt = (getEnv("JWT_SECRET") ?? "").length;
+      const checks = [
+        { ok: !!(await getSetting(secretKey)), title: "Two-step sign-in is on for your admin account", fix: "Turn it on in the card above. It stops anyone who learns your password." },
+        { ok: jwt >= 32, title: "JWT_SECRET is long and random (32+ characters)", fix: "In Cloudflare, set JWT_SECRET to a long random string. Everyone will have to sign in again." },
+        { ok: !(getEnv("SETUP_TOKEN") ?? "").trim(), title: "The one-time SETUP_TOKEN has been deleted", fix: "Delete the SETUP_TOKEN secret in Cloudflare. Setup is finished, so it is not needed." },
+        { ok: a.n <= 3, title: `Only a few admin accounts (${a.n})`, fix: "Every admin can see everyone's accounts. Keep only people you fully trust." },
+        { ok: a.n === 0 || a.withtotp >= a.n, title: "Every admin uses two-step sign-in", fix: "Ask each admin to turn on two-step sign-in." },
+      ];
+      return json({ checks, duplicates: await findDuplicates() });
     }
     if (input.op === "totpStart") {
       const secret = newTotpSecret();

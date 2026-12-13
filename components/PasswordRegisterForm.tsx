@@ -1,3 +1,4 @@
+import { getDeviceId } from "../helpers/deviceId";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import * as z from "zod";
@@ -50,7 +51,7 @@ export const PasswordRegisterForm: React.FC<PasswordRegisterFormProps> = ({
     setIsLoading(true);
 
     try {
-      const result = await postRegister(data);
+      const result = await postRegister(data, { headers: { "x-smith-device": getDeviceId() } });
       console.log("Registration successful for:", data.email);
       onLogin(result.user);
       navigate("/");

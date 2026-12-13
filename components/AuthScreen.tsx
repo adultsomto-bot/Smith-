@@ -4,6 +4,7 @@ import { useAuth } from "../helpers/useAuth";
 import { useAppConfig } from "../helpers/useAppConfig";
 import { hasAccountOnDevice, isReturningDevice, rememberAccountOnDevice } from "../helpers/deviceId";
 import { postLogin } from "../endpoints/auth/login_with_password_POST.schema";
+import { getDeviceId } from "../helpers/deviceId";
 import { postRegister } from "../endpoints/auth/register_with_password_POST.schema";
 import { SmithMark } from "./SmithMark";
 import { Button } from "./Button";
@@ -79,7 +80,7 @@ export const AuthScreen = ({ variant = "app", notice, onSuccess }: AuthScreenPro
     try {
       const result =
         activeTab === "signup"
-          ? await postRegister({ email: email.trim(), password, displayName: name.trim() })
+          ? await postRegister({ email: email.trim(), password, displayName: name.trim() }, { headers: { "x-smith-device": getDeviceId() } })
           : await postLogin({ email: email.trim(), password });
       rememberAccountOnDevice();
       onLogin(result.user);

@@ -11,6 +11,7 @@ import { generatePasswordHash } from "../../helpers/generatePasswordHash";
 import superjson from "superjson";
 import { getAppSettings } from "../../helpers/appSettings";
 import { logAccountEvent } from "../../helpers/usageTracking";
+import { checkSignup, recordSignup, weakPasswordReason } from "../../helpers/accountGuard";
 
 export async function handle(request: Request) {
   try {
@@ -28,24 +29,14 @@ export async function handle(request: Request) {
     // One account per address: emails are stored and compared in lowercase.
     const email = rawEmail.trim().toLowerCase();
 
-    // Check if email already exists
-    const existingUser = await db
-      .selectFrom("users")
-      .select("id")
-      .where(sql`LOWER(email)`, "=", email)
-      .limit(1)
-      .execute();
-
-    if (existingUser.length > 0) {
-      return new Response(
-        superjson.stringify({ message: "email already in use" }),
-        {
-          status: 409,
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
+    const weak = weakPasswordReason(password, email, displayName);
+    if (weak) {
+      return new Response(superjson.stringify({ message: weak }), { status: 400, headers: { "Content-Type": "application/json" } });
+    }
+    // One account per person: the real mailbox, throwaway emails, and repeat sign-ups from one phone or connection.
+    const verdict = await checkSignup(request, email, request.headers.get("x-smith-device"));
+    if (!verdict.ok) {
+      return new Response(superjson.stringify({ message: verdict.message }), { status: verdict.status, headers: { "Content-Type": "application/json" } });
     }
 
     const passwordHash = await generatePasswordHash(password);
@@ -75,6 +66,7 @@ export async function handle(request: Request) {
       return user;
     });
 
+    await recordSignup(newUser.id, verdict);
     await logAccountEvent("signup", newUser.id);
 
     // Create a new session

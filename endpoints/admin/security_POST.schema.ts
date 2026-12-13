@@ -7,6 +7,7 @@ export const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("totpConfirm"), code: z.string().min(6).max(8) }),
   z.object({ op: z.literal("totpDisable"), code: z.string().min(6).max(8) }),
   z.object({ op: z.literal("backupNow") }),
+  z.object({ op: z.literal("review") }),
   z.object({ op: z.literal("backupDownload"), id: z.number().int() }),
 ]);
 
@@ -14,6 +15,10 @@ export type SecurityStatus = {
   totpEnabled: boolean;
   backups: { id: number; createdAt: string; kind: string; bytes: number }[];
   alerts: boolean;
+};
+export type SecurityReview = {
+  checks: { ok: boolean; title: string; fix: string }[];
+  duplicates: { kind: "mailbox" | "device" | "connection"; key: string; users: { id: number; email: string; name: string; createdAt: string }[] }[];
 };
 export type SecurityInput = z.input<typeof schema>;
 
@@ -34,6 +39,7 @@ export const getSecurity = () => post<SecurityStatus>({ op: "status" });
 export const totpStart = () => post<{ secret: string; uri: string }>({ op: "totpStart" });
 export const totpConfirm = (code: string) => post<{ ok: true }>({ op: "totpConfirm", code });
 export const totpDisable = (code: string) => post<{ ok: true }>({ op: "totpDisable", code });
+export const getReview = () => post<SecurityReview>({ op: "review" });
 export const backupNow = () => post<{ id: number }>({ op: "backupNow" });
 
 export async function downloadBackup(id: number): Promise<void> {

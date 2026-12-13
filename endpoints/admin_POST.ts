@@ -1,4 +1,5 @@
 import { logAudit } from "../helpers/adminAudit";
+import { weakPasswordReason } from "../helpers/accountGuard";
 import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../helpers/db";
@@ -564,6 +565,8 @@ export async function handle(request: Request) {
             break;
           case "set_password": {
             if (!input.password) return json({ message: "Enter a temporary password (at least 8 characters)." }, 400);
+            const weak = weakPasswordReason(input.password, target.email);
+            if (weak) return json({ message: weak }, 400);
             const passwordHash = await generatePasswordHash(input.password);
             await db.transaction().execute(async (trx) => {
               await trx
