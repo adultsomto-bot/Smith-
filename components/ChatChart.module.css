@@ -1,0 +1,15 @@
+.wrap {
+  margin: var(--space-3, 12px) 0;
+  padding: 12px;
+  border: 1px solid var(--border, rgba(120, 150, 175, 0.35));
+  border-radius: 14px;
+  background: var(--surface, transparent);
+}
+.title {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.box {
+  width: 100%;
+  height: 260px;
+}

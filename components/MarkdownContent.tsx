@@ -2,6 +2,7 @@ import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CodeBlock } from "./CodeBlock";
+import { ChatChart, parseChartSpec } from "./ChatChart";
 import styles from "./MarkdownContent.module.css";
 
 interface MarkdownContentProps {
@@ -26,6 +27,10 @@ const components = {
   code: ({ className, children }: { className?: string; children?: React.ReactNode }) => {
     const match = /language-([\w+#-]+)/.exec(className ?? "");
     const text = String(children ?? "");
+    if (match?.[1] === "chart") {
+      const spec = parseChartSpec(text);
+      if (spec) return <ChatChart spec={spec} />;
+    }
     if (match || text.includes("\n")) {
       return <CodeBlock code={text.replace(/\n$/, "")} language={match?.[1]} />;
     }
