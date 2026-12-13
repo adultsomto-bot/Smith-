@@ -7,6 +7,7 @@ export const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("security") }),
   z.object({ op: z.literal("audit"), limit: z.number().int().min(10).max(300).default(100) }),
   z.object({ op: z.literal("auditCsv") }),
+  z.object({ op: z.literal("pulse") }),
   z.object({ op: z.literal("imageGen"), enabled: z.boolean().optional(), cap: z.number().int().min(0).max(500).optional() }),
 ]);
 
@@ -93,6 +94,16 @@ async function call<T>(body: MonitorInput): Promise<T> {
 export const getLive = () => call<LiveInfo>({ op: "live" });
 export const getInsights = () => call<InsightsInfo>({ op: "insights" });
 export const getSecurityEvents = () => call<SecurityEvents>({ op: "security" });
+export interface PulseInfo {
+  dbMs: number;
+  reminders: { pending: number; overdue: number };
+  googleLinked: number;
+  voiceReplyMs: number;
+  slowestProvider: { name: string; ms: number } | null;
+  providers: { name: string; ok: number; fail: number; ms: number }[];
+  secrets: { name: string; set: boolean }[];
+}
+export const getPulse = () => call<PulseInfo>({ op: "pulse" });
 export const getImageGen = () => call<ImageGenInfo>({ op: "imageGen" });
 export const setImageGen = (patch: { enabled?: boolean; cap?: number }) => call<ImageGenInfo>({ op: "imageGen", ...patch });
 export const getAudit = (limit = 100) => call<AuditRow[]>({ op: "audit", limit });

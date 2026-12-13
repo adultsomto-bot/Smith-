@@ -289,22 +289,23 @@ async function handleChat(request: Request) {
   if (account.role !== "admin" && hit(`user:${account.id}`, RATE_LIMIT.user)) {
     return errorResponse("You're sending messages very quickly. Give Smith a few seconds and try again.", 429, "RATE_LIMITED");
   }
-  const appSettings = await getAppSettings();
+  // The settings and this person's usage are read together (not one after another) so the reply starts sooner.
+  const [appSettings, personal, usedToday] = await Promise.all([
+    getAppSettings(),
+    account.role !== "admin" ? getDailyLimitOverride(account.id).catch(() => null) : Promise.resolve(null),
+    account.role !== "admin" ? countMessagesToday(account.id).catch(() => 0) : Promise.resolve(0),
+  ]);
   if (account.role !== "admin") {
     if (appSettings.maintenanceMode) {
       return errorResponse(appSettings.maintenanceMessage, 503, "MAINTENANCE");
     }
-    const personal = await getDailyLimitOverride(account.id);
     const dailyLimit = personal ?? appSettings.dailyMessageLimit;
-    if (dailyLimit > 0) {
-      const used = await countMessagesToday(account.id);
-      if (used >= dailyLimit) {
-        return errorResponse(
-          `You've used your ${dailyLimit} messages for today. Your limit resets at midnight (UTC).`,
-          429,
-          "DAILY_LIMIT",
-        );
-      }
+    if (dailyLimit > 0 && usedToday >= dailyLimit) {
+      return errorResponse(
+        `You've used your ${dailyLimit} messages for today. Your limit resets at midnight (UTC).`,
+        429,
+        "DAILY_LIMIT",
+      );
     }
   }
   if (!appSettings.webSearchEnabled) input.webSearch = false;
@@ -443,7 +444,8 @@ async function handleChat(request: Request) {
   const geminiTried = routed.tried;
   if (routed.response) {
     const sent = input.messages[input.messages.length - 1];
-    await logMessage(account.id, effectiveMode, null, {
+    // Logged in the background: the reply must not wait for a bookkeeping write.
+    void logMessage(account.id, effectiveMode, null, {
       images: (sent.attachments ?? []).filter((a) => a.kind === "image").length,
       searched: input.webSearch,
       action: input.quickAction ?? null,

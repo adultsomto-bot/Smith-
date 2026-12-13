@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Switch } from "./Switch";
 import { Activity, AlertTriangle, MessageSquare, Radio, UserPlus, Users } from "lucide-react";
-import { getImageGen, getLive, setImageGen } from "../endpoints/admin/monitor_POST.schema";
+import { getImageGen, getLive, getPulse, setImageGen } from "../endpoints/admin/monitor_POST.schema";
 import { fmtDateTime, nf, timeAgo } from "../helpers/adminFormat";
 import { AdminCard, EmptyNote, ErrorNote, LoadingBlock, StatTile } from "./AdminUi";
 import styles from "./AdminMonitor.module.css";
@@ -54,6 +54,38 @@ const ImageCard = () => {
   );
 };
 
+const PulseCard = () => {
+  const q = useQuery({ queryKey: ["admin", "pulse"], queryFn: getPulse, refetchInterval: 60_000 });
+  const d = q.data;
+  const missing = d?.secrets.filter((x) => !x.set) ?? [];
+  return (
+    <AdminCard title="System pulse" subtitle="How fast Smith's parts are answering right now, and what is waiting.">
+      {q.isError ? <ErrorNote message="Couldn't read the system pulse." onRetry={() => void q.refetch()} /> : !d ? <LoadingBlock /> : (
+        <div className={styles.stack}>
+          <div className={styles.tiles}>
+            <StatTile label="Database" value={`${d.dbMs} ms`} hint={d.dbMs > 400 ? "Slow: Neon may be waking up" : "Answering quickly"} />
+            <StatTile label="Voice replies (24h)" value={d.voiceReplyMs ? `${(d.voiceReplyMs / 1000).toFixed(1)} s` : "–"} hint="Average time the AI takes to start a voice reply" />
+            <StatTile label="Reminders waiting" value={nf.format(d.reminders.pending)} hint={d.reminders.overdue ? `${d.reminders.overdue} overdue, sent on the next hourly run` : "None overdue"} />
+            <StatTile label="Google linked" value={nf.format(d.googleLinked)} hint="People who connected Calendar or Gmail" />
+          </div>
+          {d.providers.length > 0 && (
+            <div className={styles.stack}>
+              {d.providers.map((p) => (
+                <div key={p.name} className={styles.row}>
+                  <span>{p.name}</span>
+                  <span className={`${styles.pill} ${p.fail > p.ok ? styles.pillBad : styles.pillOk}`}>{p.ok} ok · {p.fail} failed{p.ms ? ` · ${(p.ms / 1000).toFixed(1)} s` : ""}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {d.slowestProvider && d.slowestProvider.ms > 4000 && <EmptyNote>{d.slowestProvider.name} is the slowest right now ({(d.slowestProvider.ms / 1000).toFixed(1)} s average).</EmptyNote>}
+          {missing.length > 0 && <EmptyNote>Not set in Cloudflare: {missing.map((x) => x.name).join(", ")}</EmptyNote>}
+        </div>
+      )}
+    </AdminCard>
+  );
+};
+
 /** What is happening right now, refreshed every 20 seconds, plus how close the free limits are. */
 export const AdminLive = () => {
   const q = useQuery({ queryKey: ["admin", "live"], queryFn: getLive, refetchInterval: 20_000, staleTime: 10_000 });
@@ -93,6 +125,8 @@ export const AdminLive = () => {
           <span>now</span>
         </div>
       </AdminCard>
+
+      <PulseCard />
 
       <ImageCard />
 

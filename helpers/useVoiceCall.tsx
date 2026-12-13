@@ -301,8 +301,8 @@ export function useVoiceCall(opts: {
       const m = /[\s\S]*[.!?\n](?=\s)/.exec(rest);
       upto = m ? from + m[0].length : from;
       // Start talking sooner: the first words go out at the first comma instead of waiting for a full sentence.
-      if (!m && from === 0 && rest.length >= 45) {
-        const early = /^[\s\S]{28,}?[,;:—](?=\s)/.exec(rest);
+      if (!m && from === 0 && rest.length >= 32) {
+        const early = /^[\s\S]{18,}?[,;:—](?=\s)/.exec(rest);
         if (early) upto = early[0].length;
       }
       // Never speak half of a code block.

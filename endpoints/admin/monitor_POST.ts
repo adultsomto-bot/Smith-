@@ -4,10 +4,50 @@ import { db } from "../../helpers/db";
 import { getServerUserSession, AccountSuspendedError } from "../../helpers/getServerUserSession";
 import { ensureAuditTable, logAudit } from "../../helpers/adminAudit";
 import { imageStats, setImageConfig } from "../../helpers/imageGen";
-import { schema, type AuditRow, type InsightsInfo, type LiveInfo, type SecurityEvents } from "./monitor_POST.schema";
+import { getEnv } from "../../helpers/env";
+import { schema, type PulseInfo, type AuditRow, type InsightsInfo, type LiveInfo, type SecurityEvents } from "./monitor_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
+
+const safe = async <T,>(p: Promise<T>, fallback: T): Promise<T> => {
+  try {
+    return await p;
+  } catch {
+    return fallback;
+  }
+};
+
+/** A quick health read: how fast the database answers, what is waiting, and how each AI provider has done in the last hour. */
+async function pulse(): Promise<PulseInfo> {
+  const t0 = Date.now();
+  await sql`select 1`.execute(db);
+  const dbMs = Date.now() - t0;
+  const [rem, goog, prov, voice] = await Promise.all([
+    safe(sql<{ pending: number; overdue: number }>`select count(*)::int as pending, count(*) filter (where due_at < now())::int as overdue from reminders where sent_at is null`.execute(db), { rows: [{ pending: 0, overdue: 0 }] } as any),
+    safe(sql<{ n: number }>`select count(*)::int as n from google_accounts`.execute(db), { rows: [{ n: 0 }] } as any),
+    safe(sql<{ provider: string; ok: number; fail: number; avgms: number }>`
+      select provider, count(*) filter (where ok)::int as ok, count(*) filter (where not ok)::int as fail,
+             coalesce(avg(latency_ms) filter (where ok), 0)::int as avgms
+      from ai_events where created_at > now() - interval '1 hour' and routing <> 'test' and status is not null
+      group by provider order by count(*) desc`.execute(db), { rows: [] } as any),
+    safe(sql<{ avgms: number }>`
+      select coalesce(avg(latency_ms) filter (where ok), 0)::int as avgms from ai_events
+      where created_at > now() - interval '24 hours' and routing <> 'test' and task = 'voice'`.execute(db), { rows: [{ avgms: 0 }] } as any),
+  ]);
+  const providers = (prov.rows as any[]).map((r) => ({ name: String(r.provider), ok: r.ok, fail: r.fail, ms: r.avgms }));
+  const slow = providers.filter((p) => p.ok >= 2).sort((a, b) => b.ms - a.ms)[0];
+  const names = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "JWT_SECRET", "VAPID_PRIVATE_KEY", "TAVILY_API_KEY"];
+  return {
+    dbMs,
+    reminders: { pending: (rem.rows as any[])[0]?.pending ?? 0, overdue: (rem.rows as any[])[0]?.overdue ?? 0 },
+    googleLinked: (goog.rows as any[])[0]?.n ?? 0,
+    voiceReplyMs: (voice.rows as any[])[0]?.avgms ?? 0,
+    slowestProvider: slow ? { name: slow.name, ms: slow.ms } : null,
+    providers,
+    secrets: names.map((name) => ({ name, set: !!(getEnv(name) ?? "").trim() })),
+  };
+}
 
 async function live(): Promise<LiveInfo> {
   const day = new Date().toISOString().slice(0, 10);
@@ -178,6 +218,8 @@ export async function handle(request: Request) {
         await logAudit(user, "Changed image generation", null, JSON.stringify({ enabled: input.enabled, cap: input.cap }));
         return json(out);
       }
+      case "pulse":
+        return json(await pulse());
       case "audit":
         return json(await audit(input.limit));
       case "auditCsv": {

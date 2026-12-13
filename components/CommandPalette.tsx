@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import {
+  Image as ImageIcon,
   Code2,
   Download,
   Globe,
@@ -23,6 +24,7 @@ import {
   CommandShortcut,
 } from "./Command";
 import { DialogDescription, DialogTitle } from "./Dialog";
+import { openPhotoStudio } from "../helpers/photoStudioBus";
 import type { Conversation } from "../helpers/useSmithStore";
 import styles from "./CommandPalette.module.css";
 
@@ -63,6 +65,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   };
 
   const actions: Action[] = [
+    { id: "photo", label: "Open Photo studio", icon: ImageIcon, run: () => openPhotoStudio(), keywords: ["edit", "enhance", "sharpen", "crop", "picture"] },
     { id: "new", label: "New chat", icon: SquarePen, run: props.onNewChat, shortcut: "Ctrl Shift O" },
     { id: "prompts", label: "Open prompt library", icon: LayoutGrid, run: props.onOpenPrompts, keywords: ["templates", "ideas"] },
     { id: "mode-fast", label: "Switch to Fast mode", icon: Zap, run: () => props.onSetMode("fast") },
