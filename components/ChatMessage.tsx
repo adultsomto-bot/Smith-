@@ -30,7 +30,7 @@ import { sendSupportMessage } from "../endpoints/support_POST.schema";
 import { toast } from "../helpers/toast";
 import { FlashcardsDialog, parseCards } from "./FlashcardsDialog";
 import { openPhotoStudio } from "../helpers/photoStudioBus";
-import { downloadCsv, downloadDocx, downloadPdf, downloadPptx, downloadXlsx, tablesIn, titleFor } from "../helpers/fileBuilders";
+import { downloadCsv, downloadDocx, downloadMarkdown, downloadPdf, downloadText, downloadPptx, downloadXlsx, tablesIn, titleFor } from "../helpers/fileBuilders";
 import type { Message } from "../helpers/useSmithStore";
 import { copyToClipboard } from "../helpers/copyToClipboard";
 import { SmithMark } from "./SmithMark";
@@ -627,6 +627,8 @@ const SaveAsFile = ({ content }: { content: string }) => {
         <DropdownMenuItem onSelect={() => run(() => downloadDocx(title, content))}>Word document (.docx)</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => run(() => downloadXlsx(title, content))}>Excel sheet (.xlsx){hasTable ? "" : " · lines"}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => run(() => downloadPptx(title, content))}>PowerPoint (.pptx)</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run(() => downloadMarkdown(title, content))}>Markdown (.md)</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run(() => downloadText(title, content))}>Plain text (.txt)</DropdownMenuItem>
         {hasTable && <DropdownMenuItem onSelect={() => run(() => downloadCsv(title, content))}>CSV table (.csv)</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>

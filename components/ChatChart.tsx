@@ -1,4 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { Download } from "lucide-react";
+import { saveBlob } from "../helpers/fileBuilders";
+import { toast } from "../helpers/toast";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell } from "recharts";
 import styles from "./ChatChart.module.css";
 
@@ -30,13 +33,56 @@ export function parseChartSpec(text: string): Spec | null {
   }
 }
 
+/** Turns the drawn chart into a PNG picture, on a white background with the title on top. */
+async function chartToPng(box: HTMLElement, title: string): Promise<Blob> {
+  const svg = box.querySelector("svg.recharts-surface") as SVGSVGElement | null;
+  if (!svg) throw new Error("no chart");
+  const { width, height } = svg.getBoundingClientRect();
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", String(width));
+  clone.setAttribute("height", String(height));
+  const xml = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  await new Promise<void>((res, rej) => {
+    img.onload = () => res();
+    img.onerror = () => rej(new Error("render"));
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+  });
+  const k = 2;
+  const head = title ? 44 : 12;
+  const c = document.createElement("canvas");
+  c.width = Math.round(width * k);
+  c.height = Math.round((height + head + 12) * k);
+  const ctx = c.getContext("2d")!;
+  ctx.scale(k, k);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, width, height + head + 12);
+  if (title) {
+    ctx.fillStyle = "#12263a";
+    ctx.font = "600 18px sans-serif";
+    ctx.fillText(title, 12, 28);
+  }
+  ctx.drawImage(img, 0, head, width, height);
+  return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("png"))), "image/png"));
+}
+
 export const ChatChart = ({ spec }: { spec: Spec }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const savePng = async () => {
+    try {
+      const blob = await chartToPng(boxRef.current!, spec.title);
+      saveBlob(blob, `${(spec.title || "chart").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "chart"}.png`);
+    } catch {
+      toast.error("Couldn't save the chart as a picture.");
+    }
+  };
   const rows = useMemo(() => spec.labels.map((label, i) => Object.fromEntries([["label", label], ...spec.series.map((s) => [s.name, s.values[i] ?? 0])])), [spec]);
   const axis = { stroke: "var(--muted-foreground, #5d7a92)", fontSize: 12 };
   return (
     <figure className={styles.wrap}>
       {spec.title && <figcaption className={styles.title}>{spec.title}</figcaption>}
-      <div className={styles.box} role="img" aria-label={`${spec.type} chart${spec.title ? `: ${spec.title}` : ""}`}>
+      <div ref={boxRef} className={styles.box} role="img" aria-label={`${spec.type} chart${spec.title ? `: ${spec.title}` : ""}`}>
         <ResponsiveContainer>
           {spec.type === "pie" ? (
             <PieChart>
@@ -73,6 +119,9 @@ export const ChatChart = ({ spec }: { spec: Spec }) => {
           )}
         </ResponsiveContainer>
       </div>
+      <button type="button" className={styles.save} onClick={() => void savePng()}>
+        <Download size={14} /> Save as picture
+      </button>
     </figure>
   );
 };

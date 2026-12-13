@@ -2,6 +2,7 @@
 // Every tool uses free public sources that need no API key, and every tool fails soft: if a source is down
 // the model receives a short error instead of the whole reply failing.
 
+import { getEnv } from "./env";
 import { ImageError, editImage, generateImage } from "./imageGen";
 import { GoogleError, calendarAction, gmailAction } from "./google";
 import { BrowserError, browserConfigured, renderedHtml, takeBrowserBudget, takeScreenshot, type ShotDevice } from "./browserRun";
@@ -145,6 +146,16 @@ export const LIVE_TOOLS = [
     },
   ),
   strictTool(
+    "github_lookup",
+    "Read PUBLIC GitHub information: a repository's summary (description, stars, language, latest activity), its README, its open issues or pull requests, a file from it, or a code/repository search. Use when the person shares a GitHub link or asks about a project, library or open-source repo. Private repositories cannot be read.",
+    {
+      action: { type: "string", enum: ["repo", "readme", "issues", "pulls", "file", "search"], description: "What to fetch." },
+      repo: { type: ["string", "null"], description: "owner/name, like 'facebook/react'. Null only for search." },
+      path: { type: ["string", "null"], description: "File path inside the repo for action 'file', like 'src/index.js'. Null otherwise." },
+      query: { type: ["string", "null"], description: "Search words for action 'search' (finds repositories). Null otherwise." },
+    },
+  ),
+  strictTool(
     "manage_reminders",
     "Set, list or cancel reminders for the signed-in user. Use action 'add' when they say 'remind me to ...' or ask to be told something later. Give EITHER in_minutes (for 'in 20 minutes', 'in 2 hours' = 120) OR at (an ISO 8601 date-time WITH the person's UTC offset, worked out from their current local time and time zone, e.g. 2026-12-14T18:00:00+01:00). Use 'list' to show pending reminders and 'cancel' with the id to remove one.",
     {
@@ -207,6 +218,7 @@ export const LIVE_TOOL_LABELS: Record<string, string> = {
   google_gmail: "Checking your Gmail",
   world_time: "Checking the time",
   sports_scores: "Checking the scores",
+  github_lookup: "Looking at GitHub",
 };
 
 // ---------- helpers ----------
@@ -381,6 +393,47 @@ async function sportsScores(league: string, dataType: string, date: string | nul
     .slice(0, 20);
   if (games.length === 0) throw new ToolError(want ? `No ${league} games for "${team}" on that day.` : `No ${league} games on that day.`);
   return { output: { league, day: date ?? "today", games, note: "starts is in UTC; convert it to the person's time zone." }, sources: [{ url: src, title: "ESPN scores" }] };
+}
+
+async function githubLookup(action: string, repoRaw: string | null, path: string | null, query: string | null): Promise<ToolResult> {
+  const clean = (repoRaw ?? "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
+  const repo = clean.split("/").slice(0, 2).join("/");
+  if (action !== "search" && !/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new ToolError("Give the repository as owner/name, like facebook/react.");
+  const api = "https://api.github.com";
+  const gh = async (url: string, raw = false) => {
+    const token = getEnv("GITHUB_TOKEN") || "";
+    const { status, text } = await fetchText(url, { headers: { Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(token ? { Authorization: `Bearer ${token}` } : {}) } }, 400_000);
+    if (status === 404) throw new ToolError("GitHub could not find that (it may be private or misspelled).");
+    if (status === 403 || status === 429) throw new ToolError("GitHub is limiting requests right now. Try again in a few minutes.");
+    if (status < 200 || status >= 300) throw new ToolError(`GitHub answered with status ${status}.`);
+    return text;
+  };
+  const link = { url: `https://github.com/${repo}`, title: `${repo} on GitHub` };
+  if (action === "search") {
+    if (!query) throw new ToolError("Say what to search for.");
+    const d = JSON.parse(await gh(`${api}/search/repositories?q=${encodeURIComponent(query)}&per_page=8`));
+    return { output: (d.items ?? []).map((r: any) => ({ repo: r.full_name, stars: r.stargazers_count, language: r.language, about: str(r.description).slice(0, 200), url: r.html_url })), sources: [{ url: `https://github.com/search?q=${encodeURIComponent(query)}&type=repositories`, title: "GitHub search" }] };
+  }
+  if (action === "repo") {
+    const r = JSON.parse(await gh(`${api}/repos/${repo}`));
+    return { output: { repo: r.full_name, about: r.description, stars: r.stargazers_count, forks: r.forks_count, openIssues: r.open_issues_count, language: r.language, license: r.license?.spdx_id, topics: r.topics, created: r.created_at, lastPush: r.pushed_at, defaultBranch: r.default_branch, archived: r.archived, homepage: r.homepage }, sources: [link] };
+  }
+  if (action === "readme") {
+    const text = await gh(`${api}/repos/${repo}/readme`, true);
+    return { output: { readme: text.slice(0, 9000), truncated: text.length > 9000 }, sources: [link] };
+  }
+  if (action === "issues" || action === "pulls") {
+    const d = JSON.parse(await gh(`${api}/repos/${repo}/${action === "pulls" ? "pulls" : "issues"}?state=open&per_page=15`));
+    const list = (d as any[]).filter((i) => action === "pulls" || !i.pull_request).slice(0, 12).map((i) => ({ number: i.number, title: i.title, by: i.user?.login, comments: i.comments, updated: i.updated_at, url: i.html_url }));
+    return { output: list, sources: [{ url: `${link.url}/${action === "pulls" ? "pulls" : "issues"}`, title: `${repo} ${action}` }] };
+  }
+  if (action === "file") {
+    const p = (path ?? "").replace(/^\/+/, "");
+    if (!p || p.includes("..")) throw new ToolError("Give the file path, like src/index.js.");
+    const text = await gh(`${api}/repos/${repo}/contents/${p.split("/").map(encodeURIComponent).join("/")}`, true);
+    return { output: { path: p, content: text.slice(0, 12000), truncated: text.length > 12000 }, sources: [{ url: `${link.url}/blob/HEAD/${p}`, title: `${repo}/${p}` }] };
+  }
+  throw new ToolError("Unknown GitHub action.");
 }
 
 async function getWeather(location: string): Promise<ToolResult> {
@@ -1331,6 +1384,8 @@ export async function runLiveTool(name: string, rawArgs: unknown, ctx: { userId?
           const { manageReminders } = await import("./reminders");
           return { output: await manageReminders(ctx.userId, str(args.action), str(args.text), args.in_minutes, args.at, args.id) };
         }
+        case "github_lookup":
+          return await githubLookup(str(args.action), typeof args.repo === "string" ? args.repo : null, typeof args.path === "string" ? args.path : null, typeof args.query === "string" ? args.query : null);
         case "sports_scores":
           return await sportsScores(str(args.league), str(args.data_type), typeof args.date === "string" ? args.date : null, typeof args.team === "string" ? args.team : null);
         case "world_time":

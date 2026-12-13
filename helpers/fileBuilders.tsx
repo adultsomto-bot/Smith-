@@ -453,6 +453,8 @@ export async function downloadPdf(title: string, md: string) {
 export const downloadDocx = (title: string, md: string) => saveBlob(toBlob(buildDocxBytes(title, md), MIME.docx), `${fileBase(title)}.docx`);
 export const downloadXlsx = (title: string, md: string) => saveBlob(toBlob(buildXlsxBytes(title, md), MIME.xlsx), `${fileBase(title)}.xlsx`);
 export const downloadPptx = (title: string, md: string) => saveBlob(toBlob(buildPptxBytes(title, md), MIME.pptx), `${fileBase(title)}.pptx`);
+export const downloadMarkdown = (title: string, md: string) => saveBlob(new Blob([md], { type: "text/markdown;charset=utf-8" }), `${fileBase(title)}.md`);
+export const downloadText = (title: string, md: string) => saveBlob(new Blob([parseBlocks(md).map((b) => (b.k === "table" ? b.rows.map((r) => r.map(plain).join("\t")).join("\n") : b.k === "code" ? b.text : plain(b.text))).join("\n\n")], { type: "text/plain;charset=utf-8" }), `${fileBase(title)}.txt`);
 export function downloadCsv(title: string, md: string): boolean {
   const csv = buildCsv(md);
   if (!csv) return false;
