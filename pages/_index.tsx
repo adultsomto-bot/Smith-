@@ -44,6 +44,7 @@ import { useDailyNotifications } from "../helpers/useDailyNotifications";
 import { useReminders } from "../helpers/useReminders";
 import { usePhotoStudioRequests } from "../helpers/photoStudioBus";
 import { PhotoStudio } from "../components/PhotoStudio";
+import { StudyBanner } from "../components/StudyBanner";
 import { LectureRecorder } from "../components/LectureRecorder";
 import { useLectureRequests } from "../helpers/lectureBus";
 import { PushPrompt } from "../components/PushPrompt";
@@ -75,6 +76,7 @@ interface SmithAppProps {
 
 function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
   const store = useSmithStore();
+  const appConfig = useAppConfig();
 
   // The first time someone opens Smith signed in, Smith learns their name from the account.
   const { ready: storeReady, settings: storeSettings, updateSettings: storeUpdateSettings } = store;
@@ -156,6 +158,19 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
   const [studyOpen, setStudyOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioSource, setStudioSource] = useState<string | File | null>(null);
+  // Study mode can hand a question over to Smith ("Ask Smith to explain more").
+  useEffect(() => {
+    let text: string | null = null;
+    try {
+      text = sessionStorage.getItem("smith:prefill");
+      if (text) sessionStorage.removeItem("smith:prefill");
+    } catch {
+      // ignore
+    }
+    if (!text) return;
+    const t = window.setTimeout(() => composerRef.current?.fill(text!), 500);
+    return () => window.clearTimeout(t);
+  }, []);
   const [lectureOpen, setLectureOpen] = useState(false);
   useLectureRequests(useCallback(() => setLectureOpen(true), []));
   usePhotoStudioRequests(useCallback((src: string | File | null) => {
@@ -611,6 +626,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
 
         <main className={styles.main}>
           <OfflineBar />
+          {appConfig?.studyBannerEnabled && <StudyBanner />}
           {announcement && <AnnouncementBar text={announcement.text} tone={announcement.tone} link={announcement.link} linkLabel={announcement.linkLabel} />}
           {push.canPrompt && store.ready && (
             <PushPrompt busy={push.busy} onEnable={() => void push.enable()} onClose={push.dismiss} />

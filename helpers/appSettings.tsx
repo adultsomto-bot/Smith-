@@ -24,6 +24,10 @@ export interface AppSettingsValues {
   webSearchEnabled: boolean;
   deepModeEnabled: boolean;
   codeModeEnabled: boolean;
+  /** Study mode (the PDF quiz game) is open to everyone. */
+  studyModeEnabled: boolean;
+  /** The Study mode promo banner is shown at the top of Smith. */
+  studyBannerEnabled: boolean;
   /** Extra instructions the owner adds to Smith's brain for everyone. */
   systemAddendum: string;
 }
@@ -41,6 +45,8 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   webSearchEnabled: true,
   deepModeEnabled: true,
   codeModeEnabled: true,
+  studyModeEnabled: true,
+  studyBannerEnabled: true,
   systemAddendum: "",
 };
 
@@ -67,6 +73,8 @@ function coerce(raw: Record<string, string>): AppSettingsValues {
     webSearchEnabled: bool("webSearchEnabled", d.webSearchEnabled),
     deepModeEnabled: bool("deepModeEnabled", d.deepModeEnabled),
     codeModeEnabled: bool("codeModeEnabled", d.codeModeEnabled),
+    studyModeEnabled: bool("studyModeEnabled", d.studyModeEnabled),
+    studyBannerEnabled: bool("studyBannerEnabled", d.studyBannerEnabled),
     systemAddendum: text("systemAddendum", d.systemAddendum, 2000),
   };
 }
@@ -128,6 +136,8 @@ export function publicSettings(s: AppSettingsValues) {
     webSearchEnabled: s.webSearchEnabled,
     deepModeEnabled: s.deepModeEnabled,
     codeModeEnabled: s.codeModeEnabled,
+    studyModeEnabled: s.studyModeEnabled,
+    studyBannerEnabled: s.studyBannerEnabled && s.studyModeEnabled,
   };
 }
 

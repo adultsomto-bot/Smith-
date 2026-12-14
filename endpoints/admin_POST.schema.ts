@@ -19,6 +19,8 @@ export const settingsPatchSchema = z
     webSearchEnabled: z.boolean(),
     deepModeEnabled: z.boolean(),
     codeModeEnabled: z.boolean(),
+    studyModeEnabled: z.boolean(),
+    studyBannerEnabled: z.boolean(),
     systemAddendum: z.string().max(2000),
   })
   .partial();

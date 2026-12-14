@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { openLectureRecorder } from "../helpers/lectureBus";
 import { startSlideshow } from "../helpers/slideshowVideo";
 import {
@@ -15,6 +16,7 @@ import {
   Share2,
   Image as ImageIcon,
   Mic,
+  BookOpen,
 } from "lucide-react";
 import { useMenuExtras } from "../helpers/menuExtras";
 import { openPhotoStudio } from "../helpers/photoStudioBus";
@@ -55,6 +57,7 @@ async function shareSmith() {
 }
 
 export const AccountMenu = ({ name, email, isAdmin, onLogout, onContact, unreadReplies = 0, pushSupported, pushEnabled, onTogglePush }: AccountMenuProps) => {
+  const navigate = useNavigate();
   const initial = (name.trim()[0] ?? email[0] ?? "S").toUpperCase();
   const extras = useMenuExtras();
   return (
@@ -90,6 +93,9 @@ export const AccountMenu = ({ name, email, isAdmin, onLogout, onContact, unreadR
         )}
         <DropdownMenuItem onSelect={() => openPhotoStudio()}>
           <ImageIcon size={15} /> Photo studio
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate("/study")}>
+          <BookOpen size={15} /> Study mode
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openLectureRecorder()}>
           <Mic size={15} /> Lecture recorder

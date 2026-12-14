@@ -67,6 +67,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   };
 
   const actions: Action[] = [
+    { id: "study", label: "Study mode: quiz from my PDFs", icon: ImageIcon, run: () => { window.location.assign("/study"); }, keywords: ["quiz", "exam", "pdf", "questions", "revise", "past questions"] },
     { id: "lecture", label: "Record a lecture or meeting", icon: ImageIcon, run: () => openLectureRecorder(), keywords: ["notes", "transcribe", "class", "audio"] },
     { id: "video", label: "Make a video from photos", icon: ImageIcon, run: () => startSlideshow(), keywords: ["slideshow", "movie", "clip"] },
     { id: "photo", label: "Open Photo studio", icon: ImageIcon, run: () => openPhotoStudio(), keywords: ["edit", "enhance", "sharpen", "crop", "picture"] },

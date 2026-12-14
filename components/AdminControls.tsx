@@ -306,6 +306,22 @@ export const AdminControls = () => {
           disabled={busy}
           onChange={(v) => save.mutate({ codeModeEnabled: v })}
         />
+        <ToggleRow
+          icon={<Code2 size={17} />}
+          title="Study mode"
+          description="The PDF quiz game page. Off hides it for everyone."
+          checked={settings.studyModeEnabled}
+          disabled={busy}
+          onChange={(v) => save.mutate({ studyModeEnabled: v })}
+        />
+        <ToggleRow
+          icon={<Code2 size={17} />}
+          title="Study mode banner"
+          description="The banner at the top of Smith that tells people Study mode exists. Turn it off to remove it."
+          checked={settings.studyBannerEnabled}
+          disabled={busy}
+          onChange={(v) => save.mutate({ studyBannerEnabled: v })}
+        />
       </AdminCard>
 
       <AdminCard

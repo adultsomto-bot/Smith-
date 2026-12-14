@@ -1,0 +1,570 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Download, FileText, Flag, Flame, Grid3x3, Pause, Play, Plus, RotateCcw, Shuffle, Trophy, Upload, X, Zap } from "lucide-react";
+import { useAuth } from "../helpers/useAuth";
+import { useAppConfig } from "../helpers/useAppConfig";
+import { SplashScreen } from "../components/AccessScreens";
+import { postStudy, QUESTION_COUNT } from "../endpoints/study_POST.schema";
+import { downloadPdf } from "../helpers/fileBuilders";
+import { toast } from "../helpers/toast";
+import {
+  clock, extendTime, finish, loadLastSet, loadSession, loadStats, newSession, pause, recordResult, resume, retryMissed, reviewMarkdown, saveLastSet, saveSession, scoreSession, timeLeftMs, useFiftyFifty,
+  LIFELINES, MAX_MINUTES, type Result, type Session, type Stats,
+} from "../helpers/studyGame";
+import styles from "./study.module.css";
+
+const MAX_FILES = 3;
+const MAX_PDF_BYTES = 3_500_000;
+const MAX_TOTAL_BYTES = 8_000_000;
+const LETTERS = ["A", "B", "C", "D"];
+const PRESETS = [20, 35, 45, 60, 90];
+
+type UploadedFile = { name: string; dataUrl: string; size: number };
+
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error("read"));
+    r.readAsDataURL(file);
+  });
+
+export default function StudyPage() {
+  const { authState } = useAuth();
+  const config = useAppConfig();
+  if (authState.type === "loading") return <SplashScreen />;
+  if (authState.type !== "authenticated") return <Navigate to="/" replace />;
+  if (config && config.studyModeEnabled === false) {
+    return (
+      <div className={styles.page}>
+        <title>Study mode · Smith</title>
+        <div className={styles.center}>
+          <BookOpen size={36} />
+          <h1>Study mode is resting</h1>
+          <p>It is switched off for now. Please check back soon.</p>
+          <Link to="/" className={styles.primary}>Back to Smith</Link>
+        </div>
+      </div>
+    );
+  }
+  return <StudyApp key={authState.user.id} userId={authState.user.id} />;
+}
+
+function StudyApp({ userId }: { userId: number }) {
+  const navigate = useNavigate();
+  const [view, setView] = useState<"setup" | "making" | "play" | "result">("setup");
+  const [session, setSession] = useState<Session | null>(null);
+  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [notes, setNotes] = useState("");
+  const [showNotes, setShowNotes] = useState(false);
+  const [focus, setFocus] = useState("");
+  const [minutes, setMinutes] = useState(35);
+  const [instant, setInstant] = useState(false);
+  const [stats, setStats] = useState<Stats>(() => loadStats(userId));
+  const [saved, setSaved] = useState<Session | null>(() => {
+    const s = loadSession(userId);
+    return s && s.phase === "playing" ? s : null;
+  });
+  const [lastSet] = useState(() => loadLastSet(userId));
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Keep a session in progress safe if the page is closed.
+  useEffect(() => {
+    if (session && session.phase === "playing") saveSession(userId, session);
+  }, [session, userId]);
+
+  const addFiles = useCallback(
+    async (list: FileList | File[]) => {
+      const incoming = Array.from(list);
+      const next = [...files];
+      for (const f of incoming) {
+        if (next.length >= MAX_FILES) {
+          toast.error(`You can add up to ${MAX_FILES} PDFs.`);
+          break;
+        }
+        if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) {
+          toast.error(`"${f.name}" is not a PDF.`);
+          continue;
+        }
+        if (f.size > MAX_PDF_BYTES) {
+          toast.error(`"${f.name}" is bigger than 3.5 MB. Split it into smaller PDFs.`);
+          continue;
+        }
+        if (next.some((x) => x.name === f.name && x.size === f.size)) continue;
+        if (next.reduce((n, x) => n + x.size, 0) + f.size > MAX_TOTAL_BYTES) {
+          toast.error("Those PDFs add up to more than 8 MB. Use fewer or smaller files.");
+          continue;
+        }
+        try {
+          next.push({ name: f.name, size: f.size, dataUrl: await readAsDataUrl(f) });
+        } catch {
+          toast.error(`Couldn't read "${f.name}".`);
+        }
+      }
+      setFiles(next);
+    },
+    [files],
+  );
+
+  const begin = (s: Session) => {
+    setSession(s);
+    setSaved(null);
+    setView("play");
+  };
+
+  const generate = async () => {
+    if (files.length === 0 && notes.trim().length < 200) {
+      toast.error("Drop a PDF first, or paste at least a few lines of notes.");
+      return;
+    }
+    setView("making");
+    try {
+      const set = await postStudy({ files: files.map((f) => ({ name: f.name, dataUrl: f.dataUrl })), notes: notes.trim() || undefined, focus: focus.trim() || undefined });
+      saveLastSet(userId, set);
+      begin(newSession(set, minutes, instant));
+    } catch (e) {
+      setView("setup");
+      toast.error(e instanceof Error ? e.message : "Couldn't make the questions. Try again.");
+    }
+  };
+
+  const finishSession = (s: Session) => {
+    const done = finish(s);
+    saveSession(userId, null);
+    setStats(recordResult(userId, scoreSession(done)));
+    setSession(done);
+    setView("result");
+  };
+
+  if (view === "making") return <Making />;
+  if (view === "play" && session) return <Play key={session.startedAt} session={session} setSession={setSession} onFinish={finishSession} onQuit={() => { saveSession(userId, null); setSession(null); setView("setup"); }} />;
+  if (view === "result" && session) {
+    return (
+      <Results
+        session={session}
+        stats={stats}
+        onAgain={() => begin(newSession({ title: session.title, kind: session.kind, questions: session.questions }, minutes, session.instant))}
+        onMissed={() => {
+          const s = retryMissed(session, Math.max(5, Math.ceil(minutes / 3)));
+          if (s) begin(s);
+        }}
+        onNew={() => { setSession(null); setFiles([]); setNotes(""); setView("setup"); }}
+        onAsk={(text) => {
+          try { sessionStorage.setItem("smith:prefill", text); } catch { /* ignore */ }
+          navigate("/");
+        }}
+      />
+    );
+  }
+
+  const accuracy = stats.answered ? Math.round((stats.correct / stats.answered) * 100) : 0;
+  return (
+    <div className={styles.page}>
+      <title>Study mode · Smith</title>
+      <header className={styles.top}>
+        <Link to="/" className={styles.back} aria-label="Back to Smith"><ArrowLeft size={20} /></Link>
+        <h1 className={styles.brand}><BookOpen size={20} /> Study mode</h1>
+        <span className={styles.spacer} />
+      </header>
+
+      <main className={styles.setup}>
+        <section className={styles.hero}>
+          <h2>Turn your notes into a game</h2>
+          <p>Drop your notes or a past question paper. Smith writes {QUESTION_COUNT} shuffled questions, you race the clock, and at the end you see every answer with how it is solved.</p>
+        </section>
+
+        {stats.sessions > 0 && (
+          <section className={styles.statRow} aria-label="Your progress">
+            <div><strong>{stats.sessions}</strong><span>games</span></div>
+            <div><strong>{stats.bestPoints}</strong><span>best score</span></div>
+            <div><strong>{accuracy}%</strong><span>accuracy</span></div>
+            <div><strong>{stats.dayStreak}</strong><span>day streak</span></div>
+          </section>
+        )}
+
+        {saved && (
+          <section className={styles.resume}>
+            <div>
+              <strong>Game in progress</strong>
+              <span>{saved.title} · {saved.answers.filter((a) => a !== null).length}/{saved.questions.length} answered · {clock(timeLeftMs(saved))} left</span>
+            </div>
+            <button className={styles.primary} onClick={() => begin(pause(saved))}>Continue</button>
+            <button className={styles.ghost} onClick={() => { saveSession(userId, null); setSaved(null); }}>Discard</button>
+          </section>
+        )}
+
+        <section
+          className={`${styles.drop} ${dragging ? styles.dropActive : ""}`}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); }}
+        >
+          <Upload size={30} />
+          <p><strong>Drop PDFs here</strong> or</p>
+          <button className={styles.primary} onClick={() => inputRef.current?.click()}>Choose PDFs</button>
+          <small>Up to {MAX_FILES} files, 3.5 MB each (8 MB in all). Notes, textbook pages, or past questions.</small>
+          <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple className={styles.hidden} tabIndex={-1} aria-hidden="true" onChange={(e) => { void addFiles(e.currentTarget.files ?? []); e.currentTarget.value = ""; }} />
+        </section>
+
+        {files.length > 0 && (
+          <ul className={styles.files}>
+            {files.map((f) => (
+              <li key={f.name + f.size}>
+                <FileText size={18} />
+                <span>{f.name}</span>
+                <small>{(f.size / 1_000_000).toFixed(1)} MB</small>
+                <button aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((x) => x !== f))}><X size={16} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <button className={styles.linkBtn} onClick={() => setShowNotes((v) => !v)}>{showNotes ? "Hide pasted notes" : "Or paste notes instead"}</button>
+        {showNotes && <textarea className={styles.textarea} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Paste your notes here (at least a few lines)…" maxLength={60000} />}
+
+        <label className={styles.field}>
+          <span>Focus (optional)</span>
+          <input value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="For example: chapter 3 only, or harder calculations" maxLength={300} />
+        </label>
+
+        <section className={styles.field}>
+          <span>Time for {QUESTION_COUNT} questions</span>
+          <div className={styles.chips}>
+            {PRESETS.map((m) => (
+              <button key={m} className={`${styles.chip} ${minutes === m ? styles.chipOn : ""}`} onClick={() => setMinutes(m)}>{m} min</button>
+            ))}
+            <label className={styles.custom}>
+              <input type="number" inputMode="numeric" min={1} max={MAX_MINUTES} value={minutes} onChange={(e) => setMinutes(Math.max(1, Math.min(MAX_MINUTES, Number(e.target.value) || 1)))} aria-label="Custom minutes" />
+              <span>min</span>
+            </label>
+          </div>
+          <small>You can add more time during the game whenever you need it.</small>
+        </section>
+
+        <section className={styles.field}>
+          <span>Style</span>
+          <div className={styles.chips}>
+            <button className={`${styles.chip} ${!instant ? styles.chipOn : ""}`} onClick={() => setInstant(false)}><Clock size={14} /> Exam: answers at the end</button>
+            <button className={`${styles.chip} ${instant ? styles.chipOn : ""}`} onClick={() => setInstant(true)}><Zap size={14} /> Quick fire: see each answer now</button>
+          </div>
+        </section>
+
+        <button className={`${styles.primary} ${styles.big}`} onClick={() => void generate()} disabled={files.length === 0 && notes.trim().length < 200}>
+          <Play size={18} /> Make my {QUESTION_COUNT} questions
+        </button>
+
+        {lastSet && (
+          <button className={styles.linkBtn} onClick={() => begin(newSession(lastSet, minutes, instant))}>
+            <Shuffle size={14} /> Replay the last set, freshly shuffled ({lastSet.title})
+          </button>
+        )}
+      </main>
+    </div>
+  );
+}
+
+const MAKING_LINES = ["Reading your material", "Spotting what matters", "Writing the questions", "Checking the answers", "Working out the solutions"];
+
+function Making() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setI((n) => (n + 1) % MAKING_LINES.length), 3500);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <div className={styles.page}>
+      <div className={styles.center}>
+        <div className={styles.orb} aria-hidden="true" />
+        <h1 className={styles.thinking}>SMITH IS THINKING</h1>
+        <p>{MAKING_LINES[i]}…</p>
+        <small>This takes about 30 to 60 seconds.</small>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- playing
+
+function useNow(active: boolean) {
+  const [, setN] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const t = window.setInterval(() => setN((n) => n + 1), 250);
+    return () => window.clearInterval(t);
+  }, [active]);
+  return Date.now();
+}
+
+interface PlayProps {
+  session: Session;
+  setSession: (s: Session) => void;
+  onFinish: (s: Session) => void;
+  onQuit: () => void;
+}
+
+function Play({ session: s, setSession, onFinish, onQuit }: PlayProps) {
+  const running = s.endAt !== null;
+  const now = useNow(running);
+  const left = timeLeftMs(s, now);
+  const q = s.questions[s.idx];
+  const answered = s.answers.filter((a) => a !== null).length;
+  const [panel, setPanel] = useState<"none" | "grid" | "time" | "confirm" | "quit">("none");
+  const [custom, setCustom] = useState(10);
+  const timeUp = running && left <= 0;
+  const picked = s.answers[s.idx];
+  const locked = s.instant && picked !== null;
+  const live = useMemo(() => (s.instant ? scoreSession(s) : null), [s]);
+  const streakNow = useMemo(() => {
+    let n = 0;
+    for (let i = s.idx; i >= 0; i--) {
+      if (s.answers[i] !== null && s.answers[i] === s.questions[i].answer) n++;
+      else break;
+    }
+    return n;
+  }, [s]);
+
+  const update = (patch: Partial<Session>) => setSession({ ...s, ...patch });
+  const choose = useCallback(
+    (k: number) => {
+      if (timeUp || s.endAt === null || s.removed[s.idx].includes(k) || (s.instant && s.answers[s.idx] !== null)) return;
+      const answers = s.answers.slice();
+      answers[s.idx] = s.answers[s.idx] === k && !s.instant ? null : k;
+      setSession({ ...s, answers });
+    },
+    [s, setSession, timeUp],
+  );
+  const go = useCallback((i: number) => setSession({ ...s, idx: Math.max(0, Math.min(s.questions.length - 1, i)) }), [s, setSession]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (panel !== "none" || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      const k = "abcd1234".indexOf(e.key.toLowerCase());
+      if (k >= 0) choose(k % 4);
+      else if (e.key === "ArrowRight" || e.key === "Enter") go(s.idx + 1);
+      else if (e.key === "ArrowLeft") go(s.idx - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [choose, go, panel, s.idx]);
+
+  const low = left < 60_000 && left > 0;
+  const addTime = (m: number) => {
+    setSession(extendTime(s, m));
+    setPanel("none");
+    toast.success(`Added ${m} minute${m === 1 ? "" : "s"}.`);
+  };
+  const isLast = s.idx === s.questions.length - 1;
+
+  return (
+    <div className={styles.page}>
+      <title>Study mode · Smith</title>
+      <header className={styles.playTop}>
+        <button className={styles.iconBtn} aria-label="Leave the game" onClick={() => setPanel("quit")}><X size={20} /></button>
+        <div className={`${styles.timer} ${low ? styles.timerLow : ""}`} role="timer" aria-label="Time left">
+          <Clock size={16} /> {clock(left)}
+        </div>
+        <button className={styles.addTime} onClick={() => setPanel("time")} aria-label="Add time"><Plus size={14} /> Time</button>
+        <button className={styles.iconBtn} aria-label={running ? "Pause" : "Resume"} onClick={() => setSession(running ? pause(s) : resume(s))}>{running ? <Pause size={18} /> : <Play size={18} />}</button>
+      </header>
+      <div className={styles.progress} aria-hidden="true"><i style={{ width: `${(answered / s.questions.length) * 100}%` }} /></div>
+      <div className={styles.metaRow}>
+        <span>Question {s.idx + 1} of {s.questions.length}</span>
+        {live ? <span className={styles.points}>{streakNow >= 2 && <><Flame size={14} /> x{streakNow} </>}{live.points} pts</span> : <span>{answered} answered</span>}
+      </div>
+
+      <main className={styles.qWrap}>
+        {!running && !timeUp ? (
+          <div className={styles.paused}><Pause size={28} /><p>Paused. The questions are hidden until you continue.</p><button className={styles.primary} onClick={() => setSession(resume(s))}>Continue</button></div>
+        ) : (
+          <>
+            <p className={styles.topic}>{q.topic}</p>
+            <h2 className={styles.question}>{q.q}</h2>
+            <div className={styles.options} role="radiogroup" aria-label="Answers">
+              {q.options.map((o, k) => {
+                const removed = s.removed[s.idx].includes(k);
+                const isPicked = picked === k;
+                const reveal = locked;
+                const cls = [styles.option, isPicked ? styles.optionPicked : "", removed ? styles.optionGone : "", reveal && k === q.answer ? styles.optionRight : "", reveal && isPicked && k !== q.answer ? styles.optionWrong : ""].join(" ");
+                return (
+                  <button key={k} role="radio" aria-checked={isPicked} className={cls} disabled={removed || timeUp} onClick={() => choose(k)}>
+                    <b>{LETTERS[k]}</b>
+                    <span>{o}</span>
+                    {reveal && k === q.answer && <Check size={18} />}
+                  </button>
+                );
+              })}
+            </div>
+            {locked && (
+              <div className={`${styles.explain} ${picked === q.answer ? styles.explainRight : styles.explainWrong}`}>
+                <strong>{picked === q.answer ? "Correct!" : `Not quite. The answer is ${LETTERS[q.answer]}.`}</strong>
+                <p>{q.explanation}</p>
+              </div>
+            )}
+            <div className={styles.tools}>
+              <button className={`${styles.tool} ${s.flags[s.idx] ? styles.toolOn : ""}`} onClick={() => update({ flags: s.flags.map((f, i) => (i === s.idx ? !f : f)) })}><Flag size={15} /> {s.flags[s.idx] ? "Flagged" : "Flag"}</button>
+              <button className={styles.tool} disabled={s.lifelines <= 0 || s.removed[s.idx].length > 0 || locked} onClick={() => setSession(useFiftyFifty(s))} title="Remove two wrong answers for half the points"><Zap size={15} /> 50/50 ({s.lifelines}/{LIFELINES})</button>
+              <button className={styles.tool} onClick={() => setPanel("grid")}><Grid3x3 size={15} /> All questions</button>
+            </div>
+          </>
+        )}
+      </main>
+
+      <footer className={styles.nav}>
+        <button className={styles.ghost} onClick={() => go(s.idx - 1)} disabled={s.idx === 0}><ChevronLeft size={18} /> Back</button>
+        {isLast ? (
+          <button className={styles.primary} onClick={() => (answered < s.questions.length ? setPanel("confirm") : onFinish(s))}>Finish</button>
+        ) : (
+          <button className={styles.primary} onClick={() => go(s.idx + 1)}>Next <ChevronRight size={18} /></button>
+        )}
+      </footer>
+
+      {panel === "grid" && (
+        <Sheet title="All questions" onClose={() => setPanel("none")}>
+          <div className={styles.grid}>
+            {s.questions.map((_, i) => (
+              <button key={i} className={`${styles.cell} ${s.answers[i] !== null ? styles.cellDone : ""} ${s.flags[i] ? styles.cellFlag : ""} ${i === s.idx ? styles.cellNow : ""}`} onClick={() => { go(i); setPanel("none"); }}>{i + 1}</button>
+            ))}
+          </div>
+          <p className={styles.legend}>Filled = answered · Orange = flagged</p>
+          <button className={styles.primary} onClick={() => setPanel("confirm")}>Finish the game</button>
+        </Sheet>
+      )}
+      {panel === "confirm" && (
+        <Sheet title="Finish now?" onClose={() => setPanel("none")}>
+          <p>{answered < s.questions.length ? `You have ${s.questions.length - answered} unanswered question${s.questions.length - answered === 1 ? "" : "s"}.` : "You answered every question."} Time left: {clock(left)}.</p>
+          <div className={styles.row}>
+            <button className={styles.ghost} onClick={() => setPanel("none")}>Keep going</button>
+            <button className={styles.primary} onClick={() => onFinish(s)}>Finish and see answers</button>
+          </div>
+        </Sheet>
+      )}
+      {panel === "quit" && (
+        <Sheet title="Leave this game?" onClose={() => setPanel("none")}>
+          <p>Your progress will be lost. You can also finish now to see your answers instead.</p>
+          <div className={styles.row}>
+            <button className={styles.ghost} onClick={() => setPanel("none")}>Stay</button>
+            <button className={styles.ghost} onClick={onQuit}>Leave</button>
+            <button className={styles.primary} onClick={() => onFinish(s)}>Finish now</button>
+          </div>
+        </Sheet>
+      )}
+      {(panel === "time" || (timeUp && panel === "none")) && (
+        <Sheet title={timeUp ? "Time is up!" : "Add more time"} onClose={timeUp ? undefined : () => setPanel("none")}>
+          {timeUp && <p>Add more time to keep going, or see your answers now.</p>}
+          <div className={styles.chips}>
+            {[5, 10, 15, 30].map((m) => <button key={m} className={styles.chip} onClick={() => addTime(m)}>+{m} min</button>)}
+          </div>
+          <div className={styles.row}>
+            <label className={styles.custom}>
+              <input type="number" inputMode="numeric" min={1} max={MAX_MINUTES} value={custom} onChange={(e) => setCustom(Math.max(1, Math.min(MAX_MINUTES, Number(e.target.value) || 1)))} aria-label="Minutes to add" />
+              <span>min</span>
+            </label>
+            <button className={styles.primary} onClick={() => addTime(custom)}>Add {custom} min</button>
+          </div>
+          {timeUp && <button className={styles.ghost} onClick={() => onFinish(s)}>See my answers</button>}
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose?: () => void; children: React.ReactNode }) {
+  return (
+    <div className={styles.sheetBack} onClick={onClose} role="presentation">
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className={styles.sheetHead}><h3>{title}</h3>{onClose && <button className={styles.iconBtn} aria-label="Close" onClick={onClose}><X size={18} /></button>}</div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- results
+
+interface ResultsProps {
+  session: Session;
+  stats: Stats;
+  onAgain: () => void;
+  onMissed: () => void;
+  onNew: () => void;
+  onAsk: (text: string) => void;
+}
+
+function Results({ session: s, stats, onAgain, onMissed, onNew, onAsk }: ResultsProps) {
+  const r: Result = useMemo(() => scoreSession(s), [s]);
+  const [filter, setFilter] = useState<"all" | "wrong" | "flagged" | "skipped">("all");
+  const rows = s.questions
+    .map((q, i) => ({ q, i, a: s.answers[i] }))
+    .filter(({ q, i, a }) => filter === "all" || (filter === "wrong" && a !== null && a !== q.answer) || (filter === "flagged" && s.flags[i]) || (filter === "skipped" && a === null));
+  const ring = `conic-gradient(var(--primary) ${r.percent * 3.6}deg, var(--muted) 0)`;
+  const isBest = r.points >= stats.bestPoints && r.points > 0;
+
+  return (
+    <div className={styles.page}>
+      <title>Your results · Smith</title>
+      <header className={styles.top}>
+        <Link to="/" className={styles.back} aria-label="Back to Smith"><ArrowLeft size={20} /></Link>
+        <h1 className={styles.brand}><Trophy size={20} /> Results</h1>
+        <span className={styles.spacer} />
+      </header>
+      <main className={styles.results}>
+        <section className={styles.scoreCard}>
+          <div className={styles.ring} style={{ background: ring }}><div><strong>{r.percent}%</strong><span>{r.correct}/{r.total}</span></div></div>
+          <h2>{r.grade.emoji} {r.grade.title}</h2>
+          <p className={styles.bigPts}>{r.points} points{isBest && stats.sessions > 1 ? " · new best!" : ""}</p>
+          <div className={styles.miniStats}>
+            <span><b>{r.correct}</b> right</span><span><b>{r.wrong}</b> wrong</span><span><b>{r.skipped}</b> skipped</span>
+            <span><b>{r.bestStreak}</b> best streak</span><span><b>{clock(r.timeUsedMs)}</b> used</span>
+          </div>
+        </section>
+
+        {r.byTopic.length > 1 && (
+          <section className={styles.topics}>
+            <h3>By topic</h3>
+            {r.byTopic.slice(0, 8).map((t) => (
+              <div key={t.topic} className={styles.topicRow}>
+                <span>{t.topic}</span>
+                <div className={styles.bar}><i style={{ width: `${(t.correct / t.total) * 100}%` }} /></div>
+                <small>{t.correct}/{t.total}</small>
+              </div>
+            ))}
+            {r.byTopic[0] && r.byTopic[0].correct / r.byTopic[0].total < 0.7 && <p className={styles.tip}>Revise <strong>{r.byTopic[0].topic}</strong> first. It was your weakest topic.</p>}
+          </section>
+        )}
+
+        <section className={styles.actions}>
+          {r.wrong + r.skipped > 0 && <button className={styles.primary} onClick={onMissed}><RotateCcw size={16} /> Retry the {r.wrong + r.skipped} I missed</button>}
+          <button className={styles.ghost} onClick={onAgain}><Shuffle size={16} /> Reshuffle and play again</button>
+          <button className={styles.ghost} onClick={() => void downloadPdf(`${s.title} answers`, reviewMarkdown(s, r)).catch(() => toast.error("Couldn't make the PDF."))}><Download size={16} /> Save answers as PDF</button>
+          <button className={styles.ghost} onClick={onNew}><Upload size={16} /> New PDFs</button>
+        </section>
+
+        <section className={styles.review}>
+          <h3>Answers and how they are solved</h3>
+          <div className={styles.chips}>
+            {(["all", "wrong", "skipped", "flagged"] as const).map((f) => (
+              <button key={f} className={`${styles.chip} ${filter === f ? styles.chipOn : ""}`} onClick={() => setFilter(f)}>{f === "all" ? "All" : f === "wrong" ? "Wrong" : f === "skipped" ? "Skipped" : "Flagged"}</button>
+            ))}
+          </div>
+          {rows.length === 0 && <p className={styles.tip}>Nothing here.</p>}
+          {rows.map(({ q, i, a }) => (
+            <article key={i} className={`${styles.card} ${a === q.answer ? styles.cardRight : a === null ? styles.cardSkip : styles.cardWrong}`}>
+              <header><span>Question {i + 1} · {q.topic}</span><span>{a === q.answer ? "Correct" : a === null ? "Skipped" : "Wrong"}</span></header>
+              <h4>{q.q}</h4>
+              <ul>
+                {q.options.map((o, k) => (
+                  <li key={k} className={k === q.answer ? styles.liRight : k === a ? styles.liWrong : ""}>
+                    <b>{LETTERS[k]}</b> {o} {k === q.answer && "✓"} {k === a && k !== q.answer && "(your answer)"}
+                  </li>
+                ))}
+              </ul>
+              <div className={styles.how}><strong>How it is solved</strong><p>{q.explanation}</p></div>
+              <button className={styles.linkBtn} onClick={() => onAsk(`Explain this question in more detail, step by step, as if I'm struggling with it:\n\n${q.q}\n${q.options.map((o, k) => `${LETTERS[k]}. ${o}`).join("\n")}\n\nThe correct answer is ${LETTERS[q.answer]}.`)}>Ask Smith to explain more</button>
+            </article>
+          ))}
+        </section>
+      </main>
+    </div>
+  );
+}
