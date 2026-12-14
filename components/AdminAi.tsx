@@ -7,6 +7,7 @@ import {
   adminAiMode,
   adminAiStatus,
   adminAiTest,
+  adminAiTestAll,
   type AiProviderStatus,
 } from "../endpoints/admin/ai_POST.schema";
 import { toast } from "../helpers/toast";
@@ -153,6 +154,11 @@ const ProviderCard = ({
                   {m.listed === true && <span className={`${styles.pill} ${styles.ok}`}>Confirmed by provider</span>}
                   {m.listed === false && <span className={`${styles.pill} ${styles.bad}`}>Not in provider's list</span>}
                   {m.listed === null && <span className={styles.pill}>Not verified yet</span>}
+                  {m.health && (
+                    <span className={`${styles.pill} ${m.health.ok ? styles.ok : styles.bad}`} title={m.health.msg}>
+                      {m.health.ok ? `Working${m.health.status === 429 ? " (busy)" : ""} · ${m.health.ms} ms` : `Not working${m.health.status ? ` (${m.health.status})` : ""}${m.broken ? " · skipped" : ""}`}
+                    </span>
+                  )}
                   {m.coolingSeconds > 0 && <span className={`${styles.pill} ${styles.warn}`}>Resting {Math.ceil(m.coolingSeconds / 60)} min</span>}
                 </div>
               </div>
@@ -183,6 +189,17 @@ export const AdminAi = () => {
     mutationFn: adminAiAction,
     onSuccess: () => void qc.invalidateQueries({ queryKey: STATUS_KEY }),
     onError: (err) => toast.error(err instanceof Error ? err.message : "Could not save that."),
+  });
+
+  const testAll = useMutation({
+    mutationFn: adminAiTestAll,
+    onSuccess: (r) => {
+      const bad = r.rows.filter((x) => !x.ok);
+      if (bad.length === 0) toast.success(`All ${r.rows.length} models answered.`);
+      else toast.error(`${bad.length} of ${r.rows.length} models failed and will not be used: ${bad.map((x) => x.label).join(", ")}`);
+      void qc.invalidateQueries({ queryKey: ["admin", "ai"] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "The test could not run."),
   });
 
   const test = useMutation({
@@ -220,6 +237,12 @@ export const AdminAi = () => {
         <div className={styles.tiles}>
           <StatTile label="Providers on" value={`${connected} of ${providers.length}`} hint="Connected and switched on" icon={<Layers size={16} />} accent />
           <StatTile label="Calls today" value={String(a?.periods.today ?? 0)} hint={`${a?.periods.d7 ?? 0} in 7 days · ${a?.periods.d30 ?? 0} in 30`} icon={<Activity size={16} />} />
+        </div>
+        <div className={styles.modeRow}>
+          <Button variant="outline" disabled={testAll.isPending} onClick={() => testAll.mutate()}>
+            <FlaskConical size={15} /> {testAll.isPending ? "Testing every model…" : "Test every model now"}
+          </Button>
+          <p className={styles.hint}>Sends one tiny real request to each switched-on model. A model that fails is left out of routing until it passes again. Smith also rechecks automatically every morning, and rechecks failed models through the day.</p>
         </div>
         <div className={styles.modeRow}>
           <strong>How Smith shares the work</strong>

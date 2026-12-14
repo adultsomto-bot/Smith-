@@ -10,6 +10,7 @@ export const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("setPriority"), provider, priority: z.number().int().min(1).max(9) }),
   z.object({ op: z.literal("test"), provider, model: z.string().max(120).optional() }),
   z.object({ op: z.literal("getMode") }),
+  z.object({ op: z.literal("testAll") }),
   z.object({ op: z.literal("setMode"), mode: z.enum(["balanced", "smart"]) }),
   z.object({
     op: z.literal("analytics"),
@@ -33,6 +34,10 @@ export interface AiModelStatus {
   /** true or false after a real test checked the provider's own model list; null if not checked yet. */
   listed: boolean | null;
   coolingSeconds: number;
+  /** Result of the latest real test of this one model. */
+  health: { at: number; ok: boolean; status: number | null; ms: number; msg: string } | null;
+  /** True while Smith is leaving this model out because its last test failed. */
+  broken: boolean;
 }
 
 export interface AiProviderStatus {
@@ -89,8 +94,9 @@ async function call<T>(body: AiInput): Promise<T> {
 }
 
 export const adminAiStatus = () => call<AiProviderStatus[]>({ op: "status" });
-export const adminAiAction = (body: Exclude<AiInput, { op: "status" | "test" | "analytics" | "getMode" }>) => call<{ ok: true }>(body);
+export const adminAiAction = (body: Exclude<AiInput, { op: "status" | "test" | "analytics" | "getMode" | "testAll" }>) => call<{ ok: true }>(body);
 export const adminAiMode = () => call<{ mode: "balanced" | "smart" }>({ op: "getMode" });
+export const adminAiTestAll = () => call<{ rows: { provider: string; model: string; label: string; ok: boolean; status: number | null; ms: number; msg: string }[] }>({ op: "testAll" });
 export const adminAiTest = (provider: string, model?: string) =>
   call<{ ok: boolean; ms: number; status: number | null; message: string }>({ op: "test", provider, model });
 export const adminAiAnalytics = (q: { days: number; provider?: string; model?: string; task?: string }) =>

@@ -287,6 +287,24 @@ export async function setAiSetting(key: string, value: string) {
   cfgCache = null;
 }
 
+// ---------------------------------------------------------------- per-model health checks
+
+export type ModelHealth = { at: number; ok: boolean; status: number | null; ms: number; msg: string };
+/** A model whose latest check failed is left out of routing this long, or until a later check passes. */
+const BROKEN_FOR_MS = 12 * 3600_000;
+
+function modelHealthMap(cfg: Cfg, p: ProviderDef): Record<string, ModelHealth> {
+  try {
+    return JSON.parse(cfg.get(`ai.p.${p.id}.modelHealth`) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+const isBroken = (cfg: Cfg, p: ProviderDef, m: ModelDef) => {
+  const h = modelHealthMap(cfg, p)[m.id];
+  return !!h && !h.ok && Date.now() - h.at < BROKEN_FOR_MS;
+};
+
 const flag = (cfg: Cfg, key: string, fallback: boolean) => (cfg.has(key) ? cfg.get(key) === "true" : fallback);
 const providerEnabled = (cfg: Cfg, p: ProviderDef) => flag(cfg, `ai.p.${p.id}.enabled`, p.defaultEnabled !== false);
 const modelEnabled = (cfg: Cfg, p: ProviderDef, m: ModelDef) => flag(cfg, `ai.m.${p.id}/${m.id}.enabled`, true);
@@ -864,7 +882,7 @@ export interface RouteOptions {
 export async function routeReply(o: RouteOptions): Promise<{ response: Response | null; tried: boolean }> {
   const [cfg, usage, health] = await Promise.all([loadCfg(), usageCounts(), healthCounts()]);
   const geminiKey = env("GEMINI_API_KEY");
-  const entries: { p: ProviderDef; m: ModelDef; rank: number }[] = [];
+  const entries: { p: ProviderDef; m: ModelDef; rank: number; broken: boolean }[] = [];
   const approx = Math.ceil((o.instructions(false).length + JSON.stringify(o.messages).length) / 3.5) + 2500;
 
   PROVIDERS.forEach((p, index) => {
@@ -880,9 +898,13 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
       if (o.task === "vision" && !m.vision) continue;
       if (o.task === "documents" && !m.pdf) continue;
       if (p.id === "openrouter" && !m.id.endsWith(":free")) continue; // zero-paid-spend guard
-      entries.push({ p, m, rank: (m.scores[o.task] ?? m.scores.general ?? 4) * 10 + (10 - priority) - healthPenalty(health.get(p.id), o.task) });
+      entries.push({ p, m, broken: isBroken(cfg, p, m), rank: (m.scores[o.task] ?? m.scores.general ?? 4) * 10 + (10 - priority) - healthPenalty(health.get(p.id), o.task) });
     }
   });
+  // Models whose last health check failed are not depended on. Only if every model has failed its check is the
+  // check ignored, so Smith can still try rather than give up.
+  const working = entries.filter((e) => !e.broken);
+  if (working.length > 0 && working.length < entries.length) entries.splice(0, entries.length, ...working);
   entries.sort((a, b) => b.rank - a.rank);
 
   // Balanced mode (the default): every model that is nearly as good as the best one for this task (within 2 points)
@@ -931,7 +953,8 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
     if (e.p.native) {
       let n = 0;
       let lastStatus = 0;
-      const allowed = e.p.models.filter((m) => modelEnabled(cfg, e.p, m) && !isCool(`m:gemini/${m.id}`)).map((m) => m.id);
+      const usable = e.p.models.filter((m) => modelEnabled(cfg, e.p, m) && !isCool(`m:gemini/${m.id}`));
+      const allowed = (usable.some((m) => !isBroken(cfg, e.p, m)) ? usable.filter((m) => !isBroken(cfg, e.p, m)) : usable).map((m) => m.id);
       const response = await startGeminiReply({
         apiKey: geminiKey,
         instructions: o.instructions(o.canRunCode),
@@ -1132,6 +1155,72 @@ export async function testProvider(id: string, modelId?: string): Promise<{ ok: 
   return { ok, ms, status, message };
 }
 
+/** One tiny real request to one model. A busy answer (429) counts as working: the model exists, it is just out of quota for now. */
+async function pingModel(p: ProviderDef, m: ModelDef): Promise<ModelHealth> {
+  const t0 = Date.now();
+  const done = (ok: boolean, status: number | null, msg: string): ModelHealth => ({ at: Date.now(), ok, status, ms: Date.now() - t0, msg: msg.slice(0, 160) });
+  const key = apiKeys(p)[0];
+  if (!key) return done(false, null, "No key.");
+  try {
+    let res: Response;
+    if (p.native) {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m.id}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }], generationConfig: { maxOutputTokens: 64 } }),
+        signal: AbortSignal.timeout(15_000),
+      });
+    } else {
+      const base = baseUrl(p);
+      if (!base) return done(false, null, "Not set up (missing account id).");
+      res = await fetch(`${base}/chat/completions`, {
+        method: "POST",
+        signal: AbortSignal.timeout(15_000),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, ...(p.id === "github" ? { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } : {}) },
+        body: JSON.stringify({ model: m.id, messages: [{ role: "user", content: "Reply with the single word OK." }], max_tokens: 32 }),
+      });
+    }
+    const raw = await res.text().catch(() => "");
+    if (res.status === 429) return done(true, 429, "Busy right now (free quota), but the model exists.");
+    if (!res.ok) return done(false, res.status, raw.replace(/\s+/g, " ").slice(0, 140) || `HTTP ${res.status}`);
+    let data: any = null;
+    try { data = JSON.parse(raw); } catch { /* not JSON */ }
+    const good = p.native ? Array.isArray(data?.candidates) : Array.isArray(data?.choices);
+    return done(good, res.status, good ? "Answered." : `Unexpected reply: ${raw.slice(0, 100)}`);
+  } catch (err) {
+    return done(false, 0, err instanceof Error && err.name === "TimeoutError" ? "Timed out." : "Could not be reached.");
+  }
+}
+
+export type ModelTestRow = { provider: string; model: string; label: string; ok: boolean; status: number | null; ms: number; msg: string };
+
+/**
+ * Checks every switched-on model of every connected provider with a real request and remembers the result. Models that
+ * fail are left out of routing (see isBroken) until a later check passes. `onlyBroken` rechecks just the failed ones.
+ */
+export async function testAllModels(opts: { onlyBroken?: boolean } = {}): Promise<ModelTestRow[]> {
+  const cfg = await loadCfg(true);
+  const rows: ModelTestRow[] = [];
+  await Promise.all(
+    PROVIDERS.map(async (p) => {
+      if (!providerReady(p) || !providerEnabled(cfg, p)) return;
+      if (!p.native && !baseUrl(p)) return;
+      const map = modelHealthMap(cfg, p);
+      let changed = false;
+      for (const m of p.models) {
+        if (!modelEnabled(cfg, p, m)) continue;
+        if (opts.onlyBroken && !(map[m.id] && !map[m.id].ok)) continue;
+        const h = await pingModel(p, m);
+        map[m.id] = h;
+        changed = true;
+        rows.push({ provider: p.id, model: m.id, label: `${p.name}: ${m.label}`, ok: h.ok, status: h.status, ms: h.ms, msg: h.msg });
+      }
+      if (changed) await setAiSetting(`ai.p.${p.id}.modelHealth`, JSON.stringify(map));
+    }),
+  );
+  return rows;
+}
+
 export type RoutingMode = "balanced" | "smart";
 export async function getRoutingMode(): Promise<RoutingMode> {
   const cfg = await loadCfg(true);
@@ -1178,6 +1267,8 @@ export async function getAiStatus() {
         enabled: modelEnabled(cfg, p, m),
         listed: lastTest?.listed ? (lastTest.listed[m.id] ?? null) : null,
         coolingSeconds: coolLeft(`m:${p.id}/${m.id}`),
+        health: modelHealthMap(cfg, p)[m.id] ?? null,
+        broken: isBroken(cfg, p, m),
       })),
     };
   });

@@ -3,7 +3,7 @@ import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../../helpers/db";
 import { getServerUserSession, AccountSuspendedError } from "../../helpers/getServerUserSession";
-import { findProvider, getAiStatus, getRoutingMode, setAiSetting, testProvider } from "../../helpers/aiRouter";
+import { findProvider, getAiStatus, getRoutingMode, setAiSetting, testAllModels, testProvider } from "../../helpers/aiRouter";
 import { schema, type AiAnalytics } from "./ai_POST.schema";
 
 const json = (body: unknown, status = 200) =>
@@ -19,6 +19,11 @@ export async function handle(request: Request) {
 
     if (input.op === "status") return json(await getAiStatus());
 
+    if (input.op === "testAll") {
+      const rows = await testAllModels();
+      await logAudit(user, "AI models tested", `${rows.filter((r) => r.ok).length}/${rows.length} working`);
+      return json({ rows });
+    }
     if (input.op === "getMode") return json({ mode: await getRoutingMode() });
     if (input.op === "setMode") {
       await setAiSetting("ai.mode", input.mode);

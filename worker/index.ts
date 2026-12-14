@@ -123,6 +123,16 @@ export default {
           }
           await processPushQueue();
           if (event.cron.startsWith("30 ")) {
+            // Model health: a full check each morning (Lagos 5:30), and a recheck of failed models at the other slots.
+            try {
+              const { testAllModels } = await import("../helpers/aiRouter");
+              const rows = await testAllModels({ onlyBroken: new Date().getUTCHours() !== 4 });
+              if (rows.length) console.log("model checks", rows.filter((r) => !r.ok).map((r) => `${r.label} ${r.status}`).join("; ") || "all ok");
+            } catch (err) {
+              console.error("model checks failed", err);
+            }
+          }
+          if (event.cron.startsWith("30 ")) {
             // Study streak reminders (separate from the daily notifications): Lagos 17:30 and 20:30.
             try {
               const h = new Date().getUTCHours();
