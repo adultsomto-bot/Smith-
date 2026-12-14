@@ -10,12 +10,15 @@ import {
   Plus,
   Search,
   Settings,
+  BookOpen,
   Smartphone,
   Trash2,
   X,
 } from "lucide-react";
 import type { Conversation } from "../helpers/useSmithStore";
 import { SmithMark } from "./SmithMark";
+import { useNavigate } from "react-router-dom";
+import { useAppConfig } from "../helpers/useAppConfig";
 import { Button } from "./Button";
 import { Input } from "./Input";
 import { ThemeModeSwitch } from "./ThemeModeSwitch";
@@ -160,6 +163,8 @@ export const ChatSidebar = ({
   pushEnabled,
   onTogglePush,
 }: ChatSidebarProps) => {
+  const navigate = useNavigate();
+  const studyOn = useAppConfig()?.studyModeEnabled !== false;
   const [query, setQuery] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Conversation | null>(null);
@@ -203,6 +208,11 @@ export const ChatSidebar = ({
         >
           <Plus /> New chat
         </Button>
+        {studyOn && (
+          <Button variant="outline" shape="pill" className={styles.newChat} onClick={() => { navigate("/study"); onNavigate?.(); }}>
+            <BookOpen /> Study mode
+          </Button>
+        )}
 
         {conversations.length > 2 && (
           <div className={styles.search}>
