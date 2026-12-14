@@ -12,6 +12,15 @@
   "categories": ["productivity", "utilities"],
   "shortcuts": [
     {
+      "name": "Study mode",
+      "short_name": "Study",
+      "description": "Turn notes into a quiz game",
+      "url": "/study",
+      "icons": [
+        { "src": "/icons/smith-icon-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
+    },
+    {
       "name": "Smith Admin",
       "short_name": "Admin",
       "description": "Open the Smith owner dashboard",

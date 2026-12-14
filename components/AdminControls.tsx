@@ -53,6 +53,7 @@ export const AdminControls = () => {
   const [alsoNotify, setAlsoNotify] = useState(false);
   const [limit, setLimit] = useState("0");
   const [addendum, setAddendum] = useState("");
+  const [studyLimit, setStudyLimit] = useState("8");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,6 +66,7 @@ export const AdminControls = () => {
       setLinkLabel(settings.announcementLinkLabel);
       setLimit(String(settings.dailyMessageLimit));
       setAddendum(settings.systemAddendum);
+      setStudyLimit(String(settings.studyDailyLimit));
       setReady(true);
     }
   }, [settings, ready]);
@@ -322,6 +324,26 @@ export const AdminControls = () => {
           disabled={busy}
           onChange={(v) => save.mutate({ studyBannerEnabled: v })}
         />
+        <label className={styles.field}>
+          <span>Study sets one person can make per day</span>
+          <div className={styles.inline}>
+            <Input type="number" inputMode="numeric" min={1} max={50} value={studyLimit} onChange={(e) => setStudyLimit(e.target.value)} className={styles.number} />
+            <Button
+              size="sm"
+              shape="pill"
+              variant="outline"
+              disabled={busy || Math.max(1, Math.min(50, Math.floor(Number(studyLimit) || 1))) === settings.studyDailyLimit}
+              onClick={() => {
+                const n = Math.max(1, Math.min(50, Math.floor(Number(studyLimit) || 1)));
+                setStudyLimit(String(n));
+                save.mutate({ studyDailyLimit: n });
+              }}
+            >
+              Save limit
+            </Button>
+          </div>
+          <small className={styles.hint}>Each set uses about 3 free Gemini calls. Replaying saved sets and flashcards cost nothing. Admins are never limited.</small>
+        </label>
       </AdminCard>
 
       <AdminCard

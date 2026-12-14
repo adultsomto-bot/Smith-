@@ -21,6 +21,7 @@ export const settingsPatchSchema = z
     codeModeEnabled: z.boolean(),
     studyModeEnabled: z.boolean(),
     studyBannerEnabled: z.boolean(),
+    studyDailyLimit: z.number().int().min(1).max(50),
     systemAddendum: z.string().max(2000),
   })
   .partial();

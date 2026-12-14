@@ -11,11 +11,12 @@ export default function PrivacyPage() {
         <li><strong>Your chats:</strong> kept on your phone. If chat sync is on, an encrypted-in-transit copy is saved on Smith's server so you can restore it on a new phone. You can turn sync off and the server copy is deleted.</li>
         <li><strong>Memories:</strong> short facts you asked Smith to remember, so it can help you better.</li>
         <li><strong>Usage records:</strong> when you sign in or send a message, and which AI service answered, for limits, fixing problems and improving Smith. These records do not contain your message text.</li>
-        <li><strong>Notifications:</strong> if you allow them, your phone's notification address.</li>
+        <li><strong>Notifications:</strong> if you allow them, your phone's notification address, and (once you have played Study mode) your study streak and whether you want study reminders.</li>
+        <li><strong>Study mode:</strong> the PDFs, photos or notes you drop are sent to an AI service to write your questions and are not saved on Smith's server. Your saved question sets, scores and levels stay on your phone.</li>
         <li><strong>Feedback and support messages</strong> you choose to send.</li>
       </ul>
       <h2>Who else sees your messages</h2>
-      <p>To reply, your message (and files you attach) is sent to free AI services such as Google Gemini, Groq, OpenRouter, Cloudflare, NVIDIA, Mistral and Cohere. Spoken replies in voice calls use text-to-speech services. Those companies handle the text under their own terms. Do not share passwords, card numbers or other secrets in chats.</p>
+      <p>To reply, your message (and files you attach) is sent to free AI services such as Google Gemini (which also reads the material you give Study mode), Groq, OpenRouter, Cloudflare, NVIDIA, Mistral and Cohere. Spoken replies in voice calls use text-to-speech services. Those companies handle the text under their own terms. Do not share passwords, card numbers or other secrets in chats.</p>
       <h2>What Smith does not do</h2>
       <p>Smith does not sell your data, show ads or share it with advertisers.</p>
       <h2>Your choices</h2>

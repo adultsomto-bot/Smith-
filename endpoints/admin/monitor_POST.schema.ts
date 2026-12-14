@@ -99,6 +99,7 @@ export interface PulseInfo {
   dbMs: number;
   reminders: { pending: number; overdue: number };
   voiceReplyMs: number;
+  study: { setsToday: number; activePlayers: number; remindersOn: number };
   slowestProvider: { name: string; ms: number } | null;
   providers: { name: string; ok: number; fail: number; ms: number }[];
   secrets: { name: string; set: boolean }[];

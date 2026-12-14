@@ -28,6 +28,8 @@ export interface AppSettingsValues {
   studyModeEnabled: boolean;
   /** The Study mode promo banner is shown at the top of Smith. */
   studyBannerEnabled: boolean;
+  /** Study sets one person can make per day (admins are never limited). */
+  studyDailyLimit: number;
   /** Extra instructions the owner adds to Smith's brain for everyone. */
   systemAddendum: string;
 }
@@ -47,6 +49,7 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   codeModeEnabled: true,
   studyModeEnabled: true,
   studyBannerEnabled: true,
+  studyDailyLimit: 8,
   systemAddendum: "",
 };
 
@@ -75,6 +78,7 @@ function coerce(raw: Record<string, string>): AppSettingsValues {
     codeModeEnabled: bool("codeModeEnabled", d.codeModeEnabled),
     studyModeEnabled: bool("studyModeEnabled", d.studyModeEnabled),
     studyBannerEnabled: bool("studyBannerEnabled", d.studyBannerEnabled),
+    studyDailyLimit: Number.isFinite(Number(raw.studyDailyLimit)) && raw.studyDailyLimit !== undefined ? Math.max(1, Math.min(50, Math.floor(Number(raw.studyDailyLimit)))) : d.studyDailyLimit,
     systemAddendum: text("systemAddendum", d.systemAddendum, 2000),
   };
 }

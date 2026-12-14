@@ -23,7 +23,7 @@ async function pulse(): Promise<PulseInfo> {
   const t0 = Date.now();
   await sql`select 1`.execute(db);
   const dbMs = Date.now() - t0;
-  const [rem, prov, voice] = await Promise.all([
+  const [rem, prov, voice, study] = await Promise.all([
     safe(sql<{ pending: number; overdue: number }>`select count(*)::int as pending, count(*) filter (where due_at < now())::int as overdue from reminders where sent_at is null`.execute(db), { rows: [{ pending: 0, overdue: 0 }] } as any),
     safe(sql<{ provider: string; ok: number; fail: number; avgms: number }>`
       select provider, count(*) filter (where ok)::int as ok, count(*) filter (where not ok)::int as fail,
@@ -33,6 +33,10 @@ async function pulse(): Promise<PulseInfo> {
     safe(sql<{ avgms: number }>`
       select coalesce(avg(latency_ms) filter (where ok), 0)::int as avgms from ai_events
       where created_at > now() - interval '24 hours' and routing <> 'test' and task = 'voice'`.execute(db), { rows: [{ avgms: 0 }] } as any),
+    safe(sql<{ sets: number; players: number; remind: number }>`
+      select (select count(*)::int from study_sessions where created_at >= (date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos')) as sets,
+             (select count(*)::int from study_progress where last_day >= (now() at time zone 'Africa/Lagos')::date - 1) as players,
+             (select count(*)::int from study_progress where remind) as remind`.execute(db), { rows: [{ sets: 0, players: 0, remind: 0 }] } as any),
   ]);
   const providers = (prov.rows as any[]).map((r) => ({ name: String(r.provider), ok: r.ok, fail: r.fail, ms: r.avgms }));
   const slow = providers.filter((p) => p.ok >= 2).sort((a, b) => b.ms - a.ms)[0];
@@ -41,6 +45,7 @@ async function pulse(): Promise<PulseInfo> {
     dbMs,
     reminders: { pending: (rem.rows as any[])[0]?.pending ?? 0, overdue: (rem.rows as any[])[0]?.overdue ?? 0 },
     voiceReplyMs: (voice.rows as any[])[0]?.avgms ?? 0,
+    study: { setsToday: (study.rows as any[])[0]?.sets ?? 0, activePlayers: (study.rows as any[])[0]?.players ?? 0, remindersOn: (study.rows as any[])[0]?.remind ?? 0 },
     slowestProvider: slow ? { name: slow.name, ms: slow.ms } : null,
     providers,
     secrets: names.map((name) => ({ name, set: !!(getEnv(name) ?? "").trim() })),

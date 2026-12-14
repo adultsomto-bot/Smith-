@@ -38,8 +38,7 @@ export async function handle(request: Request) {
 
   await ensure();
   if (user.role !== "admin") {
-    const cap = await sql<{ value: string }>`select value from app_settings where key = 'study.daily'`.execute(db);
-    const limit = Number(cap.rows[0]?.value) || DEFAULT_DAILY;
+    const limit = settings.studyDailyLimit || DEFAULT_DAILY;
     const used = await sql<{ n: number }>`
       select count(*)::int as n from study_sessions
       where user_id = ${user.id} and created_at >= (date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos')`.execute(db);
