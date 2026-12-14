@@ -138,7 +138,7 @@ function StudyApp({ userId }: { userId: number }) {
   };
 
   if (view === "making") return <Making />;
-  if (view === "play" && session) return <Play key={session.startedAt} session={session} setSession={setSession} onFinish={finishSession} onQuit={() => { saveSession(userId, null); setSession(null); setView("setup"); }} />;
+  if (view === "play" && session) return <PlayScreen key={session.startedAt} session={session} setSession={setSession} onFinish={finishSession} onQuit={() => { saveSession(userId, null); setSession(null); setView("setup"); }} />;
   if (view === "result" && session) {
     return (
       <Results
@@ -303,7 +303,7 @@ interface PlayProps {
   onQuit: () => void;
 }
 
-function Play({ session: s, setSession, onFinish, onQuit }: PlayProps) {
+function PlayScreen({ session: s, setSession, onFinish, onQuit }: PlayProps) {
   const running = s.endAt !== null;
   const now = useNow(running);
   const left = timeLeftMs(s, now);
