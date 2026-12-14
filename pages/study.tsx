@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Download, FileText, Flag, Flame, Grid3x3, Pause, Play, Plus, RotateCcw, Shuffle, Trophy, Upload, X, Zap } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Download, FileText, Flag, Flame, Grid3x3, Layers, Pause, Play, Plus, RotateCcw, Share2, Shuffle, Trash2, Trophy, Upload, X, Zap } from "lucide-react";
 import { useAuth } from "../helpers/useAuth";
 import { useAppConfig } from "../helpers/useAppConfig";
 import { SplashScreen } from "../components/AccessScreens";
-import { postStudy, QUESTION_COUNT } from "../endpoints/study_POST.schema";
+import { postStudy, COUNTS, type Difficulty, type StudyQuestion } from "../endpoints/study_POST.schema";
 import { downloadPdf } from "../helpers/fileBuilders";
 import { toast } from "../helpers/toast";
 import {
-  clock, extendTime, finish, loadLastSet, loadSession, loadStats, newSession, pause, recordResult, resume, retryMissed, reviewMarkdown, saveLastSet, saveSession, scoreSession, timeLeftMs, useFiftyFifty,
-  LIFELINES, MAX_MINUTES, type Result, type Session, type Stats,
+  clock, extendTime, finish, levelInfo, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
+  LIFELINES, MAX_MINUTES, type Result, type SavedSet, type Session, type Stats,
 } from "../helpers/studyGame";
 import styles from "./study.module.css";
 
@@ -18,7 +18,12 @@ const MAX_PDF_BYTES = 3_500_000;
 import { imagesToPdf, isImageFile } from "../helpers/imagesToPdf";
 const MAX_TOTAL_BYTES = 8_000_000;
 const LETTERS = ["A", "B", "C", "D"];
-const PRESETS = [20, 35, 45, 60, 90];
+const PRESETS: Record<number, number[]> = { 10: [8, 10, 15, 20], 20: [15, 20, 30, 45], 35: [20, 35, 45, 60, 90] };
+const LEVELS: { id: Difficulty; label: string; hint: string }[] = [
+  { id: "normal", label: "Normal", hint: "Medium, with some hard ones" },
+  { id: "hard", label: "Hard", hint: "Mostly the tough parts of your notes" },
+  { id: "brutal", label: "Brutal", hint: "Trick options, tiny details, multi-step" },
+];
 
 type UploadedFile = { name: string; dataUrl: string; size: number };
 
@@ -53,7 +58,11 @@ export default function StudyPage() {
 
 function StudyApp({ userId }: { userId: number }) {
   const navigate = useNavigate();
-  const [view, setView] = useState<"setup" | "making" | "play" | "result">("setup");
+  const [view, setView] = useState<"setup" | "making" | "play" | "result" | "cards">("setup");
+  const [cardSet, setCardSet] = useState<SavedSet | null>(null);
+  const [count, setCount] = useState<10 | 20 | 35>(35);
+  const [difficulty, setDifficulty] = useState<Difficulty>("hard");
+  const [library, setLibrary] = useState<SavedSet[]>(() => loadLibrary(userId));
   const [session, setSession] = useState<Session | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [notes, setNotes] = useState("");
@@ -66,7 +75,6 @@ function StudyApp({ userId }: { userId: number }) {
     const s = loadSession(userId);
     return s && s.phase === "playing" ? s : null;
   });
-  const [lastSet] = useState(() => loadLastSet(userId));
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -133,9 +141,10 @@ function StudyApp({ userId }: { userId: number }) {
     }
     setView("making");
     try {
-      const set = await postStudy({ files: files.map((f) => ({ name: f.name, dataUrl: f.dataUrl })), notes: notes.trim() || undefined, focus: focus.trim() || undefined });
-      saveLastSet(userId, set);
-      begin(newSession(set, minutes, instant));
+      const set = await postStudy({ files: files.map((f) => ({ name: f.name, dataUrl: f.dataUrl })), notes: notes.trim() || undefined, focus: focus.trim() || undefined, count, difficulty });
+      const saved = saveToLibrary(userId, set);
+      setLibrary(saved.lib);
+      begin({ ...newSession(set, minutes, instant), libId: saved.id });
     } catch (e) {
       setView("setup");
       toast.error(e instanceof Error ? e.message : "Couldn't make the questions. Try again.");
@@ -145,19 +154,22 @@ function StudyApp({ userId }: { userId: number }) {
   const finishSession = (s: Session) => {
     const done = finish(s);
     saveSession(userId, null);
-    setStats(recordResult(userId, scoreSession(done)));
+    const res = scoreSession(done);
+    setStats(recordResult(userId, res));
+    if (done.libId) setLibrary(noteLibraryResult(userId, done.libId, res.percent));
     setSession(done);
     setView("result");
   };
 
   if (view === "making") return <Making />;
+  if (view === "cards" && cardSet) return <FlashCards title={cardSet.title} questions={cardSet.questions} onDone={() => { setView("setup"); setCardSet(null); }} />;
   if (view === "play" && session) return <PlayScreen key={session.startedAt} session={session} setSession={setSession} onFinish={finishSession} onQuit={() => { saveSession(userId, null); setSession(null); setView("setup"); }} />;
   if (view === "result" && session) {
     return (
       <Results
         session={session}
         stats={stats}
-        onAgain={() => begin(newSession({ title: session.title, kind: session.kind, questions: session.questions }, minutes, session.instant))}
+        onAgain={() => begin({ ...newSession({ title: session.title, kind: session.kind, questions: session.questions }, minutes, session.instant), libId: session.libId })}
         onMissed={() => {
           const s = retryMissed(session, Math.max(5, Math.ceil(minutes / 3)));
           if (s) begin(s);
@@ -184,8 +196,22 @@ function StudyApp({ userId }: { userId: number }) {
       <main className={styles.setup}>
         <section className={styles.hero}>
           <h2>Turn your notes into a game</h2>
-          <p>Drop your notes or a past question paper. Smith writes {QUESTION_COUNT} shuffled questions, you race the clock, and at the end you see every answer with how it is solved.</p>
+          <p>Drop your notes or a past question paper. Smith writes up to {count} shuffled questions, you race the clock, and at the end you see every answer with how it is solved.</p>
         </section>
+
+        {stats.sessions > 0 && (() => {
+          const lv = levelInfo(stats.xp);
+          return (
+            <section className={styles.level} aria-label="Your level">
+              <div className={styles.levelBadge}>{lv.level}</div>
+              <div className={styles.levelBody}>
+                <strong>Level {lv.level} · {lv.title}</strong>
+                <div className={styles.bar}><i style={{ width: `${(lv.into / lv.need) * 100}%` }} /></div>
+                <small>{lv.need - lv.into} points to level {lv.level + 1}</small>
+              </div>
+            </section>
+          );
+        })()}
 
         {stats.sessions > 0 && (
           <section className={styles.statRow} aria-label="Your progress">
@@ -242,9 +268,28 @@ function StudyApp({ userId }: { userId: number }) {
         </label>
 
         <section className={styles.field}>
-          <span>Time for {QUESTION_COUNT} questions</span>
+          <span>How many questions</span>
           <div className={styles.chips}>
-            {PRESETS.map((m) => (
+            {COUNTS.map((c) => (
+              <button key={c} className={`${styles.chip} ${count === c ? styles.chipOn : ""}`} onClick={() => { setCount(c); setMinutes(c); }}>{c}</button>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.field}>
+          <span>Difficulty</span>
+          <div className={styles.chips}>
+            {LEVELS.map((l) => (
+              <button key={l.id} className={`${styles.chip} ${difficulty === l.id ? styles.chipOn : ""}`} onClick={() => setDifficulty(l.id)}>{l.label}</button>
+            ))}
+          </div>
+          <small>{LEVELS.find((l) => l.id === difficulty)?.hint}</small>
+        </section>
+
+        <section className={styles.field}>
+          <span>Time for {count} questions</span>
+          <div className={styles.chips}>
+            {PRESETS[count].map((m) => (
               <button key={m} className={`${styles.chip} ${minutes === m ? styles.chipOn : ""}`} onClick={() => setMinutes(m)}>{m} min</button>
             ))}
             <label className={styles.custom}>
@@ -264,13 +309,24 @@ function StudyApp({ userId }: { userId: number }) {
         </section>
 
         <button className={`${styles.primary} ${styles.big}`} onClick={() => void generate()} disabled={files.length === 0 && notes.trim().length < 200}>
-          <Play size={18} /> Make my {QUESTION_COUNT} questions
+          <Play size={18} /> Make my {count} questions
         </button>
 
-        {lastSet && (
-          <button className={styles.linkBtn} onClick={() => begin(newSession(lastSet, minutes, instant))}>
-            <Shuffle size={14} /> Replay the last set, freshly shuffled ({lastSet.title})
-          </button>
+        {library.length > 0 && (
+          <section className={styles.library}>
+            <h3>Your saved sets</h3>
+            {library.map((x) => (
+              <div key={x.id} className={styles.libRow}>
+                <div className={styles.libInfo}>
+                  <strong>{x.title}</strong>
+                  <small>{x.questions.length} questions{x.plays > 0 ? ` · played ${x.plays}x · best ${x.bestPercent}%` : ""}</small>
+                </div>
+                <button className={styles.primary} onClick={() => begin({ ...newSession(x, minutes, instant), libId: x.id })}><Shuffle size={14} /> Play</button>
+                <button className={styles.ghost} onClick={() => { setCardSet(x); setView("cards"); }}><Layers size={14} /> Cards</button>
+                <button className={styles.ghost} aria-label={`Delete ${x.title}`} onClick={() => setLibrary(removeFromLibrary(userId, x.id))}><Trash2 size={14} /></button>
+              </div>
+            ))}
+          </section>
         )}
       </main>
     </div>
@@ -550,6 +606,7 @@ function Results({ session: s, stats, onAgain, onMissed, onNew, onAsk }: Results
           {r.wrong + r.skipped > 0 && <button className={styles.primary} onClick={onMissed}><RotateCcw size={16} /> Retry the {r.wrong + r.skipped} I missed</button>}
           <button className={styles.ghost} onClick={onAgain}><Shuffle size={16} /> Reshuffle and play again</button>
           <button className={styles.ghost} onClick={() => void downloadPdf(`${s.title} answers`, reviewMarkdown(s, r)).catch(() => toast.error("Couldn't make the PDF."))}><Download size={16} /> Save answers as PDF</button>
+          <button className={styles.ghost} onClick={() => void shareScore(s.title, r)}><Share2 size={16} /> Share my score</button>
           <button className={styles.ghost} onClick={onNew}><Upload size={16} /> New PDFs</button>
         </section>
 
@@ -577,6 +634,82 @@ function Results({ session: s, stats, onAgain, onMissed, onNew, onAsk }: Results
             </article>
           ))}
         </section>
+      </main>
+    </div>
+  );
+}
+
+async function shareScore(title: string, r: Result) {
+  const text = `I scored ${r.percent}% (${r.correct}/${r.total}) on "${title}" in Smith Study mode ${r.grade.emoji}. Can you beat it? https://smith.adultsomto.workers.dev`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ text });
+      return;
+    }
+  } catch (e) {
+    if ((e as { name?: string })?.name === "AbortError") return;
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+}
+
+function FlashCards({ title, questions, onDone }: { title: string; questions: StudyQuestion[]; onDone: () => void }) {
+  const [deck, setDeck] = useState<StudyQuestion[]>(() => shuffle(questions));
+  const [flipped, setFlipped] = useState(false);
+  const [known, setKnown] = useState(0);
+  const [again, setAgain] = useState(0);
+  const card = deck[0];
+  const next = (gotIt: boolean) => {
+    if (!card) return;
+    setFlipped(false);
+    if (gotIt) setKnown((n) => n + 1);
+    else setAgain((n) => n + 1);
+    setDeck((d) => (gotIt ? d.slice(1) : [...d.slice(1), d[0]]));
+  };
+  const restart = () => { setDeck(shuffle(questions)); setKnown(0); setAgain(0); setFlipped(false); };
+  return (
+    <div className={styles.page}>
+      <title>Flashcards · Smith</title>
+      <header className={styles.top}>
+        <button className={styles.back} onClick={onDone} aria-label="Back to Study mode"><ArrowLeft size={20} /></button>
+        <h1 className={styles.brand}><Layers size={20} /> Flashcards</h1>
+        <span className={styles.spacer} />
+      </header>
+      <main className={styles.cardsMain}>
+        <p className={styles.cardsTitle}>{title}</p>
+        {card ? (
+          <>
+            <small className={styles.cardsCount}>{known} learned · {deck.length} left</small>
+            <button className={`${styles.flash} ${flipped ? styles.flashBack : ""}`} onClick={() => setFlipped((f) => !f)} aria-label={flipped ? "Show the question" : "Show the answer"}>
+              {!flipped ? (
+                <>
+                  <span className={styles.flashTag}>{card.topic}</span>
+                  <p>{card.q}</p>
+                  <small>Tap to see the answer</small>
+                </>
+              ) : (
+                <>
+                  <span className={styles.flashTag}>Answer</span>
+                  <p><b>{LETTERS[card.answer]}. {card.options[card.answer]}</b></p>
+                  <p className={styles.flashWhy}>{card.explanation}</p>
+                </>
+              )}
+            </button>
+            <div className={styles.flashBtns}>
+              <button className={styles.ghost} onClick={() => next(false)} disabled={!flipped}><RotateCcw size={16} /> Still learning</button>
+              <button className={styles.primary} onClick={() => next(true)} disabled={!flipped}><Check size={16} /> Got it</button>
+            </div>
+            {!flipped && <small className={styles.cardsCount}>Flip the card first, then say how you did.</small>}
+          </>
+        ) : (
+          <section className={styles.scoreCard}>
+            <h2>All {questions.length} cards learned 🎉</h2>
+            <p className={styles.tip}>You needed {again} extra look{again === 1 ? "" : "s"} at the hard ones.</p>
+            <div className={styles.actions}>
+              <button className={styles.primary} onClick={restart}><Shuffle size={16} /> Go again</button>
+              <button className={styles.ghost} onClick={onDone}>Back to Study mode</button>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );

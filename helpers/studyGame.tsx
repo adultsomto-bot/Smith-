@@ -26,6 +26,8 @@ export type Session = {
   phase: "playing" | "finished";
   finishedAt: number | null;
   timeLeftAtFinishMs: number;
+  /** Which saved set this game came from, so its best score can be remembered. */
+  libId?: string;
 };
 
 export const MAX_MINUTES = 240;
@@ -175,12 +177,12 @@ export function scoreSession(s: Session): Result {
 export function retryMissed(s: Session, minutes: number): Session | null {
   const missed = s.questions.filter((q, i) => s.answers[i] !== q.answer);
   if (missed.length === 0) return null;
-  return newSession({ title: s.title, kind: s.kind, questions: missed.map(({ id: _id, ...q }) => q) }, minutes, s.instant);
+  return { ...newSession({ title: s.title, kind: s.kind, questions: missed.map(({ id: _id, ...q }) => q) }, minutes, s.instant) };
 }
 
 // ---- Remembered on this phone only ----
-export type Stats = { sessions: number; bestPoints: number; bestPercent: number; answered: number; correct: number; lastDay: string; dayStreak: number };
-const EMPTY: Stats = { sessions: 0, bestPoints: 0, bestPercent: 0, answered: 0, correct: 0, lastDay: "", dayStreak: 0 };
+export type Stats = { xp: number; sessions: number; bestPoints: number; bestPercent: number; answered: number; correct: number; lastDay: string; dayStreak: number };
+const EMPTY: Stats = { xp: 0, sessions: 0, bestPoints: 0, bestPercent: 0, answered: 0, correct: 0, lastDay: "", dayStreak: 0 };
 const key = (userId: number, name: string) => `smith:study:${name}:${userId}`;
 
 function read<T>(k: string, fallback: T): T {
@@ -205,6 +207,48 @@ export const loadStats = (userId: number): Stats => ({ ...EMPTY, ...read<Partial
 export const loadLastSet = (userId: number) => read<{ title: string; kind: "notes" | "past"; questions: StudyQuestion[] } | null>(key(userId, "lastset"), null);
 export const saveLastSet = (userId: number, set: { title: string; kind: "notes" | "past"; questions: StudyQuestion[] }) => write(key(userId, "lastset"), set);
 
+/** Level from total points: each level needs a little more than the last. */
+export function levelInfo(xp: number): { level: number; into: number; need: number; title: string } {
+  let level = 1;
+  let left = Math.max(0, Math.floor(xp));
+  let need = 600;
+  while (left >= need && level < 99) {
+    left -= need;
+    level += 1;
+    need = 600 + (level - 1) * 250;
+  }
+  const titles = ["Newcomer", "Reader", "Student", "Scholar", "Sharp mind", "Top of class", "Professor", "Genius"];
+  return { level, into: left, need, title: titles[Math.min(titles.length - 1, Math.floor((level - 1) / 2))] };
+}
+
+// ---- Saved sets: the last few sets stay on the phone so they can be replayed or turned into flashcards ----
+export type SavedSet = { id: string; title: string; kind: "notes" | "past"; questions: StudyQuestion[]; createdAt: number; plays: number; bestPercent: number };
+const MAX_SAVED = 8;
+export const loadLibrary = (userId: number): SavedSet[] => {
+  const lib = read<SavedSet[]>(key(userId, "library"), []);
+  if (lib.length === 0) {
+    const old = loadLastSet(userId);
+    if (old) return [{ id: "old", title: old.title, kind: old.kind, questions: old.questions, createdAt: 0, plays: 0, bestPercent: 0 }];
+  }
+  return Array.isArray(lib) ? lib : [];
+};
+export function saveToLibrary(userId: number, set: { title: string; kind: "notes" | "past"; questions: StudyQuestion[] }, now = Date.now()): { lib: SavedSet[]; id: string } {
+  const id = `s${now.toString(36)}`;
+  const lib = [{ id, title: set.title, kind: set.kind, questions: set.questions, createdAt: now, plays: 0, bestPercent: 0 }, ...loadLibrary(userId).filter((x) => x.id !== "old")].slice(0, MAX_SAVED);
+  write(key(userId, "library"), lib);
+  return { lib, id };
+}
+export function noteLibraryResult(userId: number, id: string | undefined, percent: number): SavedSet[] {
+  const lib = loadLibrary(userId).map((x) => (x.id === id ? { ...x, plays: x.plays + 1, bestPercent: Math.max(x.bestPercent, percent) } : x));
+  write(key(userId, "library"), lib);
+  return lib;
+}
+export function removeFromLibrary(userId: number, id: string): SavedSet[] {
+  const lib = loadLibrary(userId).filter((x) => x.id !== id);
+  write(key(userId, "library"), lib);
+  return lib;
+}
+
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 
 export function recordResult(userId: number, r: Result, now = new Date()): Stats {
@@ -212,6 +256,7 @@ export function recordResult(userId: number, r: Result, now = new Date()): Stats
   const today = dayOf(now);
   const yesterday = dayOf(new Date(now.getTime() - 86_400_000));
   const next: Stats = {
+    xp: st.xp + Math.max(0, r.points),
     sessions: st.sessions + 1,
     bestPoints: Math.max(st.bestPoints, r.points),
     bestPercent: Math.max(st.bestPercent, r.percent),

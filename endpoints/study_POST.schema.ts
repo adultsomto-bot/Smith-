@@ -2,6 +2,8 @@ import { z } from "zod";
 import superjson from "superjson";
 
 export const QUESTION_COUNT = 35;
+export const COUNTS = [10, 20, 35] as const;
+export type Difficulty = "normal" | "hard" | "brutal";
 
 export const schema = z.object({
   /** Up to three PDFs (data URLs) and/or pasted notes. */
@@ -12,6 +14,9 @@ export const schema = z.object({
   notes: z.string().max(60_000).optional(),
   /** Optional steer, like "focus on chapter 3" or "harder questions". */
   focus: z.string().max(300).optional(),
+  /** How many questions (10, 20 or 35). */
+  count: z.union([z.literal(10), z.literal(20), z.literal(35)]).default(35),
+  difficulty: z.enum(["normal", "hard", "brutal"]).default("hard"),
 });
 
 export type StudyQuestion = {

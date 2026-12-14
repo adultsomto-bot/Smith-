@@ -4,7 +4,7 @@ import { db } from "../helpers/db";
 import { getServerUserSession, AccountSuspendedError } from "../helpers/getServerUserSession";
 import { getAppSettings } from "../helpers/appSettings";
 import { makeStudySet, StudyError } from "../helpers/studyGen";
-import { QUESTION_COUNT, schema } from "./study_POST.schema";
+import { schema } from "./study_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -47,7 +47,7 @@ export async function handle(request: Request) {
   }
 
   try {
-    const set = await makeStudySet(input.files, input.notes, input.focus, QUESTION_COUNT);
+    const set = await makeStudySet(input.files, input.notes, input.focus, input.count, input.difficulty);
     await sql`insert into study_sessions (user_id) values (${user.id})`.execute(db);
     return json(set);
   } catch (err) {

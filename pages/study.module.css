@@ -506,3 +506,25 @@
 @media (prefers-reduced-motion: reduce) {
   .orb, .timerLow, .scoreCard, .sheet { animation: none; }
 }
+
+.level { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.9rem; border-radius: 16px; background: var(--card); border: 1px solid var(--border); }
+.levelBadge { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.2rem; color: var(--primary-foreground); background: var(--primary); }
+.levelBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.levelBody small { color: var(--muted-foreground); font-size: 0.74rem; }
+.library { display: flex; flex-direction: column; gap: 0.5rem; }
+.library h3 { margin: 0.4rem 0 0; font-size: 1rem; }
+.libRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.7rem; border-radius: 14px; background: var(--card); border: 1px solid var(--border); }
+.libInfo { flex: 1 1 100%; display: flex; flex-direction: column; min-width: 0; }
+.libInfo strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.libInfo small { color: var(--muted-foreground); font-size: 0.76rem; }
+.cardsMain { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; padding: 1rem; max-width: 560px; margin: 0 auto; width: 100%; }
+.cardsTitle { margin: 0; font-weight: 600; text-align: center; }
+.cardsCount { color: var(--muted-foreground); text-align: center; }
+.flash { width: 100%; min-height: 280px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.7rem; padding: 1.4rem; text-align: center; border-radius: 22px; background: var(--card); border: 1px solid var(--border); color: inherit; cursor: pointer; font: inherit; box-shadow: 0 6px 24px rgba(0,0,0,0.06); }
+.flash p { margin: 0; font-size: 1.08rem; line-height: 1.45; white-space: pre-wrap; }
+.flash small { color: var(--muted-foreground); }
+.flashBack { border-color: var(--primary); }
+.flashTag { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary); font-weight: 600; }
+.flashWhy { font-size: 0.92rem !important; color: var(--muted-foreground); }
+.flashBtns { display: flex; gap: 0.6rem; width: 100%; }
+.flashBtns > * { flex: 1; }
