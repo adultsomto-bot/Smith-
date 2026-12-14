@@ -907,13 +907,17 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
   if (working.length > 0 && working.length < entries.length) entries.splice(0, entries.length, ...working);
   entries.sort((a, b) => b.rank - a.rank);
 
-  // Balanced mode (the default): every model that is nearly as good as the best one for this task (within 2 points)
-  // takes a turn, weighted by how much free quota the provider has left today. Gemini no longer answers everything
-  // just because it scores a point higher. "smart" mode keeps the strict best-first order.
-  if ((cfg.get("ai.mode") ?? "balanced") !== "smart" && entries.length > 1) {
+  // Balanced mode (the default): models that are nearly as good as the best one take turns, weighted by how much
+  // free quota the provider has left today. Correctness comes first, so how far from the best a model may be depends
+  // on the task: everyday chat and voice 2 points, coding and reasoning 1 point, and maths and science, pictures,
+  // documents and anything using web search never share (the best model, with its Python checking, always answers
+  // first). Fallback order, cool-downs and recovery are untouched. "smart" mode keeps the strict best-first order.
+  const BALANCE_TOLERANCE: Partial<Record<Task, number>> = { general: 20, voice: 20, code: 10, reasoning: 10 };
+  const tolerance = BALANCE_TOLERANCE[o.task];
+  if ((cfg.get("ai.mode") ?? "balanced") !== "smart" && tolerance !== undefined && !(o.webSearch && o.task !== "voice") && entries.length > 1) {
     const top = entries[0].rank;
-    const pool = entries.filter((e) => e.rank >= top - 20);
-    const rest = entries.filter((e) => e.rank < top - 20);
+    const pool = entries.filter((e) => e.rank >= top - tolerance);
+    const rest = entries.filter((e) => e.rank < top - tolerance);
     const perProviderInPool = new Map<string, number>();
     for (const e of pool) perProviderInPool.set(e.p.id, (perProviderInPool.get(e.p.id) ?? 0) + 1);
     const weightOf = (e: (typeof entries)[number]) => {

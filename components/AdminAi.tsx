@@ -248,7 +248,7 @@ export const AdminAi = () => {
           <strong>How Smith shares the work</strong>
           <div className={styles.modeBtns}>
             {([
-              ["balanced", "Share the load", "Every model that is good at the task takes turns, favouring the provider with the most free quota left."],
+              ["balanced", "Share the load", "Everyday chat and voice share the work between equally good models. Maths, pictures, documents and web search always use the best one."],
               ["smart", "Best for the task", "Always the single best model for the task first (usually Gemini), others only as backup."],
             ] as const).map(([id, label, hint]) => (
               <button
@@ -265,7 +265,7 @@ export const AdminAi = () => {
           </div>
           <p className={styles.hint}>
             {(mode.data?.mode ?? "balanced") === "balanced"
-              ? "Sharing the load: coding goes to the best coders, maths to the best at maths, voice to the fastest. Models within two points of the best take turns, so one provider doesn't use up its free quota first."
+              ? "Sharing the load: everyday chat and voice rotate between models that are about as good as the best (within 2 points), so one provider doesn't use up its free quota first. Coding and reasoning only rotate between models within 1 point. Maths and science, pictures, documents and web-search answers always go to the best model first, so accuracy is never traded for sharing."
               : "Best for the task: the top-scoring model answers first. Switch to Share the load if Gemini's free quota runs out."}
           </p>
         </div>
