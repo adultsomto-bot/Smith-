@@ -13,5 +13,6 @@ export async function handle(request: Request) {
     return go(`${origin}/`);
   }
   if (!googleConfigured()) return go(`${origin}/?google=notconfigured`);
-  return go(await authUrl(userId, origin));
+  const kind = new URL(request.url).searchParams.get("kind") === "gmail" ? "gmail" : "calendar";
+  return go(await authUrl(userId, origin, kind));
 }

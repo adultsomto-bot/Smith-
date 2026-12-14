@@ -8,13 +8,12 @@ import { getEnv } from "./env";
 
 export class GoogleError extends Error {}
 
-const SCOPES = [
-  "openid",
-  "email",
-  "https://www.googleapis.com/auth/calendar.events",
-  "https://www.googleapis.com/auth/gmail.readonly",
-  "https://www.googleapis.com/auth/gmail.send",
-];
+export type GoogleKind = "calendar" | "gmail";
+// Asking for less means fewer scary screens: Calendar alone is one permission; Gmail is a separate, optional step.
+const SCOPE_SETS: Record<GoogleKind, string[]> = {
+  calendar: ["https://www.googleapis.com/auth/calendar.events"],
+  gmail: ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.send"],
+};
 
 const clean = (n: string) => (getEnv(n) ?? "").trim();
 export const googleConfigured = () => !!clean("GOOGLE_CLIENT_ID") && !!clean("GOOGLE_CLIENT_SECRET");
@@ -56,6 +55,7 @@ async function ensure() {
     user_id integer primary key references users(id) on delete cascade,
     email text not null default '', refresh_enc text not null, created_at timestamptz not null default now()
   )`.execute(db);
+  await sql`alter table google_accounts add column if not exists scopes text not null default ''`.execute(db);
   await sql`create table if not exists google_pending_sends (
     id text primary key, user_id integer not null references users(id) on delete cascade,
     to_addr text not null, subject text not null, body text not null, created_at timestamptz not null default now()
@@ -64,14 +64,14 @@ async function ensure() {
 
 // ---------------------------------------------------------------- OAuth
 
-export async function authUrl(userId: number, origin: string): Promise<string> {
+export async function authUrl(userId: number, origin: string, kind: GoogleKind = "calendar"): Promise<string> {
   const payload = `${userId}.${Date.now() + 10 * 60_000}.${b64url(crypto.getRandomValues(new Uint8Array(9)))}`;
   const state = `${payload}.${await hmac(payload)}`;
   const q = new URLSearchParams({
     client_id: clean("GOOGLE_CLIENT_ID"),
     redirect_uri: `${origin}/_api/google/callback`,
     response_type: "code",
-    scope: SCOPES.join(" "),
+    scope: ["openid", "email", ...SCOPE_SETS[kind]].join(" "),
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",
@@ -114,20 +114,23 @@ export async function finishConnect(code: string, origin: string, userId: number
   }
   await ensure();
   const enc = await encrypt(String(data.refresh_token));
-  await sql`insert into google_accounts (user_id, email, refresh_enc) values (${userId}, ${String(email).slice(0, 200)}, ${enc})
-    on conflict (user_id) do update set email = excluded.email, refresh_enc = excluded.refresh_enc, created_at = now()`.execute(db);
+  await sql`insert into google_accounts (user_id, email, refresh_enc, scopes) values (${userId}, ${String(email).slice(0, 200)}, ${enc}, ${scopes.slice(0, 600)})
+    on conflict (user_id) do update set email = excluded.email, refresh_enc = excluded.refresh_enc, scopes = excluded.scopes, created_at = now()`.execute(db);
   tokens.delete(userId);
   return { email, scopes };
 }
 
-export async function googleStatus(userId: number): Promise<{ configured: boolean; connected: boolean; email: string }> {
+export async function googleStatus(userId: number): Promise<{ configured: boolean; connected: boolean; email: string; calendar: boolean; gmail: boolean }> {
   const configured = googleConfigured();
   try {
     await ensure();
-    const r = await sql<{ email: string }>`select email from google_accounts where user_id = ${userId}`.execute(db);
-    return { configured, connected: r.rows.length > 0, email: r.rows[0]?.email ?? "" };
+    const r = await sql<{ email: string; scopes: string }>`select email, scopes from google_accounts where user_id = ${userId}`.execute(db);
+    const sc = r.rows[0]?.scopes ?? "";
+    // Accounts connected before scopes were stored had everything.
+    const legacy = r.rows.length > 0 && sc === "";
+    return { configured, connected: r.rows.length > 0, email: r.rows[0]?.email ?? "", calendar: legacy || sc.includes("calendar"), gmail: legacy || sc.includes("gmail") };
   } catch {
-    return { configured, connected: false, email: "" };
+    return { configured, connected: false, email: "", calendar: false, gmail: false };
   }
 }
 

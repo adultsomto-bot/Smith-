@@ -17,26 +17,32 @@ export const GoogleConnect = ({ className, noteClassName }: { className?: string
   if (!st) return <p className={noteClassName}>Checking…</p>;
   if (!st.configured) return <p className={noteClassName}>Google isn't set up on this Smith yet. The owner needs to add the Google keys first.</p>;
 
+  const go = (kind: "calendar" | "gmail") => { window.location.href = `/_api/google/connect?kind=${kind}`; };
+  const disconnect = () => {
+    setBusy(true);
+    disconnectGoogleRequest().then(setSt).catch(() => setFailed(true)).finally(() => setBusy(false));
+  };
+
   return (
     <div className={className}>
       <p className={noteClassName}>
         {st.connected
-          ? `Connected${st.email ? ` as ${st.email}` : ""}. Ask Smith things like "what's on my calendar this week?", "add a study session tomorrow at 4pm", or "find the email from my lecturer". Smith never sends an email without showing it to you and getting your yes first.`
-          : "Let Smith read your Google Calendar and Gmail, add calendar events, and send emails you approve. You choose what to allow on Google's screen, and you can disconnect any time."}
+          ? `Connected${st.email ? ` as ${st.email}` : ""}. Calendar: ${st.calendar ? "on" : "off"}. Gmail: ${st.gmail ? "on" : "off"}. Smith never sends an email without showing it to you and getting your yes first.`
+          : "Let Smith see your Google Calendar and add events. Gmail is a separate, optional step. You can disconnect any time."}
       </p>
-      {st.connected ? (
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            disconnectGoogleRequest().then(setSt).catch(() => setFailed(true)).finally(() => setBusy(false));
-          }}
-        >
+      {!st.connected && (
+        <p className={noteClassName}>
+          Heads up: Google shows a notice saying Smith isn't verified yet, because Smith is still in testing. It is normal. Tap <b>Advanced</b>, then <b>Go to Smith</b>, then <b>Continue</b>. Smith only asks for what you tick, and you can remove access any time at myaccount.google.com/permissions.
+        </p>
+      )}
+      {(!st.connected || !st.calendar) && <Button onClick={() => go("calendar")}>{st.connected ? "Add Calendar" : "Connect Calendar"}</Button>}
+      {(!st.connected || !st.gmail) && (
+        <Button variant="outline" onClick={() => go("gmail")}>{st.connected ? "Add Gmail" : "Connect Gmail instead"}</Button>
+      )}
+      {st.connected && (
+        <Button variant="outline" disabled={busy} onClick={disconnect}>
           Disconnect Google
         </Button>
-      ) : (
-        <Button onClick={() => { window.location.href = "/_api/google/connect"; }}>Connect Google</Button>
       )}
     </div>
   );
