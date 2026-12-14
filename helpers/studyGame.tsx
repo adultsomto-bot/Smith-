@@ -251,6 +251,62 @@ export function removeFromLibrary(userId: number, id: string): SavedSet[] {
   return lib;
 }
 
+// ---- Revision pile: questions you got wrong, skipped or flagged keep coming back until you answer them right ----
+const MAX_PILE = 60;
+const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 100);
+export const loadPile = (userId: number): StudyQuestion[] => {
+  const p = read<StudyQuestion[]>(key(userId, "pile"), []);
+  return Array.isArray(p) ? p : [];
+};
+export function updatePile(userId: number, s: Session): StudyQuestion[] {
+  let pile = loadPile(userId);
+  for (let i = 0; i < s.questions.length; i++) {
+    const { id: _id, ...q } = s.questions[i];
+    const a = s.answers[i];
+    const k = norm(q.q);
+    pile = pile.filter((x) => norm(x.q) !== k);
+    if (a !== q.answer || s.flags[i]) pile.push(q);
+  }
+  pile = pile.slice(-MAX_PILE);
+  write(key(userId, "pile"), pile);
+  return pile;
+}
+export const clearPile = (userId: number) => write(key(userId, "pile"), []);
+
+// ---- Topic accuracy over every game, to point at the weak spots ----
+type TopicMap = Record<string, { correct: number; total: number }>;
+export function recordTopics(userId: number, byTopic: Result["byTopic"]): void {
+  const m = read<TopicMap>(key(userId, "topics"), {});
+  for (const t of byTopic) {
+    const name = t.topic.trim().slice(0, 40);
+    if (!name) continue;
+    const cur = m[name] ?? { correct: 0, total: 0 };
+    m[name] = { correct: cur.correct + t.correct, total: cur.total + t.total };
+  }
+  const keep = Object.entries(m).sort((a, b) => b[1].total - a[1].total).slice(0, 40);
+  write(key(userId, "topics"), Object.fromEntries(keep));
+}
+export function weakTopics(userId: number): { topic: string; percent: number; total: number }[] {
+  const m = read<TopicMap>(key(userId, "topics"), {});
+  return Object.entries(m)
+    .filter(([, v]) => v.total >= 3 && v.correct / v.total < 0.7)
+    .map(([topic, v]) => ({ topic, percent: Math.round((v.correct / v.total) * 100), total: v.total }))
+    .sort((a, b) => a.percent - b.percent)
+    .slice(0, 3);
+}
+
+// ---- Exam countdown ----
+export type Exam = { name: string; date: string };
+export const loadExam = (userId: number): Exam | null => read<Exam | null>(key(userId, "exam"), null);
+export const saveExam = (userId: number, e: Exam | null) => (e ? write(key(userId, "exam"), e) : localStorage.removeItem(key(userId, "exam")));
+export function daysUntil(date: string, now = new Date()): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return null;
+  const target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
+}
+
 // ---- Daily challenge: 10 questions picked from the saved sets, the same for the whole day ----
 export const DAILY_COUNT = 10;
 export const DAILY_MINUTES = 10;

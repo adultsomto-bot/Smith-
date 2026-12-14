@@ -537,3 +537,11 @@
 
 .remind { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; text-align: left; padding: 0.65rem 0.9rem; border-radius: 14px; border: 1px solid var(--border); background: var(--card); color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; }
 .remind small { flex-basis: 100%; color: var(--muted-foreground); font-size: 0.76rem; }
+
+.exam { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.9rem; border-radius: 16px; background: var(--card); border: 1px solid var(--border); }
+.examNum { width: 54px; flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1.05; color: var(--primary); }
+.examNum b { font-size: 1.5rem; }
+.examNum span { font-size: 0.7rem; color: var(--muted-foreground); }
+.examBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.examBody small { color: var(--muted-foreground); font-size: 0.78rem; line-height: 1.35; }
+.examDate { flex: none; max-width: 9.5rem; padding: 0.45rem 0.5rem; border-radius: 10px; border: 1px solid var(--border); background: var(--background); color: inherit; font: inherit; font-size: 0.85rem; }

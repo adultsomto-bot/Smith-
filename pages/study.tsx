@@ -10,7 +10,7 @@ import { postStudy, COUNTS, type Difficulty, type StudyQuestion } from "../endpo
 import { downloadPdf } from "../helpers/fileBuilders";
 import { toast } from "../helpers/toast";
 import {
-  clock, extendTime, finish, levelInfo, buildDaily, DAILY_MINUTES, loadDaily, recordDaily, todayKey, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
+  clock, extendTime, finish, levelInfo, buildDaily, clearPile, daysUntil, loadExam, loadPile, recordTopics, saveExam, updatePile, weakTopics, DAILY_MINUTES, loadDaily, recordDaily, todayKey, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
   LIFELINES, MAX_MINUTES, type Result, type SavedSet, type Session, type Stats,
 } from "../helpers/studyGame";
 import styles from "./study.module.css";
@@ -64,6 +64,9 @@ function StudyApp({ userId }: { userId: number }) {
   const [cardSet, setCardSet] = useState<SavedSet | null>(null);
   const [count, setCount] = useState<10 | 20 | 35>(35);
   const [difficulty, setDifficulty] = useState<Difficulty>("hard");
+  const [pile, setPile] = useState<StudyQuestion[]>(() => loadPile(userId));
+  const [weak, setWeak] = useState(() => weakTopics(userId));
+  const [exam, setExam] = useState(() => loadExam(userId));
   const [remind, setRemind] = useState<boolean | null>(null);
   const [daily, setDaily] = useState(() => loadDaily(userId));
   const [library, setLibrary] = useState<SavedSet[]>(() => loadLibrary(userId));
@@ -184,6 +187,9 @@ function StudyApp({ userId }: { userId: number }) {
     const done = finish(s);
     saveSession(userId, null);
     const res = scoreSession(done);
+    setPile(updatePile(userId, done));
+    recordTopics(userId, res.byTopic);
+    setWeak(weakTopics(userId));
     const newStats = recordResult(userId, res);
     setStats(newStats);
     postProgress({ op: "sync", streak: newStats.dayStreak, lastDay: newStats.lastDay }).then((p) => setRemind(p.remind)).catch(() => undefined);
@@ -259,6 +265,46 @@ function StudyApp({ userId }: { userId: number }) {
             <Bell size={16} /> Study reminders: <b>{remind ? "On" : "Off"}</b>
             <small>{remind ? "A nudge at 5:30pm, and a last-chance one at 8:30pm if your streak is at risk." : "Tap to get streak reminders."}</small>
           </button>
+        )}
+
+        {(() => {
+          const left = exam ? daysUntil(exam.date) : null;
+          return (
+            <section className={styles.exam}>
+              {exam && left !== null && left >= 0 ? (
+                <>
+                  <div className={styles.examNum}><b>{left}</b><span>{left === 1 ? "day" : "days"}</span></div>
+                  <div className={styles.examBody}>
+                    <strong>{exam.name || "Your exam"}{left === 0 ? " is today. Good luck!" : ""}</strong>
+                    <small>{left > 0 && pile.length > 0 ? `About ${Math.max(1, Math.ceil(pile.length / left))} revision question${Math.ceil(pile.length / left) === 1 ? "" : "s"} a day clears your pile in time.` : "Play a little every day and keep the streak alive."}</small>
+                  </div>
+                  <button className={styles.ghost} aria-label="Remove exam date" onClick={() => { saveExam(userId, null); setExam(null); }}><X size={14} /></button>
+                </>
+              ) : (
+                <>
+                  <div className={styles.examBody}>
+                    <strong>Exam countdown</strong>
+                    <small>Pick your exam date and Study mode counts the days down for you.</small>
+                  </div>
+                  <input type="date" aria-label="Exam date" className={styles.examDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => { if (e.target.value) { const x = { name: exam?.name ?? "", date: e.target.value }; saveExam(userId, x); setExam(x); } }} />
+                </>
+              )}
+            </section>
+          );
+        })()}
+
+        {pile.length > 0 && (
+          <section className={styles.resume}>
+            <div>
+              <strong>Revision pile: {pile.length} question{pile.length === 1 ? "" : "s"}</strong>
+              <span>
+                {weak.length > 0 ? `Weakest: ${weak.map((w) => `${w.topic} (${w.percent}%)`).join(", ")}. ` : ""}
+                Questions you missed or flagged come back until you get them right.
+              </span>
+            </div>
+            <button className={styles.primary} onClick={() => begin(newSession({ title: "Revision pile", kind: "notes", questions: pile.slice(-20) }, Math.max(5, Math.ceil(Math.min(20, pile.length) * 0.8)), false))}>Practise</button>
+            <button className={styles.ghost} onClick={() => { clearPile(userId); setPile([]); }}>Clear</button>
+          </section>
         )}
 
         {(() => {
