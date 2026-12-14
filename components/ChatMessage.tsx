@@ -89,6 +89,8 @@ const REASONS: { id: FeedbackReason; label: string }[] = [
 interface ChatMessageProps {
   message: Message;
   isLast: boolean;
+  /** The question that led to this answer is schoolwork, so study helpers (Timeline, Quiz me, cards) make sense. */
+  educational?: boolean;
   /** True while any reply is being written. */
   busy: boolean;
   speaking: boolean;
@@ -239,6 +241,7 @@ const UserMessage = ({
 const AssistantMessage = ({
   message,
   isLast,
+  educational = false,
   busy,
   speaking,
   speechSupported,
@@ -484,15 +487,17 @@ const AssistantMessage = ({
                 {a.label}
               </button>
             ))}
-            {RESEARCH_ACTIONS.map((a) => (
+            {RESEARCH_ACTIONS.filter((a) => educational || a.id !== "timeline").map((a) => (
               <button key={a.id} type="button" className={styles.quickChip} onClick={() => onQuickAction(a.id, a.text)}>
                 {a.id === "factcheck" ? <ScanSearch size={13} /> : a.id === "timeline" ? <ListTree size={13} /> : <BookOpen size={13} />} {a.label}
               </button>
             ))}
-            <button type="button" className={styles.quickChip} onClick={() => onQuickAction(STUDY_ACTION.id, STUDY_ACTION.text)}>
-              <GraduationCap size={13} /> {STUDY_ACTION.label}
-            </button>
-            {cards.length >= 2 && (
+            {educational && (
+              <button type="button" className={styles.quickChip} onClick={() => onQuickAction(STUDY_ACTION.id, STUDY_ACTION.text)}>
+                <GraduationCap size={13} /> {STUDY_ACTION.label}
+              </button>
+            )}
+            {educational && cards.length >= 2 && (
               <button type="button" className={styles.quickChip} onClick={() => setCardsOpen(true)}>
                 <GraduationCap size={13} /> Practise {cards.length} cards
               </button>

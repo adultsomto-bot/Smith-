@@ -44,6 +44,7 @@ import { useDailyNotifications } from "../helpers/useDailyNotifications";
 import { useReminders } from "../helpers/useReminders";
 import { usePhotoStudioRequests } from "../helpers/photoStudioBus";
 import { PhotoStudio } from "../components/PhotoStudio";
+import { isEducationalQuestion } from "../helpers/eduDetect";
 import { StudyBanner } from "../components/StudyBanner";
 import { LectureRecorder } from "../components/LectureRecorder";
 import { useLectureRequests } from "../helpers/lectureBus";
@@ -707,6 +708,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
                     key={m.id}
                     message={m}
                     isLast={i === messages.length - 1}
+                    educational={m.role === "assistant" && isEducationalQuestion([...messages.slice(0, i)].reverse().find((x) => x.role === "user")?.content)}
                     busy={chat.isStreaming}
                     speaking={voice.speakingId === m.id}
                     speechSupported={voice.speechSupported}
