@@ -8,7 +8,7 @@ import { postStudy, COUNTS, type Difficulty, type StudyQuestion } from "../endpo
 import { downloadPdf } from "../helpers/fileBuilders";
 import { toast } from "../helpers/toast";
 import {
-  clock, extendTime, finish, levelInfo, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
+  clock, extendTime, finish, levelInfo, buildDaily, DAILY_MINUTES, loadDaily, recordDaily, todayKey, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
   LIFELINES, MAX_MINUTES, type Result, type SavedSet, type Session, type Stats,
 } from "../helpers/studyGame";
 import styles from "./study.module.css";
@@ -62,6 +62,7 @@ function StudyApp({ userId }: { userId: number }) {
   const [cardSet, setCardSet] = useState<SavedSet | null>(null);
   const [count, setCount] = useState<10 | 20 | 35>(35);
   const [difficulty, setDifficulty] = useState<Difficulty>("hard");
+  const [daily, setDaily] = useState(() => loadDaily(userId));
   const [library, setLibrary] = useState<SavedSet[]>(() => loadLibrary(userId));
   const [session, setSession] = useState<Session | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
@@ -157,6 +158,7 @@ function StudyApp({ userId }: { userId: number }) {
     const res = scoreSession(done);
     setStats(recordResult(userId, res));
     if (done.libId) setLibrary(noteLibraryResult(userId, done.libId, res.percent));
+    if (done.daily) setDaily(recordDaily(userId, res.percent));
     setSession(done);
     setView("result");
   };
@@ -221,6 +223,26 @@ function StudyApp({ userId }: { userId: number }) {
             <div><strong>{stats.dayStreak}</strong><span>day streak</span></div>
           </section>
         )}
+
+        {(() => {
+          const today = buildDaily(library);
+          if (!today) return null;
+          const doneToday = daily.lastDay === todayKey();
+          return (
+            <section className={styles.daily}>
+              <div className={styles.dailyIcon}><Flame size={22} /></div>
+              <div className={styles.dailyBody}>
+                <strong>Daily challenge</strong>
+                <small>
+                  {doneToday
+                    ? `Done today: ${daily.lastPercent}%. ${daily.streak} day${daily.streak === 1 ? "" : "s"} in a row. Come back tomorrow.`
+                    : `${today.questions.length} questions from your saved sets, ${DAILY_MINUTES} minutes. One try a day keeps the streak going.${daily.streak > 0 ? ` Streak: ${daily.streak}.` : ""}`}
+                </small>
+              </div>
+              {!doneToday && <button className={styles.primary} onClick={() => begin({ ...newSession(today, DAILY_MINUTES, false), daily: true })}>Start</button>}
+            </section>
+          );
+        })()}
 
         {saved && (
           <section className={styles.resume}>

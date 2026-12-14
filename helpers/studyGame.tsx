@@ -28,6 +28,8 @@ export type Session = {
   timeLeftAtFinishMs: number;
   /** Which saved set this game came from, so its best score can be remembered. */
   libId?: string;
+  /** True for the one-a-day challenge. */
+  daily?: boolean;
 };
 
 export const MAX_MINUTES = 240;
@@ -247,6 +249,45 @@ export function removeFromLibrary(userId: number, id: string): SavedSet[] {
   const lib = loadLibrary(userId).filter((x) => x.id !== id);
   write(key(userId, "library"), lib);
   return lib;
+}
+
+// ---- Daily challenge: 10 questions picked from the saved sets, the same for the whole day ----
+export const DAILY_COUNT = 10;
+export const DAILY_MINUTES = 10;
+export type Daily = { lastDay: string; lastPercent: number; streak: number; best: number };
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const todayKey = (now = new Date()) => localDay(now);
+export const loadDaily = (userId: number): Daily => ({ lastDay: "", lastPercent: 0, streak: 0, best: 0, ...read<Partial<Daily>>(key(userId, "daily"), {}) });
+
+function seeded(seed: string): () => number {
+  let h = 1779033703;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 3432918353) << 13 | h >>> 19;
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Today's challenge, or null when the saved sets hold too few questions. */
+export function buildDaily(lib: SavedSet[], now = new Date()): { title: string; kind: "notes"; questions: StudyQuestion[] } | null {
+  const pool = lib.flatMap((x) => x.questions);
+  if (pool.length < 5) return null;
+  const rnd = seeded(`daily:${localDay(now)}:${pool.length}`);
+  return { title: "Daily challenge", kind: "notes", questions: shuffle(pool, rnd).slice(0, DAILY_COUNT) };
+}
+
+export function recordDaily(userId: number, percent: number, now = new Date()): Daily {
+  const d = loadDaily(userId);
+  const today = localDay(now);
+  if (d.lastDay === today) return d;
+  const yesterday = localDay(new Date(now.getTime() - 86_400_000));
+  const next: Daily = { lastDay: today, lastPercent: percent, streak: d.lastDay === yesterday ? d.streak + 1 : 1, best: Math.max(d.best, percent) };
+  write(key(userId, "daily"), next);
+  return next;
 }
 
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
