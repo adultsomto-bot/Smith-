@@ -9,6 +9,8 @@ export const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("toggleModel"), provider, model: z.string().min(1).max(120), enabled: z.boolean() }),
   z.object({ op: z.literal("setPriority"), provider, priority: z.number().int().min(1).max(9) }),
   z.object({ op: z.literal("test"), provider, model: z.string().max(120).optional() }),
+  z.object({ op: z.literal("getMode") }),
+  z.object({ op: z.literal("setMode"), mode: z.enum(["balanced", "smart"]) }),
   z.object({
     op: z.literal("analytics"),
     days: z.number().int().min(1).max(90).default(7),
@@ -87,7 +89,8 @@ async function call<T>(body: AiInput): Promise<T> {
 }
 
 export const adminAiStatus = () => call<AiProviderStatus[]>({ op: "status" });
-export const adminAiAction = (body: Exclude<AiInput, { op: "status" | "test" | "analytics" }>) => call<{ ok: true }>(body);
+export const adminAiAction = (body: Exclude<AiInput, { op: "status" | "test" | "analytics" | "getMode" }>) => call<{ ok: true }>(body);
+export const adminAiMode = () => call<{ mode: "balanced" | "smart" }>({ op: "getMode" });
 export const adminAiTest = (provider: string, model?: string) =>
   call<{ ok: boolean; ms: number; status: number | null; message: string }>({ op: "test", provider, model });
 export const adminAiAnalytics = (q: { days: number; provider?: string; model?: string; task?: string }) =>

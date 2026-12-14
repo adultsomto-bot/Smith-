@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, CheckCircle2, ExternalLink, FlaskConical, Gaug
 import {
   adminAiAction,
   adminAiAnalytics,
+  adminAiMode,
   adminAiStatus,
   adminAiTest,
   type AiProviderStatus,
@@ -172,6 +173,7 @@ export const AdminAi = () => {
   const [testingId, setTestingId] = useState<string | null>(null);
 
   const status = useQuery({ queryKey: STATUS_KEY, queryFn: adminAiStatus });
+  const mode = useQuery({ queryKey: ["admin", "ai", "mode"], queryFn: adminAiMode });
   const analytics = useQuery({
     queryKey: ["admin", "ai", "analytics", days, fProvider, fTask],
     queryFn: () => adminAiAnalytics({ days, provider: fProvider, task: fTask }),
@@ -218,6 +220,31 @@ export const AdminAi = () => {
         <div className={styles.tiles}>
           <StatTile label="Providers on" value={`${connected} of ${providers.length}`} hint="Connected and switched on" icon={<Layers size={16} />} accent />
           <StatTile label="Calls today" value={String(a?.periods.today ?? 0)} hint={`${a?.periods.d7 ?? 0} in 7 days · ${a?.periods.d30 ?? 0} in 30`} icon={<Activity size={16} />} />
+        </div>
+        <div className={styles.modeRow}>
+          <strong>How Smith shares the work</strong>
+          <div className={styles.modeBtns}>
+            {([
+              ["balanced", "Share the load", "Every model that is good at the task takes turns, favouring the provider with the most free quota left."],
+              ["smart", "Best for the task", "Always the single best model for the task first (usually Gemini), others only as backup."],
+            ] as const).map(([id, label, hint]) => (
+              <button
+                key={id}
+                type="button"
+                className={`${styles.modeBtn} ${(mode.data?.mode ?? "balanced") === id ? styles.modeOn : ""}`}
+                disabled={act.isPending}
+                onClick={() => act.mutate({ op: "setMode", mode: id }, { onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin", "ai", "mode"] }) })}
+                title={hint}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className={styles.hint}>
+            {(mode.data?.mode ?? "balanced") === "balanced"
+              ? "Sharing the load: coding goes to the best coders, maths to the best at maths, voice to the fastest. Models within two points of the best take turns, so one provider doesn't use up its free quota first."
+              : "Best for the task: the top-scoring model answers first. Switch to Share the load if Gemini's free quota runs out."}
+          </p>
         </div>
         {connected === 0 && (
           <p className={styles.hint}>

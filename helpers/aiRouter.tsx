@@ -885,6 +885,35 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
   });
   entries.sort((a, b) => b.rank - a.rank);
 
+  // Balanced mode (the default): every model that is nearly as good as the best one for this task (within 2 points)
+  // takes a turn, weighted by how much free quota the provider has left today. Gemini no longer answers everything
+  // just because it scores a point higher. "smart" mode keeps the strict best-first order.
+  if ((cfg.get("ai.mode") ?? "balanced") !== "smart" && entries.length > 1) {
+    const top = entries[0].rank;
+    const pool = entries.filter((e) => e.rank >= top - 20);
+    const rest = entries.filter((e) => e.rank < top - 20);
+    const perProviderInPool = new Map<string, number>();
+    for (const e of pool) perProviderInPool.set(e.p.id, (perProviderInPool.get(e.p.id) ?? 0) + 1);
+    const weightOf = (e: (typeof entries)[number]) => {
+      const today = usage.get(e.p.id)?.today ?? 0;
+      const frac = Math.min(0.95, today / (e.p.limits.rpd ?? 1000));
+      return ((1 - frac) ** 2 + 0.02) / (perProviderInPool.get(e.p.id) ?? 1);
+    };
+    const ordered: typeof entries = [];
+    const left = [...pool];
+    while (left.length) {
+      const weights = left.map(weightOf);
+      let pick = Math.random() * weights.reduce((a, b) => a + b, 0);
+      let idx = 0;
+      for (; idx < left.length - 1; idx++) {
+        pick -= weights[idx];
+        if (pick <= 0) break;
+      }
+      ordered.push(left.splice(idx, 1)[0]);
+    }
+    entries.splice(0, entries.length, ...ordered, ...rest);
+  }
+
   const chain: typeof entries = [];
   const perProvider = new Map<string, number>();
   for (const e of entries) {
@@ -1101,6 +1130,12 @@ export async function testProvider(id: string, modelId?: string): Promise<{ ok: 
   }
   await setAiSetting(`ai.p.${p.id}.lastTest`, JSON.stringify({ at: Date.now(), ok, ms, status, message, listed }));
   return { ok, ms, status, message };
+}
+
+export type RoutingMode = "balanced" | "smart";
+export async function getRoutingMode(): Promise<RoutingMode> {
+  const cfg = await loadCfg(true);
+  return cfg.get("ai.mode") === "smart" ? "smart" : "balanced";
 }
 
 export async function getAiStatus() {
