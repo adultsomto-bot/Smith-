@@ -98,7 +98,6 @@ export const getSecurityEvents = () => call<SecurityEvents>({ op: "security" });
 export interface PulseInfo {
   dbMs: number;
   reminders: { pending: number; overdue: number };
-  googleLinked: number;
   voiceReplyMs: number;
   slowestProvider: { name: string; ms: number } | null;
   providers: { name: string; ok: number; fail: number; ms: number }[];

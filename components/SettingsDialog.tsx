@@ -5,7 +5,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "./Button";
 import { Input } from "./Input";
 import { Textarea } from "./Textarea";
-import { GoogleConnect } from "./GoogleConnect";
 import { Switch } from "./Switch";
 import { ToggleGroup, ToggleGroupItem } from "./ToggleGroup";
 import { IconButtonTip } from "./IconButtonTip";
@@ -278,10 +277,6 @@ export const SettingsDialog = ({
                 <Trash2 /> Delete all chats
               </Button>
             )}
-          </section>
-          <section className={styles.section}>
-            <h3 className={styles.sectionTitle}>Connected apps</h3>
-            <GoogleConnect noteClassName={styles.sectionNote} />
           </section>
           <section className={styles.section}>
             <h3 className={styles.sectionTitle}>Privacy and account</h3>

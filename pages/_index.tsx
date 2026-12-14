@@ -310,29 +310,6 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
     return () => window.removeEventListener("online", flush);
   }, []);
 
-  // Google sends people back with ?google=connected (or denied/failed/notconfigured).
-  useEffect(() => {
-    try {
-      const url = new URL(window.location.href);
-      const g = url.searchParams.get("google");
-      if (!g) return;
-      const why = url.searchParams.get("why") ?? "";
-      url.searchParams.delete("google");
-      url.searchParams.delete("why");
-      window.history.replaceState({}, "", url.pathname + (url.search || "") + url.hash);
-      if (g === "connected") toast.success("Google connected. Try: what's on my calendar this week?");
-      else if (g === "denied") toast.error("Google access was not allowed, so nothing was connected.");
-      else if (g === "notconfigured") toast.error("Google isn't set up on this Smith yet.");
-      else if (why === "token:invalid_client") toast.error("Google rejected the client secret. In Cloudflare, re-paste GOOGLE_CLIENT_SECRET (and check GOOGLE_CLIENT_ID).");
-      else if (why === "token:redirect_uri_mismatch") toast.error("Google says the redirect address doesn't match. Add https://smith.adultsomto.workers.dev/_api/google/callback to the client.");
-      else if (why === "token:no_refresh_token") toast.error("Google didn't give a lasting permission. Remove Smith at myaccount.google.com/permissions, then connect again.");
-      else if (why === "state") toast.error("The sign-in link expired or you were signed out. Open Smith, sign in, and try again.");
-      else toast.error(`Couldn't connect Google${why ? ` (${why.replace("token:", "")})` : ""}. Please try again.`);
-    } catch {
-      // ignore
-    }
-  }, []);
-
   // A shared link like smith.../?q=question opens Smith with that question ready to send.
   useEffect(() => {
     if (!store.ready) return;

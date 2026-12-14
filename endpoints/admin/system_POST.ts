@@ -23,8 +23,6 @@ const SECRETS: { name: string; what: string; required: boolean }[] = [
   { name: "CLOUDFLARE_ACCOUNT_ID", what: "Cloudflare account id for Workers AI", required: false },
   { name: "TAVILY_API_KEY", what: "Tavily web search (backup when Google search fails)", required: false },
   { name: "GITHUB_TOKEN", what: "Optional: raises the GitHub reading limit for the GitHub lookup tool (any free token, no permissions needed)", required: false },
-  { name: "GOOGLE_CLIENT_ID", what: "Google sign-in for Calendar and Gmail (Connect Google)", required: false },
-  { name: "GOOGLE_CLIENT_SECRET", what: "Google sign-in secret for Calendar and Gmail", required: false },
   { name: "BREVO_API_KEY", what: "Brevo email (reset codes, new sign-in alerts)", required: false },
   { name: "EMAIL_FROM_ADDRESS", what: "Verified sender address in Brevo", required: false },
 ];

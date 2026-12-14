@@ -23,9 +23,8 @@ async function pulse(): Promise<PulseInfo> {
   const t0 = Date.now();
   await sql`select 1`.execute(db);
   const dbMs = Date.now() - t0;
-  const [rem, goog, prov, voice] = await Promise.all([
+  const [rem, prov, voice] = await Promise.all([
     safe(sql<{ pending: number; overdue: number }>`select count(*)::int as pending, count(*) filter (where due_at < now())::int as overdue from reminders where sent_at is null`.execute(db), { rows: [{ pending: 0, overdue: 0 }] } as any),
-    safe(sql<{ n: number }>`select count(*)::int as n from google_accounts`.execute(db), { rows: [{ n: 0 }] } as any),
     safe(sql<{ provider: string; ok: number; fail: number; avgms: number }>`
       select provider, count(*) filter (where ok)::int as ok, count(*) filter (where not ok)::int as fail,
              coalesce(avg(latency_ms) filter (where ok), 0)::int as avgms
@@ -41,7 +40,6 @@ async function pulse(): Promise<PulseInfo> {
   return {
     dbMs,
     reminders: { pending: (rem.rows as any[])[0]?.pending ?? 0, overdue: (rem.rows as any[])[0]?.overdue ?? 0 },
-    googleLinked: (goog.rows as any[])[0]?.n ?? 0,
     voiceReplyMs: (voice.rows as any[])[0]?.avgms ?? 0,
     slowestProvider: slow ? { name: slow.name, ms: slow.ms } : null,
     providers,

@@ -97,7 +97,6 @@ const PulseCard = () => {
             <StatTile label="Database" value={`${d.dbMs} ms`} hint={d.dbMs > 400 ? "Slow: Neon may be waking up" : "Answering quickly"} />
             <StatTile label="Voice replies (24h)" value={d.voiceReplyMs ? `${(d.voiceReplyMs / 1000).toFixed(1)} s` : "–"} hint="Average time the AI takes to start a voice reply" />
             <StatTile label="Reminders waiting" value={nf.format(d.reminders.pending)} hint={d.reminders.overdue ? `${d.reminders.overdue} overdue, sent on the next hourly run` : "None overdue"} />
-            <StatTile label="Google linked" value={nf.format(d.googleLinked)} hint="People who connected Calendar or Gmail" />
           </div>
           {d.providers.length > 0 && (
             <div className={styles.stack}>
