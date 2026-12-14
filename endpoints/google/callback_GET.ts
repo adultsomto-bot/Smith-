@@ -16,12 +16,13 @@ export async function handle(request: Request) {
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state") ?? "";
   if (url.searchParams.get("error") || !code) return go(`${origin}/?google=denied`);
-  if (!(await verifyState(state, userId))) return go(`${origin}/?google=failed`);
+  if (!(await verifyState(state, userId))) return go(`${origin}/?google=failed&why=state`);
   try {
     await finishConnect(code, origin, userId);
     return go(`${origin}/?google=connected`);
   } catch (err) {
     if (!(err instanceof GoogleError)) console.error("google connect failed", err);
-    return go(`${origin}/?google=failed`);
+    const why = err instanceof GoogleError ? err.message.replace(/[^a-z_:0-9]/gi, "").slice(0, 40) : "server";
+    return go(`${origin}/?google=failed&why=${encodeURIComponent(why || "server")}`);
   }
 }

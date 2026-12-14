@@ -98,7 +98,12 @@ export async function finishConnect(code: string, origin: string, userId: number
     signal: AbortSignal.timeout(15_000),
   });
   const data: any = await res.json().catch(() => null);
-  if (!res.ok || !data?.refresh_token) throw new GoogleError("Google did not give Smith permission. Try connecting again and tick every box.");
+  if (!res.ok) {
+    const code = String(data?.error ?? res.status).slice(0, 40);
+    console.error("google token exchange refused:", code, String(data?.error_description ?? "").slice(0, 200));
+    throw new GoogleError(`token:${code}`);
+  }
+  if (!data?.refresh_token) throw new GoogleError("token:no_refresh_token");
   const scopes = String(data.scope ?? "");
   if (!scopes.includes("calendar.events") && !scopes.includes("gmail")) throw new GoogleError("No Google permissions were granted.");
   let email = "";
