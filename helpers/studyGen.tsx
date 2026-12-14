@@ -11,7 +11,7 @@ const SYSTEM = `You build exam practice for a student. You are given study mater
 
 Decide which it is and put it in "kind": "notes" or "past".
 
-If NOTES: write fresh multiple-choice questions that test understanding of what the notes actually say (facts, definitions, reasoning, calculations, application). Mix easy, medium and hard. Do not invent facts that are not supported by the material. Spread the questions across the material.
+If NOTES: write fresh multiple-choice questions that test understanding of what the notes actually say (facts, definitions, reasoning, calculations, application). Make this a HARD exam: about 70% of the questions must be difficult, targeting the hardest, most detailed and most easily confused parts of the material (exceptions, multi-step calculations, comparisons, edge cases, application to new situations, small details that students usually miss), and the rest medium. No trivial recall questions. Cover EVERYTHING in the material, not just the start: every section, table, diagram, formula and worked example (read text in photos and diagrams carefully). Only use facts supported by the material or by well-established textbook knowledge; never invent facts. Wrong options must be the mistakes a clever student would actually make.
 If PAST: use the paper's own questions. Keep each question's wording and its own options (fix obvious scan or typing errors). If a question is theory or has no options, turn it into a multiple-choice question with one correct answer and three believable wrong ones. If the paper has fewer questions than requested, add new questions of the same style on the same topics to reach the number.
 
 Rules for every question:
@@ -20,7 +20,7 @@ Rules for every question:
 - "explanation" is the worked solution: for calculations show each step with the numbers and units and the formula used; for theory say why the answer is right and, briefly, why the most tempting wrong option is wrong. Keep it clear and short (2 to 6 sentences or steps).
 - "topic" is a 1 to 3 word label for the topic.
 - Write in English. Use plain text; write maths with simple characters (x^2, sqrt(), /). No markdown.
-- Check your own answers carefully: a wrong answer key hurts the student.`;
+- Work every calculation twice before writing the answer key. A wrong answer key hurts the student, so write only questions you are certain about; skip any you are not sure of.`;
 
 const schemaFor = {
   type: "OBJECT",
@@ -112,8 +112,9 @@ export async function makeStudySet(files: { name: string; dataUrl: string }[], n
   if (notes?.trim()) parts.push({ text: `Pasted notes:\n${notes.trim()}` });
   if (parts.length === 0) throw new StudyError("Add a PDF or paste some notes first.");
 
-  const first = Math.ceil(count / 2);
-  const second = count - first;
+  const want = count + 9; // a few spare, because any question the checker disagrees with is dropped
+  const first = Math.ceil(want / 2);
+  const second = want - first;
   const steer = focus?.trim() ? ` The student asked: "${focus.trim().replace(/"/g, "'")}".` : "";
   const [a, b] = await Promise.all([
     callOnce(keys, parts, `Write ${first} questions from the FIRST half of the material (for a past paper: the first half of its questions).${steer}`),
@@ -127,5 +128,40 @@ export async function makeStudySet(files: { name: string; dataUrl: string }[], n
     seen.add(k);
     questions.push(q);
   }
-  return { kind: a.kind, title: a.title || b?.title || "Practice set", questions: questions.slice(0, count) };
+  const checked = await verify(keys, parts, questions);
+  const final = checked.length >= Math.min(count, 20) ? checked : questions;
+  return { kind: a.kind, title: a.title || b?.title || "Practice set", questions: final.slice(0, count) };
+}
+
+
+/** Second opinion: a fresh call solves every question without seeing the answer key; questions where it disagrees are dropped. */
+async function verify(keys: string[], parts: Part[], qs: StudyQuestion[]): Promise<StudyQuestion[]> {
+  const schema = { type: "OBJECT", properties: { picks: { type: "ARRAY", items: { type: "OBJECT", properties: { n: { type: "INTEGER" }, pick: { type: "INTEGER" } }, required: ["n", "pick"] } } }, required: ["picks"] };
+  const list = qs.map((q, i) => `#${i}: ${q.q}\n${q.options.map((o, j) => `${j}) ${o}`).join("\n")}`).join("\n\n");
+  const instruction = `Solve each question below yourself, carefully, using the material and standard textbook knowledge. For calculations, compute step by step. For each question return n (its number) and pick (0-3, the index of the single correct option).\n\n${list}`;
+  for (const model of MODELS) {
+    for (const key of keys) {
+      try {
+        const res = await fetch(`${API}/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          signal: AbortSignal.timeout(90_000),
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [...parts, { text: instruction }] }],
+            generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: 8000, temperature: 0 },
+          }),
+        });
+        if (!res.ok) continue;
+        const data: any = await res.json();
+        const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
+        const picks = new Map<number, number>();
+        for (const p of JSON.parse(text)?.picks ?? []) picks.set(Number(p.n), Number(p.pick));
+        if (picks.size < qs.length * 0.6) continue;
+        return qs.filter((q, i) => !picks.has(i) || picks.get(i) === q.answer);
+      } catch (err) {
+        console.error(`study verify ${model} failed`, err);
+      }
+    }
+  }
+  return qs;
 }

@@ -15,6 +15,7 @@ import styles from "./study.module.css";
 
 const MAX_FILES = 3;
 const MAX_PDF_BYTES = 3_500_000;
+import { imagesToPdf, isImageFile } from "../helpers/imagesToPdf";
 const MAX_TOTAL_BYTES = 8_000_000;
 const LETTERS = ["A", "B", "C", "D"];
 const PRESETS = [20, 35, 45, 60, 90];
@@ -76,8 +77,20 @@ function StudyApp({ userId }: { userId: number }) {
 
   const addFiles = useCallback(
     async (list: FileList | File[]) => {
-      const incoming = Array.from(list);
+      let incoming = Array.from(list);
       const next = [...files];
+      const pics = incoming.filter(isImageFile);
+      if (pics.length) {
+        try {
+          const pdf = await imagesToPdf(pics.slice(0, 12));
+          const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, "");
+          incoming = [...incoming.filter((f) => !isImageFile(f)), new File([pdf], `Photos of notes ${stamp}.pdf`, { type: "application/pdf" })];
+          toast.success(`Turned ${Math.min(pics.length, 12)} picture${pics.length > 1 ? "s" : ""} into a PDF.`);
+        } catch {
+          toast.error("Couldn't read that picture. Try a JPG or PNG.");
+          incoming = incoming.filter((f) => !isImageFile(f));
+        }
+      }
       for (const f of incoming) {
         if (next.length >= MAX_FILES) {
           toast.error(`You can add up to ${MAX_FILES} PDFs.`);
@@ -203,8 +216,8 @@ function StudyApp({ userId }: { userId: number }) {
           <Upload size={30} />
           <p><strong>Drop PDFs here</strong> or</p>
           <button className={styles.primary} onClick={() => inputRef.current?.click()}>Choose PDFs</button>
-          <small>Up to {MAX_FILES} files, 3.5 MB each (8 MB in all). Notes, textbook pages, or past questions.</small>
-          <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple className={styles.hidden} tabIndex={-1} aria-hidden="true" onChange={(e) => { void addFiles(e.currentTarget.files ?? []); e.currentTarget.value = ""; }} />
+          <small>Up to {MAX_FILES} files, 3.5 MB each (8 MB in all). PDFs or photos of notes, textbook pages, or past questions (pictures become a PDF).</small>
+          <input ref={inputRef} type="file" accept="application/pdf,.pdf,image/*" multiple className={styles.hidden} tabIndex={-1} aria-hidden="true" onChange={(e) => { void addFiles(e.currentTarget.files ?? []); e.currentTarget.value = ""; }} />
         </section>
 
         {files.length > 0 && (
