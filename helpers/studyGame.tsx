@@ -290,7 +290,7 @@ export function recordDaily(userId: number, percent: number, now = new Date()): 
   return next;
 }
 
-const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+const dayOf = (d: Date) => localDay(d);
 
 export function recordResult(userId: number, r: Result, now = new Date()): Stats {
   const st = loadStats(userId);

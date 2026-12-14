@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Download, FileText, Flag, Flame, Grid3x3, Layers, Pause, Play, Plus, RotateCcw, Share2, Shuffle, Trash2, Trophy, Upload, X, Zap } from "lucide-react";
+import { ArrowLeft, Bell, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Download, FileText, Flag, Flame, Grid3x3, Layers, Pause, Play, Plus, RotateCcw, Share2, Shuffle, Trash2, Trophy, Upload, X, Zap } from "lucide-react";
 import { useAuth } from "../helpers/useAuth";
 import { useAppConfig } from "../helpers/useAppConfig";
 import { SplashScreen } from "../components/AccessScreens";
+import { postProgress } from "../endpoints/study/progress_POST.schema";
+import { enablePush } from "../helpers/pushClient";
 import { postStudy, COUNTS, type Difficulty, type StudyQuestion } from "../endpoints/study_POST.schema";
 import { downloadPdf } from "../helpers/fileBuilders";
 import { toast } from "../helpers/toast";
@@ -62,6 +64,7 @@ function StudyApp({ userId }: { userId: number }) {
   const [cardSet, setCardSet] = useState<SavedSet | null>(null);
   const [count, setCount] = useState<10 | 20 | 35>(35);
   const [difficulty, setDifficulty] = useState<Difficulty>("hard");
+  const [remind, setRemind] = useState<boolean | null>(null);
   const [daily, setDaily] = useState(() => loadDaily(userId));
   const [library, setLibrary] = useState<SavedSet[]>(() => loadLibrary(userId));
   const [session, setSession] = useState<Session | null>(null);
@@ -78,6 +81,31 @@ function StudyApp({ userId }: { userId: number }) {
   });
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Tell the server where the streak stands (for the study reminders) and read the reminder choice.
+  useEffect(() => {
+    const st = loadStats(userId);
+    const call = st.sessions > 0 ? postProgress({ op: "sync", streak: st.dayStreak, lastDay: st.lastDay }) : postProgress({ op: "get" });
+    call.then((p) => setRemind(p.remind)).catch(() => setRemind(null));
+  }, [userId]);
+
+  const toggleRemind = async () => {
+    const turnOn = !(remind ?? true);
+    try {
+      if (turnOn && typeof Notification !== "undefined" && Notification.permission !== "granted") {
+        await enablePush();
+        if (Notification.permission !== "granted") {
+          toast.error("Notifications are blocked for Smith. Allow them in your browser's site settings, then try again.");
+          return;
+        }
+      }
+      const p = await postProgress({ op: "remind", on: turnOn });
+      setRemind(p.remind);
+      toast.success(turnOn ? "Study reminders are on." : "Study reminders are off.");
+    } catch {
+      toast.error("Couldn't change that. Try again.");
+    }
+  };
 
   // Keep a session in progress safe if the page is closed.
   useEffect(() => {
@@ -156,7 +184,9 @@ function StudyApp({ userId }: { userId: number }) {
     const done = finish(s);
     saveSession(userId, null);
     const res = scoreSession(done);
-    setStats(recordResult(userId, res));
+    const newStats = recordResult(userId, res);
+    setStats(newStats);
+    postProgress({ op: "sync", streak: newStats.dayStreak, lastDay: newStats.lastDay }).then((p) => setRemind(p.remind)).catch(() => undefined);
     if (done.libId) setLibrary(noteLibraryResult(userId, done.libId, res.percent));
     if (done.daily) setDaily(recordDaily(userId, res.percent));
     setSession(done);
@@ -222,6 +252,13 @@ function StudyApp({ userId }: { userId: number }) {
             <div><strong>{accuracy}%</strong><span>accuracy</span></div>
             <div><strong>{stats.dayStreak}</strong><span>day streak</span></div>
           </section>
+        )}
+
+        {stats.sessions > 0 && remind !== null && (
+          <button className={styles.remind} onClick={() => void toggleRemind()} aria-pressed={remind}>
+            <Bell size={16} /> Study reminders: <b>{remind ? "On" : "Off"}</b>
+            <small>{remind ? "A nudge at 5:30pm, and a last-chance one at 8:30pm if your streak is at risk." : "Tap to get streak reminders."}</small>
+          </button>
         )}
 
         {(() => {

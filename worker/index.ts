@@ -122,6 +122,18 @@ export default {
             }
           }
           await processPushQueue();
+          if (event.cron.startsWith("30 ")) {
+            // Study streak reminders (separate from the daily notifications): Lagos 17:30 and 20:30.
+            try {
+              const h = new Date().getUTCHours();
+              if (h === 16 || h === 19) {
+                const { sendStudyReminders } = await import("../helpers/studyReminders");
+                console.log("study reminders", await sendStudyReminders(h === 16 ? 1 : 2));
+              }
+            } catch (err) {
+              console.error("study reminders failed", err);
+            }
+          }
           try {
             const { deliverDueReminders } = await import("../helpers/reminders");
             await deliverDueReminders();
