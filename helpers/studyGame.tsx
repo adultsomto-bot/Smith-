@@ -30,6 +30,8 @@ export type Session = {
   libId?: string;
   /** True for the one-a-day challenge. */
   daily?: boolean;
+  /** Code of the shared challenge this game belongs to. */
+  challenge?: string;
 };
 
 export const MAX_MINUTES = 240;
@@ -224,7 +226,7 @@ export function levelInfo(xp: number): { level: number; into: number; need: numb
 }
 
 // ---- Saved sets: the last few sets stay on the phone so they can be replayed or turned into flashcards ----
-export type SavedSet = { id: string; title: string; kind: "notes" | "past"; questions: StudyQuestion[]; createdAt: number; plays: number; bestPercent: number };
+export type SavedSet = { shareCode?: string; id: string; title: string; kind: "notes" | "past"; questions: StudyQuestion[]; createdAt: number; plays: number; bestPercent: number };
 const MAX_SAVED = 8;
 export const loadLibrary = (userId: number): SavedSet[] => {
   const lib = read<SavedSet[]>(key(userId, "library"), []);
@@ -242,6 +244,11 @@ export function saveToLibrary(userId: number, set: { title: string; kind: "notes
 }
 export function noteLibraryResult(userId: number, id: string | undefined, percent: number): SavedSet[] {
   const lib = loadLibrary(userId).map((x) => (x.id === id ? { ...x, plays: x.plays + 1, bestPercent: Math.max(x.bestPercent, percent) } : x));
+  write(key(userId, "library"), lib);
+  return lib;
+}
+export function setShareCode(userId: number, id: string, code: string | undefined): SavedSet[] {
+  const lib = loadLibrary(userId).map((x) => (x.id === id ? { ...x, shareCode: code } : x));
   write(key(userId, "library"), lib);
   return lib;
 }

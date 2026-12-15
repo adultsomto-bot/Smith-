@@ -4,13 +4,14 @@ import { ArrowLeft, Bell, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Dow
 import { useAuth } from "../helpers/useAuth";
 import { useAppConfig } from "../helpers/useAppConfig";
 import { SplashScreen } from "../components/AccessScreens";
+import { postShare, type SharedSet } from "../endpoints/study/share_POST.schema";
 import { postProgress } from "../endpoints/study/progress_POST.schema";
 import { enablePush } from "../helpers/pushClient";
 import { postStudy, COUNTS, LANGUAGES, type Difficulty, type StudyLanguage, type StudyQuestion } from "../endpoints/study_POST.schema";
 import { downloadPdf } from "../helpers/fileBuilders";
 import { toast } from "../helpers/toast";
 import {
-  clock, extendTime, finish, levelInfo, buildDaily, clearPile, daysUntil, loadExam, loadPile, recordTopics, saveExam, updatePile, weakTopics, DAILY_MINUTES, loadDaily, recordDaily, todayKey, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
+  clock, extendTime, finish, levelInfo, buildDaily, clearPile, daysUntil, loadExam, loadPile, recordTopics, saveExam, updatePile, weakTopics, DAILY_MINUTES, loadDaily, recordDaily, todayKey, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, setShareCode, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
   LIFELINES, MAX_MINUTES, type Result, type SavedSet, type Session, type Stats,
 } from "../helpers/studyGame";
 import styles from "./study.module.css";
@@ -60,7 +61,8 @@ export default function StudyPage() {
 
 function StudyApp({ userId }: { userId: number }) {
   const navigate = useNavigate();
-  const [view, setView] = useState<"setup" | "making" | "play" | "result" | "cards">("setup");
+  const [view, setView] = useState<"setup" | "making" | "play" | "result" | "cards" | "challenge">("setup");
+  const [challenge, setChallenge] = useState<SharedSet | null>(null);
   const [cardSet, setCardSet] = useState<SavedSet | null>(null);
   const [count, setCount] = useState<10 | 20 | 35>(35);
   const [difficulty, setDifficulty] = useState<Difficulty>("hard");
@@ -85,6 +87,43 @@ function StudyApp({ userId }: { userId: number }) {
   });
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // A friend's challenge link (?join=CODE) opens that challenge.
+  useEffect(() => {
+    let code = "";
+    try { code = new URLSearchParams(window.location.search).get("join") ?? ""; } catch { /* ignore */ }
+    if (!code) return;
+    window.history.replaceState(null, "", "/study");
+    postShare<SharedSet>({ op: "get", code })
+      .then((c) => { setChallenge(c); setView("challenge"); })
+      .catch((e) => toast.error(e instanceof Error ? e.message : "Couldn't open that challenge."));
+  }, []);
+
+  const shareSet = async (x: SavedSet) => {
+    try {
+      let code = x.shareCode;
+      if (!code) {
+        const r = await postShare<{ code: string }>({ op: "create", title: x.title, kind: x.kind, questions: x.questions });
+        code = r.code;
+        setLibrary(setShareCode(userId, x.id, code));
+      }
+      await shareLink(x.title, code);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't make a link.");
+    }
+  };
+  const unshareSet = async (x: SavedSet) => {
+    if (!x.shareCode) return;
+    try {
+      await postShare({ op: "remove", code: x.shareCode });
+      setLibrary(setShareCode(userId, x.id, undefined));
+      toast.success("Stopped sharing. The old link no longer works.");
+    } catch {
+      toast.error("Couldn't stop sharing. Try again.");
+    }
+  };
+  const playChallenge = (c: SharedSet) =>
+    begin({ ...newSession({ title: c.title, kind: c.kind, questions: c.questions }, Math.max(5, Math.ceil(c.questions.length * 0.9)), false), challenge: c.code });
 
   // Tell the server where the streak stands (for the study reminders) and read the reminder choice.
   useEffect(() => {
@@ -196,11 +235,27 @@ function StudyApp({ userId }: { userId: number }) {
     postProgress({ op: "sync", streak: newStats.dayStreak, lastDay: newStats.lastDay }).then((p) => setRemind(p.remind)).catch(() => undefined);
     if (done.libId) setLibrary(noteLibraryResult(userId, done.libId, res.percent));
     if (done.daily) setDaily(recordDaily(userId, res.percent));
+    if (done.challenge) {
+      postShare<SharedSet>({ op: "score", code: done.challenge, correct: res.correct, total: res.total, points: res.points, seconds: Math.round(res.timeUsedMs / 1000) })
+        .then(setChallenge)
+        .catch(() => undefined);
+    }
     setSession(done);
     setView("result");
   };
 
   if (view === "making") return <Making />;
+  if (view === "challenge" && challenge) {
+    return (
+      <ChallengeScreen
+        data={challenge}
+        onBack={() => setView(session && session.phase === "finished" ? "result" : "setup")}
+        onPlay={() => playChallenge(challenge)}
+        onSave={() => { setLibrary(saveToLibrary(userId, { title: challenge.title, kind: challenge.kind, questions: challenge.questions }).lib); toast.success("Saved to your sets."); }}
+        onShare={() => void shareLink(challenge.title, challenge.code)}
+      />
+    );
+  }
   if (view === "cards" && cardSet) return <FlashCards title={cardSet.title} questions={cardSet.questions} onDone={() => { setView("setup"); setCardSet(null); }} />;
   if (view === "play" && session) return <PlayScreen key={session.startedAt} session={session} setSession={setSession} onFinish={finishSession} onQuit={() => { saveSession(userId, null); setSession(null); setView("setup"); }} />;
   if (view === "result" && session) {
@@ -213,6 +268,7 @@ function StudyApp({ userId }: { userId: number }) {
           const s = retryMissed(session, Math.max(5, Math.ceil(minutes / 3)));
           if (s) begin(s);
         }}
+        onBoard={session.challenge && challenge ? () => setView("challenge") : undefined}
         onNew={() => { setSession(null); setFiles([]); setNotes(""); setView("setup"); }}
         onAsk={(text) => {
           try { sessionStorage.setItem("smith:prefill", text); } catch { /* ignore */ }
@@ -439,6 +495,8 @@ function StudyApp({ userId }: { userId: number }) {
                 </div>
                 <button className={styles.primary} onClick={() => begin({ ...newSession(x, minutes, instant), libId: x.id })}><Shuffle size={14} /> Play</button>
                 <button className={styles.ghost} onClick={() => { setCardSet(x); setView("cards"); }}><Layers size={14} /> Cards</button>
+                <button className={styles.ghost} onClick={() => void shareSet(x)}><Share2 size={14} /> {x.shareCode ? "Link" : "Challenge"}</button>
+                {x.shareCode && <button className={styles.ghost} onClick={() => void unshareSet(x)}>Unshare</button>}
                 <button className={styles.ghost} aria-label={`Delete ${x.title}`} onClick={() => setLibrary(removeFromLibrary(userId, x.id))}><Trash2 size={14} /></button>
               </div>
             ))}
@@ -674,9 +732,10 @@ interface ResultsProps {
   onMissed: () => void;
   onNew: () => void;
   onAsk: (text: string) => void;
+  onBoard?: () => void;
 }
 
-function Results({ session: s, stats, onAgain, onMissed, onNew, onAsk }: ResultsProps) {
+function Results({ session: s, stats, onAgain, onMissed, onNew, onAsk, onBoard }: ResultsProps) {
   const r: Result = useMemo(() => scoreSession(s), [s]);
   const [filter, setFilter] = useState<"all" | "wrong" | "flagged" | "skipped">("all");
   const rows = s.questions
@@ -722,6 +781,7 @@ function Results({ session: s, stats, onAgain, onMissed, onNew, onAsk }: Results
           {r.wrong + r.skipped > 0 && <button className={styles.primary} onClick={onMissed}><RotateCcw size={16} /> Retry the {r.wrong + r.skipped} I missed</button>}
           <button className={styles.ghost} onClick={onAgain}><Shuffle size={16} /> Reshuffle and play again</button>
           <button className={styles.ghost} onClick={() => void downloadPdf(`${s.title} answers`, reviewMarkdown(s, r)).catch(() => toast.error("Couldn't make the PDF."))}><Download size={16} /> Save answers as PDF</button>
+          {onBoard && <button className={styles.primary} onClick={onBoard}><Trophy size={16} /> Leaderboard</button>}
           <button className={styles.ghost} onClick={() => void shareScore(s.title, r)}><Share2 size={16} /> Share my score</button>
           <button className={styles.ghost} onClick={onNew}><Upload size={16} /> New PDFs</button>
         </section>
@@ -826,6 +886,63 @@ function FlashCards({ title, questions, onDone }: { title: string; questions: St
             </div>
           </section>
         )}
+      </main>
+    </div>
+  );
+}
+
+async function shareLink(title: string, code: string) {
+  const url = `${window.location.origin}/study?join=${code}`;
+  const text = `Can you beat me? Try this Smith Study challenge: "${title}"`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "Smith Study challenge", text, url });
+      return;
+    }
+  } catch (e) {
+    if ((e as { name?: string })?.name === "AbortError") return;
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener");
+}
+
+function ChallengeScreen({ data, onBack, onPlay, onSave, onShare }: { data: SharedSet; onBack: () => void; onPlay: () => void; onSave: () => void; onShare: () => void }) {
+  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return (
+    <div className={styles.page}>
+      <title>Challenge · Smith</title>
+      <header className={styles.top}>
+        <button className={styles.back} onClick={onBack} aria-label="Back"><ArrowLeft size={20} /></button>
+        <h1 className={styles.brand}><Trophy size={20} /> Challenge</h1>
+        <span className={styles.spacer} />
+      </header>
+      <main className={styles.cardsMain}>
+        <section className={styles.scoreCard}>
+          <h2>{data.title}</h2>
+          <p className={styles.tip}>
+            {data.questions.length} questions{data.mine ? " · your challenge" : ` · from ${data.by}`} · {data.plays} {data.plays === 1 ? "person has" : "people have"} played
+          </p>
+          <div className={styles.actions}>
+            <button className={styles.primary} onClick={onPlay}><Play size={16} /> Play challenge</button>
+            <button className={styles.ghost} onClick={onShare}><Share2 size={16} /> Invite friends</button>
+            {!data.mine && <button className={styles.ghost} onClick={onSave}>Save to my sets</button>}
+          </div>
+        </section>
+        <section className={styles.board}>
+          <h3>Leaderboard</h3>
+          {data.board.length === 0 ? (
+            <p className={styles.tip}>Nobody has played yet. Be the first on the board.</p>
+          ) : (
+            <ol>
+              {data.board.map((b, i) => (
+                <li key={i} className={b.me ? styles.boardMe : undefined}>
+                  <span className={styles.boardRank}>{i + 1}</span>
+                  <strong>{b.name}{b.me ? " (you)" : ""}</strong>
+                  <span>{b.percent}% · {b.points} pts · {mmss(b.seconds)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       </main>
     </div>
   );

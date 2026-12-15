@@ -545,3 +545,12 @@
 .examBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
 .examBody small { color: var(--muted-foreground); font-size: 0.78rem; line-height: 1.35; }
 .examDate { flex: none; max-width: 9.5rem; padding: 0.45rem 0.5rem; border-radius: 10px; border: 1px solid var(--border); background: var(--background); color: inherit; font: inherit; font-size: 0.85rem; }
+
+.board { width: 100%; display: flex; flex-direction: column; gap: 0.4rem; }
+.board h3 { margin: 0.2rem 0; font-size: 1rem; }
+.board ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.board li { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 12px; background: var(--card); border: 1px solid var(--border); font-size: 0.88rem; }
+.board li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board li span:last-child { color: var(--muted-foreground); font-size: 0.78rem; white-space: nowrap; }
+.boardMe { border-color: var(--primary) !important; background: color-mix(in srgb, var(--primary) 10%, var(--card)) !important; }
+.boardRank { width: 1.6rem; height: 1.6rem; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--muted); font-weight: 600; font-size: 0.78rem; }
