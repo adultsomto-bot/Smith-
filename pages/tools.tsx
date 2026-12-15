@@ -1,0 +1,39 @@
+import { Link } from "react-router-dom";
+import { BookOpen, Calculator, CalendarDays, Camera, FolderKanban, Globe2, Heart, Languages, Library, Quote, Radio, Wallet } from "lucide-react";
+import { ToolPage } from "../components/ToolPage";
+import { Card, Note } from "../components/ToolUi";
+
+const TOOLS = [
+  { to: "/study", icon: BookOpen, name: "Study mode", text: "Turn notes and past papers into timed quizzes." },
+  { to: "/live", icon: Radio, name: "Live quiz room", text: "Play a quiz with classmates at the same time." },
+  { to: "/project", icon: FolderKanban, name: "Project companion", text: "Chapters, deadlines and Smith's review for your project." },
+  { to: "/notes", icon: Library, name: "My course notes", text: "Save notes by course, then ask questions from them." },
+  { to: "/scan", icon: Camera, name: "Scan to notes", text: "Photos of a board or page become clean typed notes." },
+  { to: "/cite", icon: Quote, name: "Reference helper", text: "APA, Harvard and IEEE references in seconds." },
+  { to: "/gpa", icon: Calculator, name: "CGPA calculator", text: "Your CGPA, class of degree and what you need next." },
+  { to: "/timetable", icon: CalendarDays, name: "Timetable", text: "Your lectures and a morning class reminder." },
+  { to: "/opportunities", icon: Globe2, name: "Opportunities", text: "Scholarships, internships and competitions to apply for." },
+  { to: "/budget", icon: Wallet, name: "Budget", text: "Track spending in naira and see where it goes." },
+  { to: "/languages", icon: Languages, name: "Languages", text: "Igbo, Yoruba and Hausa phrases and quizzes." },
+  { to: "/calm", icon: Heart, name: "Calm and check-in", text: "Mood check-in, breathing and small resets." },
+];
+
+export default function ToolsPage() {
+  return (
+    <ToolPage title="All tools">
+      {TOOLS.map((t) => (
+        <Link key={t.to} to={t.to} style={{ textDecoration: "none", color: "inherit" }}>
+          <Card>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <t.icon size={22} />
+              <div style={{ minWidth: 0 }}>
+                <strong>{t.name}</strong>
+                <Note>{t.text}</Note>
+              </div>
+            </div>
+          </Card>
+        </Link>
+      ))}
+    </ToolPage>
+  );
+}

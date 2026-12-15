@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Calculator, CalendarDays } from "lucide-react";
+import { BookOpen, Calculator, CalendarDays, LayoutGrid } from "lucide-react";
 import { useAppConfig } from "../helpers/useAppConfig";
 import { SmithMark } from "./SmithMark";
 import styles from "./WelcomeScreen.module.css";
@@ -28,6 +28,9 @@ export const WelcomeScreen = ({ name }: WelcomeScreenProps) => {
         </button>
         <button type="button" className={styles.study} onClick={() => navigate("/timetable")}>
           <CalendarDays size={16} /> Timetable
+        </button>
+        <button type="button" className={styles.study} onClick={() => navigate("/tools")}>
+          <LayoutGrid size={16} /> All tools
         </button>
       </div>
     </div>

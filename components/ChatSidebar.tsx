@@ -16,6 +16,7 @@ import {
   X,
   Calculator,
   CalendarDays,
+  LayoutGrid,
 } from "lucide-react";
 import type { Conversation } from "../helpers/useSmithStore";
 import { SmithMark } from "./SmithMark";
@@ -237,6 +238,9 @@ export const ChatSidebar = ({
         </Button>
         <Button variant="outline" shape="pill" className={styles.newChat} onClick={() => { navigate("/timetable"); onNavigate?.(); }}>
           <CalendarDays /> Timetable
+        </Button>
+        <Button variant="outline" shape="pill" className={styles.newChat} onClick={() => { navigate("/tools"); onNavigate?.(); }}>
+          <LayoutGrid /> All tools
         </Button>
 
         {conversations.length > 2 && (

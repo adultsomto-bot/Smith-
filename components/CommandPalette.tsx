@@ -68,6 +68,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
 
   const actions: Action[] = [
     { id: "timetable", label: "Timetable and class reminders", icon: ImageIcon, run: () => { window.location.assign("/timetable"); }, keywords: ["timetable", "classes", "lectures", "schedule", "reminder"] },
+    { id: "tools", label: "All tools", icon: ImageIcon, run: () => { window.location.assign("/tools"); }, keywords: ["tools", "budget", "references", "citation", "languages", "calm", "project", "notes", "scan", "opportunities", "live"] },
     { id: "gpa", label: "CGPA calculator", icon: ImageIcon, run: () => { window.location.assign("/gpa"); }, keywords: ["gpa", "cgpa", "grade", "result", "class of degree"] },
     { id: "study", label: "Study mode: quiz from my PDFs", icon: ImageIcon, run: () => { window.location.assign("/study"); }, keywords: ["quiz", "exam", "pdf", "questions", "revise", "past questions"] },
     { id: "lecture", label: "Record a lecture or meeting", icon: ImageIcon, run: () => openLectureRecorder(), keywords: ["notes", "transcribe", "class", "audio"] },

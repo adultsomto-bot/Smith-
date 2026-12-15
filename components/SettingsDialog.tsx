@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Brain, Download, Plus, Trash2, Upload } from "lucide-react";
 import { downloadBackup, parseBackup } from "../helpers/chatBackup";
+import { loadA11y, saveA11y, type A11y } from "../helpers/a11yPrefs";
 import { SharedLinksList } from "./SharedLinksList";
 import { toast } from "../helpers/toast";
 import type { Conversation } from "../helpers/useSmithStore";
@@ -67,6 +68,12 @@ export const SettingsDialog = ({
   onOpenProjects,
 }: SettingsDialogProps) => {
   const [newMemory, setNewMemory] = useState("");
+  const [a11y, setA11y] = useState<A11y>(() => loadA11y());
+  const changeA11y = (p: Partial<A11y>) => {
+    const next = { ...a11y, ...p };
+    setA11y(next);
+    saveA11y(next);
+  };
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
@@ -253,6 +260,23 @@ export const SettingsDialog = ({
                 <Plus /> Add
               </Button>
             </form>
+          </section>
+
+          <section className={styles.section}>
+            <h3 className={styles.sectionTitle}>Reading comfort</h3>
+            <p className={styles.sectionNote}>Make Smith easier on your eyes. Saved on this phone.</p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+              {([100, 115, 130, 150] as const).map((n) => (
+                <Button key={n} size="sm" variant={a11y.size === n ? "primary" : "outline"} onClick={() => changeA11y({ size: n })}>
+                  {n === 100 ? "Normal text" : `${n}%`}
+                </Button>
+              ))}
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <Button size="sm" variant={a11y.easy ? "primary" : "outline"} onClick={() => changeA11y({ easy: !a11y.easy })}>Easy-read letters</Button>
+              <Button size="sm" variant={a11y.contrast ? "primary" : "outline"} onClick={() => changeA11y({ contrast: !a11y.contrast })}>Stronger contrast</Button>
+              <Button size="sm" variant={a11y.calm ? "primary" : "outline"} onClick={() => changeA11y({ calm: !a11y.calm })}>Less motion</Button>
+            </div>
           </section>
 
           <section className={styles.section}>

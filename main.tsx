@@ -2,6 +2,9 @@ import { StrictMode, Suspense, lazy, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "./base.css";
+import { applyA11y, loadA11y } from "./helpers/a11yPrefs";
+
+applyA11y(loadA11y());
 import { GlobalContextProviders } from "./components/_globalContextProviders";
 import { SplashScreen } from "./components/AccessScreens";
 import { AdminBoundary } from "./components/AdminBoundary";

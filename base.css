@@ -243,3 +243,9 @@ ul {
   --chart-color-5: hsl(330, 42%, 70%);
 }
 
+
+/* Reading comfort (Settings → Reading comfort) */
+html.a11y-easy body { font-family: Verdana, "Atkinson Hyperlegible", "Trebuchet MS", system-ui, sans-serif; letter-spacing: 0.035em; word-spacing: 0.12em; line-height: 1.75; }
+html.a11y-contrast { --border: color-mix(in srgb, var(--foreground) 60%, transparent); --muted-foreground: var(--foreground); }
+html.a11y-contrast a { text-decoration: underline; }
+html.a11y-calm *, html.a11y-calm *::before, html.a11y-calm *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
