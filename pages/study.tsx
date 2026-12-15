@@ -18,6 +18,7 @@ import styles from "./study.module.css";
 
 const MAX_FILES = 3;
 const MAX_PDF_BYTES = 3_500_000;
+import { buildPlan } from "../helpers/studyPlan";
 import { imagesToPdf, isImageFile } from "../helpers/imagesToPdf";
 const MAX_TOTAL_BYTES = 8_000_000;
 const LETTERS = ["A", "B", "C", "D"];
@@ -377,6 +378,26 @@ function StudyApp({ userId }: { userId: number }) {
                   <input type="date" aria-label="Exam date" className={styles.examDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => { if (e.target.value) { const x = { name: exam?.name ?? "", date: e.target.value }; saveExam(userId, x); setExam(x); } }} />
                 </>
               )}
+            </section>
+          );
+        })()}
+
+        {(() => {
+          const left = exam ? daysUntil(exam.date) : null;
+          if (!exam || left === null || left < 0) return null;
+          const plan = buildPlan({ daysLeft: left, weak: weak.map((w) => w.topic), due: reviewSummary(reviews).due, pile: pile.length });
+          return (
+            <section className={styles.exam} style={{ flexDirection: "column", alignItems: "stretch" }}>
+              <div className={styles.examBody}>
+                <strong>Your plan to {exam.name || "your exam"}</strong>
+                <small>Built from your exam date, weak topics and revision pile. It updates as you play.</small>
+              </div>
+              {plan.map((d) => (
+                <div key={d.date} style={{ display: "flex", flexDirection: "column", gap: 2, paddingTop: 6 }}>
+                  <b style={{ fontSize: "0.85rem" }}>{d.label}{d.mock ? " · mock day" : ""}</b>
+                  {d.tasks.map((t) => <small key={t}>• {t}</small>)}
+                </div>
+              ))}
             </section>
           );
         })()}
