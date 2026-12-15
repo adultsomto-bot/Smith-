@@ -554,3 +554,10 @@
 .board li span:last-child { color: var(--muted-foreground); font-size: 0.78rem; white-space: nowrap; }
 .boardMe { border-color: var(--primary) !important; background: color-mix(in srgb, var(--primary) 10%, var(--card)) !important; }
 .boardRank { width: 1.6rem; height: 1.6rem; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--muted); font-weight: 600; font-size: 0.78rem; }
+
+.weekBoard { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.8rem 0.9rem; border-radius: 16px; background: var(--card); border: 1px solid var(--border); }
+.weekBoard h3 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 0.4rem; }
+.weekBoard ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.weekBoard li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: 10px; background: var(--background); border: 1px solid var(--border); font-size: 0.86rem; }
+.weekBoard li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.weekBoard li span:last-child { color: var(--muted-foreground); font-size: 0.76rem; white-space: nowrap; }

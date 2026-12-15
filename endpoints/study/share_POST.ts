@@ -1,7 +1,7 @@
 import superjson from "superjson";
 import { getServerUserSession } from "../../helpers/getServerUserSession";
 import { getAppSettings } from "../../helpers/appSettings";
-import { createShare, getShare, removeShare, ShareError, submitScore } from "../../helpers/studyShare";
+import { createShare, getShare, removeShare, ShareError, submitScore, weeklyBoard } from "../../helpers/studyShare";
 import { schema } from "./share_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -29,6 +29,7 @@ export async function handle(request: Request) {
       const s = await submitScore(user.id, user.displayName, d.code, d);
       return s ? json(s) : json({ message: "That challenge link doesn't exist any more." }, 404);
     }
+    if (d.op === "weekly") return json(await weeklyBoard(user.id));
     await removeShare(user.id, d.code);
     return json({ ok: true });
   } catch (err) {

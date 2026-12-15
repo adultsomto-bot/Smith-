@@ -1,7 +1,7 @@
 // Study challenges: a quiz set shared by link so friends play the same questions and compare scores.
 import { sql } from "kysely";
 import { db } from "./db";
-import type { BoardRow, SharedSet } from "../endpoints/study/share_POST.schema";
+import type { BoardRow, SharedSet, WeeklyBoard } from "../endpoints/study/share_POST.schema";
 
 let ready = false;
 async function ensure() {
@@ -18,6 +18,7 @@ async function ensure() {
     name text not null, correct integer not null, total integer not null, points integer not null, seconds integer not null,
     created_at timestamptz not null default now(), primary key (code, user_id)
   )`.execute(db);
+  await sql`alter table study_share_scores add column if not exists played_at timestamptz not null default now()`.execute(db);
   ready = true;
 }
 
@@ -80,9 +81,29 @@ export async function submitScore(userId: number, displayName: string, code: str
       correct = case when excluded.points > study_share_scores.points then excluded.correct else study_share_scores.correct end,
       seconds = case when excluded.points > study_share_scores.points then excluded.seconds else study_share_scores.seconds end,
       name = excluded.name,
-      points = greatest(study_share_scores.points, excluded.points)`.execute(db);
+      points = greatest(study_share_scores.points, excluded.points),
+      played_at = now()`.execute(db);
   if (prev.rows.length === 0) await sql`update study_shares set plays = plays + 1 where code = ${c}`.execute(db);
   return getShare(userId, c);
+}
+
+/** Best scores added up across every challenge played this week (Monday to Sunday, Lagos time). */
+export async function weeklyBoard(userId: number): Promise<WeeklyBoard> {
+  await ensure();
+  const start = sql`(date_trunc('week', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos')`;
+  const top = await sql<{ user_id: number; name: string; points: number; games: number }>`
+    select user_id, max(name) as name, sum(points)::int as points, count(*)::int as games
+    from study_share_scores where played_at >= ${start} group by user_id order by points desc, games desc, min(played_at) asc limit 10`.execute(db);
+  const mine = await sql<{ points: number; games: number; rank: number }>`
+    with t as (select user_id, sum(points)::int as points, count(*)::int as games from study_share_scores where played_at >= ${start} group by user_id)
+    select points, games, (select count(*)::int + 1 from t t2 where t2.points > t.points) as rank from t where user_id = ${userId}`.execute(db);
+  const reset = await sql<{ at: Date }>`select ((date_trunc('week', now() at time zone 'Africa/Lagos') + interval '7 days') at time zone 'Africa/Lagos') as at`.execute(db);
+  const m = mine.rows[0];
+  return {
+    board: top.rows.map((r) => ({ name: firstName(r.name), points: r.points, games: r.games, me: r.user_id === userId })),
+    me: m ? { rank: m.rank, points: m.points, games: m.games } : null,
+    resetsAt: new Date(reset.rows[0].at).getTime(),
+  };
 }
 
 export async function removeShare(userId: number, code: string): Promise<void> {

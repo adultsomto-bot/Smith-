@@ -21,6 +21,7 @@ export const schema = z.discriminatedUnion("op", [
     seconds: z.number().int().min(0).max(86_400),
   }),
   z.object({ op: z.literal("remove"), code: z.string().min(4).max(16) }),
+  z.object({ op: z.literal("weekly") }),
 ]);
 
 export type BoardRow = { name: string; percent: number; points: number; seconds: number; me: boolean };
@@ -33,6 +34,12 @@ export type SharedSet = {
   plays: number;
   questions: { q: string; options: string[]; answer: number; explanation: string; topic: string }[];
   board: BoardRow[];
+};
+export type WeeklyBoard = {
+  board: { name: string; points: number; games: number; me: boolean }[];
+  me: { rank: number; points: number; games: number } | null;
+  /** When this week ends and the board starts again (Monday, Lagos time). */
+  resetsAt: number;
 };
 export type ShareResult = { code: string } | SharedSet | { ok: true };
 

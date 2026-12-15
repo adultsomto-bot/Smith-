@@ -4,7 +4,7 @@ import { ArrowLeft, Bell, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Dow
 import { useAuth } from "../helpers/useAuth";
 import { useAppConfig } from "../helpers/useAppConfig";
 import { SplashScreen } from "../components/AccessScreens";
-import { postShare, type SharedSet } from "../endpoints/study/share_POST.schema";
+import { postShare, type SharedSet, type WeeklyBoard } from "../endpoints/study/share_POST.schema";
 import { postProgress } from "../endpoints/study/progress_POST.schema";
 import { enablePush } from "../helpers/pushClient";
 import { postStudy, COUNTS, LANGUAGES, type Difficulty, type StudyLanguage, type StudyQuestion } from "../endpoints/study_POST.schema";
@@ -62,6 +62,7 @@ export default function StudyPage() {
 function StudyApp({ userId }: { userId: number }) {
   const navigate = useNavigate();
   const [view, setView] = useState<"setup" | "making" | "play" | "result" | "cards" | "challenge">("setup");
+  const [weekly, setWeekly] = useState<WeeklyBoard | null>(null);
   const [challenge, setChallenge] = useState<SharedSet | null>(null);
   const [cardSet, setCardSet] = useState<SavedSet | null>(null);
   const [count, setCount] = useState<10 | 20 | 35>(35);
@@ -87,6 +88,10 @@ function StudyApp({ userId }: { userId: number }) {
   });
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    postShare<WeeklyBoard>({ op: "weekly" }).then(setWeekly).catch(() => undefined);
+  }, [challenge]);
 
   // A friend's challenge link (?join=CODE) opens that challenge.
   useEffect(() => {
@@ -322,6 +327,29 @@ function StudyApp({ userId }: { userId: number }) {
             <Bell size={16} /> Study reminders: <b>{remind ? "On" : "Off"}</b>
             <small>{remind ? "A nudge at 5:30pm, and a last-chance one at 8:30pm if your streak is at risk." : "Tap to get streak reminders."}</small>
           </button>
+        )}
+
+        {weekly && (weekly.board.length > 0 || library.length > 0) && (
+          <section className={styles.weekBoard}>
+            <h3><Trophy size={16} /> Weekly leaderboard</h3>
+            {weekly.board.length === 0 ? (
+              <p className={styles.tip}>No one is on the board yet. Share a challenge, or play a friend's, to start it.</p>
+            ) : (
+              <ol>
+                {weekly.board.slice(0, 5).map((b, i) => (
+                  <li key={i} className={b.me ? styles.boardMe : undefined}>
+                    <span className={styles.boardRank}>{i + 1}</span>
+                    <strong>{b.name}{b.me ? " (you)" : ""}</strong>
+                    <span>{b.points} pts · {b.games} {b.games === 1 ? "challenge" : "challenges"}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <small className={styles.tip}>
+              {weekly.me && !weekly.board.slice(0, 5).some((b) => b.me) ? `You are #${weekly.me.rank} with ${weekly.me.points} pts. ` : ""}
+              Points from challenges, restarting every Monday.
+            </small>
+          </section>
         )}
 
         {(() => {
