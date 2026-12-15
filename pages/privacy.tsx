@@ -13,6 +13,7 @@ export default function PrivacyPage() {
         <li><strong>Usage records:</strong> when you sign in or send a message, and which AI service answered, for limits, fixing problems and improving Smith. These records do not contain your message text.</li>
         <li><strong>Notifications:</strong> if you allow them, your phone's notification address, and (once you have played Study mode) your study streak and whether you want study reminders.</li>
         <li><strong>Study mode:</strong> the PDFs, photos or notes you drop are sent to an AI service to write your questions and are not saved on Smith's server. Your saved question sets, scores and levels stay on your phone. If you share a set as a challenge, its questions and the first name and scores of people who play it are stored on the server until you stop sharing.</li>
+        <li><strong>Shared chat links:</strong> if you choose "Create a public link", the text of that chat (never photos or files) is stored on Smith's server and anyone who has the link can read it until you stop sharing it.</li>
         <li><strong>Feedback and support messages</strong> you choose to send.</li>
       </ul>
       <h2>Who else sees your messages</h2>
