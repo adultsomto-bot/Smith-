@@ -120,8 +120,9 @@ export async function makeStudySet(files: { name: string; dataUrl: string; role?
   if (parts.length === 0) throw new StudyError("Add a PDF or paste some notes first.");
 
   // Past questions AND notes together: blend them into one set.
-  const hasPast = files.some((f) => f.role === "past");
-  const hasNotes = files.some((f) => f.role === "notes") || !!notes?.trim();
+  const stripPast = (notes ?? "").replace(/File: [^\n]*\(PAST QUESTION PAPER\)[\s\S]*?(?=\nFile: |$)/g, "").trim();
+  const hasPast = files.some((f) => f.role === "past") || /\(PAST QUESTION PAPER\)/.test(notes ?? "");
+  const hasNotes = files.some((f) => f.role === "notes") || stripPast.length > 0;
   const combine = hasPast && hasNotes
     ? ` COMBINE the material: the file(s) marked PAST QUESTION PAPER show what the exam asks and how; the file(s) marked STUDY NOTES (and any pasted notes) hold what the student studies. About 40% of the questions must be the past paper's own questions (keep their wording and options). The rest are NEW questions written from the notes, in the same style, format and difficulty as the past paper, giving the most weight to topics the past paper asks about again and again. Where a past question's answer is explained in the notes, make the explanation match the notes. Set "kind" to "notes".`
     : "";
