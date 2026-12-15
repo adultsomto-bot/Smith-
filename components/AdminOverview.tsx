@@ -9,6 +9,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useQuery } from "@tanstack/react-query";
+import { getWeek } from "../endpoints/admin/monitor_POST.schema";
 import { Activity, Eye, LogIn, MessageSquare, Percent, TrendingUp, UserPlus, Users } from "lucide-react";
 import type { AdminStats } from "../endpoints/admin_POST.schema";
 import { fmtDateTime, fmtShortDay, hourLabel, nf, timeAgo } from "../helpers/adminFormat";
@@ -41,6 +43,39 @@ const ACTION_NAMES: Record<string, string> = {
   continue: "Quick action: Continue",
 };
 
+const delta = (n: { now: number; before: number }) => {
+  if (n.before === 0) return n.now > 0 ? "new" : "same as before";
+  const p = Math.round(((n.now - n.before) / n.before) * 100);
+  return p === 0 ? "same as before" : `${p > 0 ? "+" : ""}${p}% vs the week before`;
+};
+
+const WeekCard = () => {
+  const q = useQuery({ queryKey: ["admin", "week"], queryFn: getWeek, refetchInterval: 300_000 });
+  const w = q.data;
+  return (
+    <AdminCard title="This week" subtitle="Last 7 days compared with the 7 days before">
+      {!w ? (
+        <EmptyNote>{q.isError ? "Couldn't load the weekly summary." : "Loading…"}</EmptyNote>
+      ) : (
+        <ul className={styles.weekList}>
+          <li><strong>{nf.format(w.newUsers.now)}</strong> new people joined <small>{delta(w.newUsers)}</small></li>
+          <li><strong>{nf.format(w.activeUsers.now)}</strong> people used Smith <small>{delta(w.activeUsers)}</small></li>
+          <li><strong>{nf.format(w.messages.now)}</strong> messages sent <small>{delta(w.messages)}</small></li>
+          <li><strong>{nf.format(w.studySets.now)}</strong> Study mode sets made <small>{delta(w.studySets)}</small></li>
+          <li>
+            <strong>{w.thumbsUp + w.thumbsDown > 0 ? `${Math.round((w.thumbsUp / (w.thumbsUp + w.thumbsDown)) * 100)}%` : "–"}</strong> happy with replies
+            <small>{nf.format(w.thumbsUp)} thumbs up, {nf.format(w.thumbsDown)} down</small>
+          </li>
+          <li>
+            <strong>{w.aiCalls > 0 ? `${Math.round(((w.aiCalls - w.aiFailures) / w.aiCalls) * 100)}%` : "–"}</strong> of AI calls worked
+            <small>{w.worstProvider ? `Most trouble: ${w.worstProvider.provider} (${w.worstProvider.failRate}% failed of ${nf.format(w.worstProvider.calls)})` : "No provider had real trouble"}</small>
+          </li>
+        </ul>
+      )}
+    </AdminCard>
+  );
+};
+
 export const AdminOverview = ({ stats, error, onRetry }: AdminOverviewProps) => {
   if (!stats) {
     return error ? <ErrorNote message={error} onRetry={onRetry} /> : <LoadingBlock label="Loading your dashboard…" />;
@@ -57,6 +92,7 @@ export const AdminOverview = ({ stats, error, onRetry }: AdminOverviewProps) => 
   return (
     <div className={styles.stack}>
       {error && <ErrorNote message={error} onRetry={onRetry} />}
+      <WeekCard />
 
       <div className={styles.tiles}>
         <StatTile

@@ -105,7 +105,7 @@ const LEVEL_NOTE: Record<string, string> = {
   brutal: " Difficulty: BRUTAL. Almost every question must be hard: multi-step, with tricky near-correct options, testing the most detailed and easily confused parts. Nothing a student can guess from the wording.",
 };
 
-export async function makeStudySet(files: { name: string; dataUrl: string }[], notes: string | undefined, focus: string | undefined, count: number, difficulty: string = "hard") {
+export async function makeStudySet(files: { name: string; dataUrl: string }[], notes: string | undefined, focus: string | undefined, count: number, difficulty: string = "hard", language: string = "auto") {
   const keys = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].map((k) => (getEnv(k) ?? "").trim()).filter(Boolean);
   if (keys.length === 0) throw new StudyError("Study mode needs the Gemini key, which is not set. Tell the Smith admin.");
 
@@ -121,7 +121,7 @@ export async function makeStudySet(files: { name: string; dataUrl: string }[], n
   const want = count + (count >= 20 ? 9 : 5); // a few spare, because any question the checker disagrees with is dropped
   const first = Math.ceil(want / 2);
   const second = want - first;
-  const steer = (focus?.trim() ? ` The student asked: "${focus.trim().replace(/"/g, "'")}".` : "") + (LEVEL_NOTE[difficulty] ?? "");
+  const steer = (focus?.trim() ? ` The student asked: "${focus.trim().replace(/"/g, "'")}".` : "") + (LEVEL_NOTE[difficulty] ?? "") + (language && language !== "auto" ? ` Write every question, option and explanation in ${language} (keep technical terms and formulas in their usual form). If a term has no common ${language} word, use the English term.` : " Write in the same language as the material.");
   const [a, b] = await Promise.all([
     callOnce(keys, parts, `Write ${first} questions from the FIRST half of the material (for a past paper: the first half of its questions).${steer}`),
     callOnce(keys, parts, `Write ${second} questions from the SECOND half of the material (for a past paper: the second half of its questions).${steer} Do not repeat questions the first half would obviously cover.`).catch(() => null),

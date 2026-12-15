@@ -19,6 +19,31 @@ const safe = async <T,>(p: Promise<T>, fallback: T): Promise<T> => {
 };
 
 /** A quick health read: how fast the database answers, what is waiting, and how each AI provider has done in the last hour. */
+async function week() {
+  const pair = (r: { rows: { a: number; b: number }[] }) => ({ now: r.rows[0]?.a ?? 0, before: r.rows[0]?.b ?? 0 });
+  const [nu, au, msg, st, fb, ai, worst] = await Promise.all([
+    safe(sql<{ a: number; b: number }>`select count(*) filter (where created_at >= now() - interval '7 days')::int as a, count(*) filter (where created_at >= now() - interval '14 days' and created_at < now() - interval '7 days')::int as b from users`.execute(db), { rows: [] } as any),
+    safe(sql<{ a: number; b: number }>`select count(distinct user_id) filter (where created_at >= now() - interval '7 days')::int as a, count(distinct user_id) filter (where created_at >= now() - interval '14 days' and created_at < now() - interval '7 days')::int as b from app_events where user_id is not null and created_at >= now() - interval '14 days'`.execute(db), { rows: [] } as any),
+    safe(sql<{ a: number; b: number }>`select count(*) filter (where created_at >= now() - interval '7 days')::int as a, count(*) filter (where created_at >= now() - interval '14 days' and created_at < now() - interval '7 days')::int as b from app_events where kind = 'message' and created_at >= now() - interval '14 days'`.execute(db), { rows: [] } as any),
+    safe(sql<{ a: number; b: number }>`select count(*) filter (where created_at >= now() - interval '7 days')::int as a, count(*) filter (where created_at >= now() - interval '14 days' and created_at < now() - interval '7 days')::int as b from study_sessions where created_at >= now() - interval '14 days'`.execute(db), { rows: [] } as any),
+    safe(sql<{ up: number; down: number }>`select count(*) filter (where rating = 1)::int as up, count(*) filter (where rating = -1)::int as down from reply_feedback where created_at >= now() - interval '7 days'`.execute(db), { rows: [] } as any),
+    safe(sql<{ calls: number; fails: number }>`select count(*)::int as calls, count(*) filter (where not ok)::int as fails from ai_events where created_at >= now() - interval '7 days' and routing <> 'test' and status is not null`.execute(db), { rows: [] } as any),
+    safe(sql<{ provider: string; calls: number; fails: number }>`select provider, count(*)::int as calls, count(*) filter (where not ok)::int as fails from ai_events where created_at >= now() - interval '7 days' and routing <> 'test' and status is not null group by provider having count(*) >= 20 order by (count(*) filter (where not ok))::float / count(*) desc limit 1`.execute(db), { rows: [] } as any),
+  ]);
+  const w = (worst.rows as any[])[0];
+  return {
+    newUsers: pair(nu as any),
+    activeUsers: pair(au as any),
+    messages: pair(msg as any),
+    studySets: pair(st as any),
+    thumbsUp: (fb.rows as any[])[0]?.up ?? 0,
+    thumbsDown: (fb.rows as any[])[0]?.down ?? 0,
+    aiCalls: (ai.rows as any[])[0]?.calls ?? 0,
+    aiFailures: (ai.rows as any[])[0]?.fails ?? 0,
+    worstProvider: w && w.fails > 0 ? { provider: w.provider, failRate: Math.round((w.fails / w.calls) * 100), calls: w.calls } : null,
+  };
+}
+
 async function pulse(): Promise<PulseInfo> {
   const t0 = Date.now();
   await sql`select 1`.execute(db);
@@ -247,6 +272,8 @@ export async function handle(request: Request) {
         return json(await limits());
       case "pulse":
         return json(await pulse());
+      case "week":
+        return json(await week());
       case "audit":
         return json(await audit(input.limit));
       case "auditCsv": {

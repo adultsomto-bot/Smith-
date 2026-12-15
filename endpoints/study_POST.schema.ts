@@ -4,6 +4,8 @@ import superjson from "superjson";
 export const QUESTION_COUNT = 35;
 export const COUNTS = [10, 20, 35] as const;
 export type Difficulty = "normal" | "hard" | "brutal";
+export const LANGUAGES = ["auto", "English", "Igbo", "Yoruba", "Hausa", "Nigerian Pidgin", "French"] as const;
+export type StudyLanguage = (typeof LANGUAGES)[number];
 
 export const schema = z.object({
   /** Up to three PDFs (data URLs) and/or pasted notes. */
@@ -17,6 +19,7 @@ export const schema = z.object({
   /** How many questions (10, 20 or 35). */
   count: z.union([z.literal(10), z.literal(20), z.literal(35)]).default(35),
   difficulty: z.enum(["normal", "hard", "brutal"]).default("hard"),
+  language: z.enum(LANGUAGES).default("auto"),
 });
 
 export type StudyQuestion = {

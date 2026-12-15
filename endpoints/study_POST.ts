@@ -46,7 +46,7 @@ export async function handle(request: Request) {
   }
 
   try {
-    const set = await makeStudySet(input.files, input.notes, input.focus, input.count, input.difficulty);
+    const set = await makeStudySet(input.files, input.notes, input.focus, input.count, input.difficulty, input.language);
     await sql`insert into study_sessions (user_id) values (${user.id})`.execute(db);
     return json(set);
   } catch (err) {

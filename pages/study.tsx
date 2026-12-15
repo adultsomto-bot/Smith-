@@ -6,7 +6,7 @@ import { useAppConfig } from "../helpers/useAppConfig";
 import { SplashScreen } from "../components/AccessScreens";
 import { postProgress } from "../endpoints/study/progress_POST.schema";
 import { enablePush } from "../helpers/pushClient";
-import { postStudy, COUNTS, type Difficulty, type StudyQuestion } from "../endpoints/study_POST.schema";
+import { postStudy, COUNTS, LANGUAGES, type Difficulty, type StudyLanguage, type StudyQuestion } from "../endpoints/study_POST.schema";
 import { downloadPdf } from "../helpers/fileBuilders";
 import { toast } from "../helpers/toast";
 import {
@@ -64,6 +64,7 @@ function StudyApp({ userId }: { userId: number }) {
   const [cardSet, setCardSet] = useState<SavedSet | null>(null);
   const [count, setCount] = useState<10 | 20 | 35>(35);
   const [difficulty, setDifficulty] = useState<Difficulty>("hard");
+  const [language, setLanguage] = useState<StudyLanguage>("auto");
   const [pile, setPile] = useState<StudyQuestion[]>(() => loadPile(userId));
   const [weak, setWeak] = useState(() => weakTopics(userId));
   const [exam, setExam] = useState(() => loadExam(userId));
@@ -173,7 +174,7 @@ function StudyApp({ userId }: { userId: number }) {
     }
     setView("making");
     try {
-      const set = await postStudy({ files: files.map((f) => ({ name: f.name, dataUrl: f.dataUrl })), notes: notes.trim() || undefined, focus: focus.trim() || undefined, count, difficulty });
+      const set = await postStudy({ files: files.map((f) => ({ name: f.name, dataUrl: f.dataUrl })), notes: notes.trim() || undefined, focus: focus.trim() || undefined, count, difficulty, language });
       const saved = saveToLibrary(userId, set);
       setLibrary(saved.lib);
       begin({ ...newSession(set, minutes, instant), libId: saved.id });
@@ -379,6 +380,16 @@ function StudyApp({ userId }: { userId: number }) {
               <button key={c} className={`${styles.chip} ${count === c ? styles.chipOn : ""}`} onClick={() => { setCount(c); setMinutes(c); }}>{c}</button>
             ))}
           </div>
+        </section>
+
+        <section className={styles.field}>
+          <span>Language of the questions</span>
+          <div className={styles.chips}>
+            {LANGUAGES.map((l) => (
+              <button key={l} className={`${styles.chip} ${language === l ? styles.chipOn : ""}`} onClick={() => setLanguage(l)}>{l === "auto" ? "Same as my notes" : l}</button>
+            ))}
+          </div>
+          {language !== "auto" && language !== "English" && <small>Smith writes well in {language}, but check technical terms against your textbook.</small>}
         </section>
 
         <section className={styles.field}>

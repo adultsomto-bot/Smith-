@@ -132,3 +132,8 @@
   }
 }
 
+
+.weekList { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.weekList li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; font-size: 0.92rem; }
+.weekList strong { font-size: 1.15rem; min-width: 3.2rem; }
+.weekList small { color: var(--muted-foreground); font-size: 0.78rem; }

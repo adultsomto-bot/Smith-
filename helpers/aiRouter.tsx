@@ -879,8 +879,33 @@ export interface RouteOptions {
  * the next best one is tried (at most four attempts). Returns response null when no free provider can answer,
  * so the caller can use its last-resort path. Nothing here ever calls a model outside the registry.
  */
+/**
+ * Models whose replies get many thumbs-down are used a little less. Needs at least 8 ratings in the last 14 days and
+ * only kicks in above a 35% thumbs-down rate; the nudge is capped at 2 points so a model is never shut out by ratings.
+ */
+let feedbackCache: { at: number; map: Map<string, number> } | null = null;
+async function feedbackPenalties(): Promise<Map<string, number>> {
+  if (feedbackCache && Date.now() - feedbackCache.at < 600_000) return feedbackCache.map;
+  const map = new Map<string, number>();
+  try {
+    const r = await sql<{ provider: string; model: string; up: number; down: number }>`
+      select provider, model, count(*) filter (where rating = 1)::int as up, count(*) filter (where rating = -1)::int as down
+      from reply_feedback where created_at >= now() - interval '14 days' and provider is not null group by 1, 2`.execute(db);
+    for (const x of r.rows) {
+      const n = x.up + x.down;
+      if (n < 8) continue;
+      const downRate = x.down / n;
+      if (downRate > 0.35) map.set(`${x.provider}/${x.model}`, Math.min(20, Math.round((downRate - 0.35) * 50)));
+    }
+  } catch {
+    /* ratings are optional; routing works without them */
+  }
+  feedbackCache = { at: Date.now(), map };
+  return map;
+}
+
 export async function routeReply(o: RouteOptions): Promise<{ response: Response | null; tried: boolean }> {
-  const [cfg, usage, health] = await Promise.all([loadCfg(), usageCounts(), healthCounts()]);
+  const [cfg, usage, health, ratingPenalty] = await Promise.all([loadCfg(), usageCounts(), healthCounts(), feedbackPenalties()]);
   const geminiKey = env("GEMINI_API_KEY");
   const entries: { p: ProviderDef; m: ModelDef; rank: number; broken: boolean }[] = [];
   const approx = Math.ceil((o.instructions(false).length + JSON.stringify(o.messages).length) / 3.5) + 2500;
@@ -898,7 +923,7 @@ export async function routeReply(o: RouteOptions): Promise<{ response: Response 
       if (o.task === "vision" && !m.vision) continue;
       if (o.task === "documents" && !m.pdf) continue;
       if (p.id === "openrouter" && !m.id.endsWith(":free")) continue; // zero-paid-spend guard
-      entries.push({ p, m, broken: isBroken(cfg, p, m), rank: (m.scores[o.task] ?? m.scores.general ?? 4) * 10 + (10 - priority) - healthPenalty(health.get(p.id), o.task) });
+      entries.push({ p, m, broken: isBroken(cfg, p, m), rank: (m.scores[o.task] ?? m.scores.general ?? 4) * 10 + (10 - priority) - healthPenalty(health.get(p.id), o.task) - (ratingPenalty.get(`${p.id}/${m.id}`) ?? 0) });
     }
   });
   // Models whose last health check failed are not depended on. Only if every model has failed its check is the

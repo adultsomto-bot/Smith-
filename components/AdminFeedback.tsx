@@ -121,7 +121,7 @@ export const AdminFeedback = () => {
           )}
         </AdminCard>
 
-        <AdminCard title="Ratings by model" subtitle="Which model's answers people like or dislike">
+        <AdminCard title="Ratings by model" subtitle="A model with many thumbs-down (over 35%, from 8 ratings) is used a little less">
           {f.byModel.length === 0 ? (
             <EmptyNote>Fills in as people rate new replies.</EmptyNote>
           ) : (
