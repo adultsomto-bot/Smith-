@@ -63,3 +63,11 @@ export async function removeChatShare(userId: number, code: string): Promise<boo
   const r = await sql`delete from shared_chats where code = ${code} and owner_id = ${userId}`.execute(db);
   return Number(r.numAffectedRows ?? 0) > 0;
 }
+
+export type MyShare = { code: string; title: string; views: number; createdAt: string };
+export async function listMyShares(userId: number): Promise<MyShare[]> {
+  await ensure();
+  const r = await sql<{ code: string; title: string; views: number; created_at: string }>`
+    select code, title, views, created_at from shared_chats where owner_id = ${userId} order by created_at desc limit 30`.execute(db);
+  return r.rows.map((x) => ({ code: x.code, title: x.title, views: Number(x.views), createdAt: new Date(x.created_at).toISOString() }));
+}

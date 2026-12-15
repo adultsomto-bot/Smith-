@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Brain, Download, Plus, Trash2, Upload } from "lucide-react";
 import { downloadBackup, parseBackup } from "../helpers/chatBackup";
+import { SharedLinksList } from "./SharedLinksList";
 import { toast } from "../helpers/toast";
 import type { Conversation } from "../helpers/useSmithStore";
 import { PERSONAS, type SmithSettings } from "../helpers/useSmithStore";
@@ -260,6 +261,7 @@ export const SettingsDialog = ({
               Chats and settings are stored in this browser only. Messages are sent to Smith to get a reply and are not
               kept on a server.
             </p>
+            <SharedLinksList />
             <div className={styles.confirmButtons} style={{ justifyContent: "flex-start", marginBottom: 8 }}>
               <Button variant="outline" size="sm" disabled={!conversations?.length} onClick={() => conversations && downloadBackup(conversations)}>
                 <Download /> Download my chats

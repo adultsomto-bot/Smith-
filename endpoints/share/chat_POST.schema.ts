@@ -9,6 +9,7 @@ export const schema = z.discriminatedUnion("op", [
     messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(20_000) })).min(1).max(120),
   }),
   z.object({ op: z.literal("get"), code: z.string().min(4).max(20) }),
+  z.object({ op: z.literal("mine") }),
   z.object({ op: z.literal("remove"), code: z.string().min(4).max(20) }),
 ]);
 

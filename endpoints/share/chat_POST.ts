@@ -1,6 +1,6 @@
 import superjson from "superjson";
 import { getServerUserSession } from "../../helpers/getServerUserSession";
-import { createChatShare, getChatShare, removeChatShare } from "../../helpers/sharedChats";
+import { createChatShare, getChatShare, listMyShares, removeChatShare } from "../../helpers/sharedChats";
 import { schema } from "./chat_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -21,6 +21,7 @@ export async function handle(request: Request) {
     } catch {
       return json({ message: "Please sign in first." }, 401);
     }
+    if (input.op === "mine") return json({ items: await listMyShares(userId) });
     if (input.op === "create") return json({ code: await createChatShare(userId, input.title, input.messages) });
     return json({ ok: await removeChatShare(userId, input.code.toLowerCase()) });
   } catch (err) {
