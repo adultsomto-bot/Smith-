@@ -81,6 +81,23 @@ function startOfDay(ts: number): number {
   return d.getTime();
 }
 
+/** A short piece of the first message that contains the search words, with the match marked. */
+function matchSnippet(c: Conversation, q: string): { before: string; hit: string; after: string } | null {
+  if (!q || c.title.toLowerCase().includes(q)) return null;
+  for (const m of c.messages) {
+    const text = m.content.replace(/\s+/g, " ");
+    const at = text.toLowerCase().indexOf(q);
+    if (at < 0) continue;
+    const from = Math.max(0, at - 24);
+    return {
+      before: (from > 0 ? "…" : "") + text.slice(from, at),
+      hit: text.slice(at, at + q.length),
+      after: text.slice(at + q.length, at + q.length + 44) + (at + q.length + 44 < text.length ? "…" : ""),
+    };
+  }
+  return null;
+}
+
 function groupConversations(list: Conversation[]): Group[] {
   const today = startOfDay(Date.now());
   const DAY = 86_400_000;
@@ -273,7 +290,19 @@ export const ChatSidebar = ({
                             }}
                           >
                             {c.pinned && <Pin size={12} className={styles.pinned} />}
-                            <span className={styles.itemTitle}>{c.title}</span>
+                            <span className={styles.itemText}>
+                              <span className={styles.itemTitle}>{c.title}</span>
+                              {(() => {
+                                const sn = matchSnippet(c, query.trim().toLowerCase());
+                                return sn ? (
+                                  <span className={styles.snippet}>
+                                    {sn.before}
+                                    <mark>{sn.hit}</mark>
+                                    {sn.after}
+                                  </span>
+                                ) : null;
+                              })()}
+                            </span>
                             {streamingId === c.id && <span className={styles.live} title="Smith is writing" />}
                           </button>
                           <DropdownMenu>

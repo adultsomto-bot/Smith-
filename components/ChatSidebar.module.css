@@ -438,3 +438,7 @@
   }
 }
 
+
+.itemText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.74rem; color: var(--muted-foreground); }
+.snippet mark { background: color-mix(in srgb, var(--primary) 25%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
