@@ -14,6 +14,8 @@ export type QuickActionName = NonNullable<ChatInput["quickAction"]>;
 
 const ATTACHMENT_BUDGET = 4_000_000; // characters of base64/text sent per request
 const MAX_HISTORY = 40;
+/** Only this many of the newest messages carry their photos and PDFs. */
+const RECENT_WITH_FILES = 6;
 
 function fallbackTitle(text: string): string {
   const words = text.replace(/\s+/g, " ").trim().split(" ").slice(0, 6).join(" ");
@@ -29,7 +31,11 @@ function buildRequestMessages(messages: Message[], lowData = false): ChatInput["
   // Newest messages get first claim on the attachment budget.
   for (let i = usable.length - 1; i >= 0; i--) {
     const m = usable[i];
+    // Photos and PDFs from older turns are not sent again: it makes every reply slower, and Smith's earlier
+    // answers already carry what mattered. Only the newest few messages keep their files.
+    const recent = i >= usable.length - RECENT_WITH_FILES;
     const attachments = (m.attachments ?? []).map((a) => {
+      if (!recent && (a.kind === "image" || a.kind === "pdf")) return { kind: a.kind, name: a.name, mime: a.mime };
       const weight = (a.dataUrl?.length ?? 0) + (a.text?.length ?? 0);
       if (weight > budget) return { kind: a.kind, name: a.name, mime: a.mime };
       budget -= weight;
