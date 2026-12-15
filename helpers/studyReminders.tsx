@@ -7,7 +7,7 @@ import { getAppSettings } from "./appSettings";
 import { sendPushNotifications } from "./webPush";
 
 let ready = false;
-async function ensure() {
+export async function ensureStudyTables() {
   if (ready) return;
   await sql`create table if not exists study_progress (
     user_id integer primary key references users(id) on delete cascade,
@@ -21,19 +21,19 @@ async function ensure() {
 }
 
 export async function syncProgress(userId: number, streak: number, lastDay: string): Promise<void> {
-  await ensure();
+  await ensureStudyTables();
   await sql`insert into study_progress (user_id, streak, last_day) values (${userId}, ${streak}, ${lastDay || null})
     on conflict (user_id) do update set streak = excluded.streak, last_day = excluded.last_day, updated_at = now()`.execute(db);
 }
 
 export async function setRemind(userId: number, on: boolean): Promise<void> {
-  await ensure();
+  await ensureStudyTables();
   await sql`insert into study_progress (user_id, remind) values (${userId}, ${on})
     on conflict (user_id) do update set remind = excluded.remind, updated_at = now()`.execute(db);
 }
 
 export async function getProgress(userId: number): Promise<{ remind: boolean; known: boolean }> {
-  await ensure();
+  await ensureStudyTables();
   const r = await sql<{ remind: boolean }>`select remind from study_progress where user_id = ${userId}`.execute(db);
   return { remind: r.rows[0]?.remind ?? true, known: r.rows.length > 0 };
 }
@@ -48,7 +48,7 @@ type Row = { userid: number; streak: number; today: boolean; yesterday: boolean;
 export async function sendStudyReminders(slot: 1 | 2): Promise<number> {
   const settings = await getAppSettings();
   if (!settings.studyModeEnabled) return 0;
-  await ensure();
+  await ensureStudyTables();
   const rows = await sql<Row>`
     select p.user_id as userid, p.streak,
       (p.last_day = (now() at time zone 'Africa/Lagos')::date) as today,

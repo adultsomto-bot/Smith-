@@ -121,6 +121,13 @@ export default {
               console.error("pushCronKey is missing from app_settings; daily notifications are skipped");
             }
           }
+          try {
+            const { releaseDueCampaigns } = await import("../helpers/campaigns");
+            const n = await releaseDueCampaigns();
+            if (n) console.log("campaigns released", n);
+          } catch (err) {
+            console.error("campaign release failed", err);
+          }
           await processPushQueue();
           if (event.cron.startsWith("30 ")) {
             // Model health: a full check each morning (Lagos 5:30), and a recheck of failed models at the other slots.

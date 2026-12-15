@@ -3,6 +3,7 @@
 // Cloudflare's free plan lets one request make only ~50 outgoing calls, so a
 // notification to many phones is sent in small batches by a cron trigger (see
 // worker/index.ts) instead of in one go. Each job remembers where it stopped.
+import { audienceCondition, type Audience } from "./audiences";
 import { sql } from "kysely";
 import { db } from "./db";
 import { sendPushNotifications } from "./webPush";
@@ -14,6 +15,10 @@ export const PUSH_BATCH = 5;
 export type PushJob = {
   id: string;
   devices: "all" | "standalone" | "browser";
+  /** Only people in this group (campaigns). */
+  audience?: Audience;
+  /** The campaign row to update when this job finishes. */
+  campaignId?: number;
   payload: Record<string, unknown>;
   cursor: number;
   sent: number;
@@ -49,7 +54,7 @@ export async function enqueuePushJob(job: Omit<PushJob, "cursor" | "sent" | "fai
 }
 
 /** How many phones a job for this audience would reach right now. */
-export async function countDevices(devices: PushJob["devices"]): Promise<number> {
+export async function countDevices(devices: PushJob["devices"], audience?: Audience): Promise<number> {
   let q = db
     .selectFrom("pushSubscriptions as p")
     .leftJoin("users as u", "u.id", "p.userId")
@@ -57,6 +62,7 @@ export async function countDevices(devices: PushJob["devices"]): Promise<number>
     .where("u.suspendedAt", "is", null);
   if (devices === "standalone") q = q.where("p.displayMode", "=", "standalone");
   if (devices === "browser") q = q.where("p.displayMode", "<>", "standalone");
+  if (audience && audience !== "all") q = q.where(sql<boolean>`p.user_id in (select u2.id from users u2 where ${await audienceCondition(audience, "u2")})`);
   const row = await q.executeTakeFirst();
   return Number(row?.n ?? 0);
 }
@@ -81,6 +87,7 @@ export async function processPushQueue(): Promise<QueueStep> {
     .limit(PUSH_BATCH);
   if (job.devices === "standalone") q = q.where("p.displayMode", "=", "standalone");
   if (job.devices === "browser") q = q.where("p.displayMode", "<>", "standalone");
+  if (job.audience && job.audience !== "all") q = q.where(sql<boolean>`p.user_id in (select u2.id from users u2 where ${await audienceCondition(job.audience, "u2")})`);
   const batch = await q.execute();
 
   const gone: number[] = [];
@@ -108,6 +115,11 @@ export async function processPushQueue(): Promise<QueueStep> {
   }
 
   if (batch.length < PUSH_BATCH) {
+    if (job.campaignId) {
+      await sql`update push_campaigns set status = 'done', sent = ${job.sent}, failed = ${job.failed}, removed = ${job.removed}, finished_at = now() where id = ${job.campaignId}`
+        .execute(db)
+        .catch((err) => console.error("campaign record failed", err));
+    }
     // Finished: add this job's numbers to the day's record.
     if (job.run) {
       await db

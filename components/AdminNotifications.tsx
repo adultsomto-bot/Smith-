@@ -10,6 +10,7 @@ import { Button } from "./Button";
 import { Input } from "./Input";
 import { Textarea } from "./Textarea";
 import { AdminCard, EmptyNote, ErrorNote, LoadingBlock, StatTile } from "./AdminUi";
+import { AdminCampaigns } from "./AdminCampaigns";
 import styles from "./AdminNotifications.module.css";
 
 export const AdminNotifications = () => {
@@ -161,6 +162,8 @@ export const AdminNotifications = () => {
           </div>
         </div>
       </AdminCard>
+
+      <AdminCampaigns />
 
       <AdminCard title="Latest scheduled sends" subtitle="The five daily notifications">
         {!s || s.recent.length === 0 ? (
