@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowDown, BookOpen, GraduationCap, Download, FileText, Menu, PanelLeft, PanelLeftClose, SquarePen, UploadCloud } from "lucide-react";
 import { StreakChip } from "../components/StreakChip";
 import { WelcomeTour } from "../components/WelcomeTour";
+import { WhatsNew } from "../components/WhatsNew";
 import { OfflineBar } from "../components/OfflineBar";
 import { useStreak } from "../helpers/useStreak";
 import { useCloudSync } from "../helpers/useCloudSync";
@@ -864,6 +865,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
         />
       </div>
       {tourOpen && <WelcomeTour onClose={closeTour} />}
+      <WhatsNew ready={store.ready && !tourOpen} hasChats={store.conversations.length > 0} />
     </MenuExtrasContext.Provider>
   );
 }
