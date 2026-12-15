@@ -388,8 +388,12 @@ async function handleChat(request: Request) {
 
   // Smart router: picks the best available FREE provider and model for this task (Gemini, Groq, OpenRouter,
   // SambaNova, Cloudflare, Cohere, NVIDIA), and falls back automatically.
+  // On a call, a spoken maths or science question gets a stronger model than small talk does (the spoken-style
+  // rules still apply); everything else stays on the quick voice models.
   const task: Task = voiceCall
-    ? "voice"
+    ? stemRequest
+      ? "stem"
+      : "voice"
     : hasImages
       ? "vision"
       : hasDocuments
@@ -427,9 +431,11 @@ async function handleChat(request: Request) {
     userImages,
     task,
     instructions: (runCode) => (runCode ? makeInstructions(true) : makeInstructions(false).replace(PY_SENTENCE, NO_PY_SENTENCE)),
-    messages: (voiceCall ? input.messages.slice(-10) : input.messages) as any,
+    messages: (voiceCall ? input.messages.slice(-14) : input.messages) as any,
     geminiKind: voiceCall
-      ? "voice"
+      ? stemRequest
+        ? "hard"
+        : "voice"
       : stemRequest
         ? "stem"
         : effectiveMode === "deep" || effectiveMode === "code"
