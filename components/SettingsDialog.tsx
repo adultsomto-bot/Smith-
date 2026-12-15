@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { Brain, Plus, Trash2 } from "lucide-react";
+import { Brain, Download, Plus, Trash2, Upload } from "lucide-react";
+import { downloadBackup, parseBackup } from "../helpers/chatBackup";
+import { toast } from "../helpers/toast";
+import type { Conversation } from "../helpers/useSmithStore";
 import { PERSONAS, type SmithSettings } from "../helpers/useSmithStore";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./Dialog";
 import { Button } from "./Button";
@@ -20,6 +23,8 @@ interface SettingsDialogProps {
   onRemoveMemory: (id: string) => void;
   onClearChats: () => void;
   chatCount: number;
+  conversations?: Conversation[];
+  onRestoreChats?: (chats: Conversation[]) => void;
   speechSupported: boolean;
   onOpenNotebooks?: () => void;
   onOpenProjects?: () => void;
@@ -54,6 +59,8 @@ export const SettingsDialog = ({
   onRemoveMemory,
   onClearChats,
   chatCount,
+  conversations,
+  onRestoreChats,
   speechSupported,
   onOpenNotebooks,
   onOpenProjects,
@@ -253,6 +260,34 @@ export const SettingsDialog = ({
               Chats and settings are stored in this browser only. Messages are sent to Smith to get a reply and are not
               kept on a server.
             </p>
+            <div className={styles.confirmButtons} style={{ justifyContent: "flex-start", marginBottom: 8 }}>
+              <Button variant="outline" size="sm" disabled={!conversations?.length} onClick={() => conversations && downloadBackup(conversations)}>
+                <Download /> Download my chats
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <label style={{ cursor: "pointer" }}>
+                  <Upload /> Restore from file
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    hidden
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!f) return;
+                      try {
+                        if (f.size > 20_000_000) throw new Error("That file is too big.");
+                        const chats = parseBackup(await f.text());
+                        onRestoreChats?.(chats);
+                        toast.success(`Restored ${chats.length} chat${chats.length === 1 ? "" : "s"}.`);
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "Couldn't read that file.");
+                      }
+                    }}
+                  />
+                </label>
+              </Button>
+            </div>
             {confirmClear ? (
               <div className={styles.confirm}>
                 <span>Delete all {chatCount} chats from this device?</span>

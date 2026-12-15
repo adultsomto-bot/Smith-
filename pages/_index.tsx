@@ -851,6 +851,13 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
           onRemoveMemory={store.removeMemory}
           onClearChats={handleClearAll}
           chatCount={store.conversations.length}
+          conversations={store.conversations}
+          onRestoreChats={(chats) => {
+            // Restored chats count as fresh, so a chat deleted earlier is not removed again by the cloud copy.
+            const now = Date.now();
+            const have = new Map(store.conversations.map((c) => [c.id, c.updatedAt]));
+            store.mergeRemote(chats.filter((c) => (have.get(c.id) ?? 0) < c.updatedAt).map((c, i) => ({ ...c, updatedAt: now - i })), {});
+          }}
           speechSupported={voice.speechSupported}
           onOpenNotebooks={() => { setSettingsOpen(false); setNotebooksOpen(true); }}
           onOpenProjects={() => { setSettingsOpen(false); setProjectsOpen(true); }}
