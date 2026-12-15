@@ -11,7 +11,7 @@ import { postStudy, COUNTS, LANGUAGES, type Difficulty, type StudyLanguage, type
 import { downloadPdf } from "../helpers/fileBuilders";
 import { toast } from "../helpers/toast";
 import {
-  clock, extendTime, finish, levelInfo, buildDaily, clearPile, daysUntil, loadExam, loadPile, recordTopics, saveExam, updatePile, weakTopics, DAILY_MINUTES, loadDaily, recordDaily, todayKey, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, setShareCode, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
+  clock, extendTime, finish, levelInfo, dueQuestions, loadReviews, reviewSummary, updateReviews, buildDaily, clearPile, daysUntil, loadExam, loadPile, recordTopics, saveExam, updatePile, weakTopics, DAILY_MINUTES, loadDaily, recordDaily, todayKey, loadLibrary, loadSession, loadStats, newSession, noteLibraryResult, pause, recordResult, removeFromLibrary, setShareCode, resume, retryMissed, reviewMarkdown, saveSession, saveToLibrary, scoreSession, shuffle, timeLeftMs, useFiftyFifty,
   LIFELINES, MAX_MINUTES, type Result, type SavedSet, type Session, type Stats,
 } from "../helpers/studyGame";
 import styles from "./study.module.css";
@@ -68,6 +68,7 @@ function StudyApp({ userId }: { userId: number }) {
   const [count, setCount] = useState<10 | 20 | 35>(35);
   const [difficulty, setDifficulty] = useState<Difficulty>("hard");
   const [language, setLanguage] = useState<StudyLanguage>("auto");
+  const [reviews, setReviews] = useState(() => loadReviews(userId));
   const [pile, setPile] = useState<StudyQuestion[]>(() => loadPile(userId));
   const [weak, setWeak] = useState(() => weakTopics(userId));
   const [exam, setExam] = useState(() => loadExam(userId));
@@ -233,6 +234,7 @@ function StudyApp({ userId }: { userId: number }) {
     saveSession(userId, null);
     const res = scoreSession(done);
     setPile(updatePile(userId, done));
+    setReviews(updateReviews(userId, done));
     recordTopics(userId, res.byTopic);
     setWeak(weakTopics(userId));
     const newStats = recordResult(userId, res);
@@ -373,6 +375,26 @@ function StudyApp({ userId }: { userId: number }) {
                   </div>
                   <input type="date" aria-label="Exam date" className={styles.examDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => { if (e.target.value) { const x = { name: exam?.name ?? "", date: e.target.value }; saveExam(userId, x); setExam(x); } }} />
                 </>
+              )}
+            </section>
+          );
+        })()}
+
+        {(() => {
+          const rs = reviewSummary(reviews);
+          if (rs.total === 0) return null;
+          return (
+            <section className={styles.resume}>
+              <div>
+                <strong>Smart review: {rs.due} due today</strong>
+                <span>
+                  {rs.due > 0
+                    ? `Questions come back after 1, 3, 7, 14 and 30 days so they stick for good. ${rs.total} in your schedule.`
+                    : `Nothing due today. ${rs.nextIn !== null ? `Next review in ${rs.nextIn} day${rs.nextIn === 1 ? "" : "s"}.` : ""} ${rs.total} in your schedule.`}
+                </span>
+              </div>
+              {rs.due > 0 && (
+                <button className={styles.primary} onClick={() => { const qs = dueQuestions(reviews); begin(newSession({ title: "Smart review", kind: "notes", questions: qs }, Math.max(5, Math.ceil(qs.length * 0.9)), false)); }}>Start</button>
               )}
             </section>
           );

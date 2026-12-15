@@ -280,6 +280,47 @@ export function updatePile(userId: number, s: Session): StudyQuestion[] {
 }
 export const clearPile = (userId: number) => write(key(userId, "pile"), []);
 
+// ---- Smart review (spaced repetition): a question you answered comes back after 1, 3, 7, 14 and then 30 days, and
+// goes back to the start whenever you get it wrong. Every game feeds it automatically. ----
+const BOX_DAYS = [0, 1, 3, 7, 14, 30];
+export type ReviewItem = { q: StudyQuestion; box: number; due: string };
+const MAX_REVIEW_ITEMS = 400;
+const addDays = (d: Date, n: number) => localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+export const loadReviews = (userId: number): ReviewItem[] => {
+  const r = read<ReviewItem[]>(key(userId, "reviews"), []);
+  return Array.isArray(r) ? r : [];
+};
+export function updateReviews(userId: number, s: Session, now = new Date()): ReviewItem[] {
+  const items = new Map(loadReviews(userId).map((x) => [norm(x.q.q), x]));
+  for (let i = 0; i < s.questions.length; i++) {
+    const a = s.answers[i];
+    if (a === null || a === undefined) continue;
+    const { id: _id, ...q } = s.questions[i];
+    const k = norm(q.q);
+    const old = items.get(k);
+    const right = a === q.answer;
+    if (right && old && old.box >= BOX_DAYS.length - 1) {
+      items.delete(k); // answered right at the last step: learned for good
+      continue;
+    }
+    const box = right ? Math.min(BOX_DAYS.length - 1, (old?.box ?? 1) + 1) : 1;
+    items.set(k, { q, box, due: addDays(now, BOX_DAYS[box]) });
+  }
+  const out = [...items.values()].sort((a, b) => a.due.localeCompare(b.due)).slice(0, MAX_REVIEW_ITEMS);
+  write(key(userId, "reviews"), out);
+  return out;
+}
+export function reviewSummary(items: ReviewItem[], now = new Date()): { due: number; total: number; nextIn: number | null } {
+  const today = localDay(now);
+  const due = items.filter((x) => x.due <= today).length;
+  const later = items.filter((x) => x.due > today).map((x) => x.due).sort()[0];
+  return { due, total: items.length, nextIn: later ? daysUntil(later, now) : null };
+}
+export const dueQuestions = (items: ReviewItem[], limit = 15, now = new Date()): StudyQuestion[] => {
+  const today = localDay(now);
+  return items.filter((x) => x.due <= today).sort((a, b) => a.due.localeCompare(b.due)).slice(0, limit).map((x) => x.q);
+};
+
 // ---- Topic accuracy over every game, to point at the weak spots ----
 type TopicMap = Record<string, { correct: number; total: number }>;
 export function recordTopics(userId: number, byTopic: Result["byTopic"]): void {
