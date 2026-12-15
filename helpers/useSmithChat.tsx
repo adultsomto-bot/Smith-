@@ -61,7 +61,7 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const runReply = useCallback(async (conversationId: string, assistantId: string, history: Message[], quickAction?: QuickActionName) => {
+  const runReply = useCallback(async (conversationId: string, assistantId: string, history: Message[], quickAction?: QuickActionName, attempt = 0): Promise<void> => {
     const controller = new AbortController();
     abortRef.current = controller;
     setStreamingConversationId(conversationId);
@@ -92,6 +92,8 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
     };
 
     let succeeded = false;
+    // A busy or dropped connection before any text arrived is tried once more, quietly.
+    let retry = false;
 
     try {
       const body: ChatInput = {
@@ -170,6 +172,10 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
             break;
           case "error":
             finished = true;
+            if (attempt === 0 && !raw && !pending && (event.code === "BUSY" || event.code === "OUT_OF_CREDITS")) {
+              retry = true;
+              break;
+            }
             // The session ended or the account was paused: send the person back to the sign-in screen.
             if (event.code === "AUTH_REQUIRED" || event.code === "SUSPENDED") {
               void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
@@ -185,6 +191,8 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
     } catch (err) {
       if ((err as { name?: string } | null)?.name === "AbortError" || controller.signal.aborted) {
         finish({ status: "stopped" });
+      } else if (attempt === 0 && !raw && !pending) {
+        retry = true;
       } else {
         console.error("Reply failed", err);
         finish({
@@ -195,6 +203,28 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
       setStreamingConversationId(null);
+    }
+
+    if (retry) {
+      // Keep the Stop button working during the short wait.
+      const wait = new AbortController();
+      abortRef.current = wait;
+      setStreamingConversationId(conversationId);
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, 4000);
+        wait.signal.addEventListener("abort", () => {
+          clearTimeout(t);
+          resolve();
+        });
+      });
+      if (abortRef.current !== wait || wait.signal.aborted) {
+        if (abortRef.current === wait) abortRef.current = null;
+        setStreamingConversationId(null);
+        finish({ status: wait.signal.aborted ? "stopped" : "error", error: wait.signal.aborted ? undefined : "Smith is very busy right now. Please try again in a minute." });
+        return;
+      }
+      abortRef.current = null;
+      return runReply(conversationId, assistantId, history, quickAction, 1);
     }
 
     if (!succeeded) return;
