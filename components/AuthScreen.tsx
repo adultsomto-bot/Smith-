@@ -52,6 +52,8 @@ export const AuthScreen = ({ variant = "app", notice, onSuccess }: AuthScreenPro
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [code, setCode] = useState("");
+  const [needCode, setNeedCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -81,12 +83,13 @@ export const AuthScreen = ({ variant = "app", notice, onSuccess }: AuthScreenPro
       const result =
         activeTab === "signup"
           ? await postRegister({ email: email.trim(), password, displayName: name.trim() }, { headers: { "x-smith-device": getDeviceId() } })
-          : await postLogin({ email: email.trim(), password });
+          : await postLogin({ email: email.trim(), password, code: code.trim() || undefined });
       rememberAccountOnDevice();
       onLogin(result.user);
       onSuccess?.();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+      if ((err as { code?: string } | null)?.code === "TOTP_REQUIRED") setNeedCode(true);
       if (/already in use/i.test(message)) {
         setTab("signin");
         setError("That email already has an account. Log in instead.");
@@ -268,6 +271,22 @@ export const AuthScreen = ({ variant = "app", notice, onSuccess }: AuthScreenPro
                     </button>
                   </span>
                 </label>
+
+                {activeTab === "signin" && needCode && (
+                  <label className={styles.field}>
+                    <span>Authenticator code</span>
+                    <Input
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      placeholder="6-digit code"
+                      maxLength={8}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      disabled={busy}
+                      autoFocus
+                    />
+                  </label>
+                )}
 
                 {activeTab === "signin" && (
                   <button type="button" className={styles.forgot} onClick={() => setResetting(true)}>
