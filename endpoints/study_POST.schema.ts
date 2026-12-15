@@ -10,7 +10,7 @@ export type StudyLanguage = (typeof LANGUAGES)[number];
 export const schema = z.object({
   /** Up to three PDFs (data URLs) and/or pasted notes. */
   files: z
-    .array(z.object({ name: z.string().max(200), dataUrl: z.string().max(5_200_000) }))
+    .array(z.object({ name: z.string().max(200), dataUrl: z.string().max(5_200_000), role: z.enum(["auto", "notes", "past"]).default("auto") }))
     .max(3)
     .default([]),
   notes: z.string().max(60_000).optional(),

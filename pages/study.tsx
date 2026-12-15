@@ -28,7 +28,8 @@ const LEVELS: { id: Difficulty; label: string; hint: string }[] = [
   { id: "brutal", label: "Brutal", hint: "Trick options, tiny details, multi-step" },
 ];
 
-type UploadedFile = { name: string; dataUrl: string; size: number };
+type FileRole = "auto" | "notes" | "past";
+type UploadedFile = { name: string; dataUrl: string; size: number; role: FileRole };
 
 const readAsDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -196,7 +197,7 @@ function StudyApp({ userId }: { userId: number }) {
           continue;
         }
         try {
-          next.push({ name: f.name, size: f.size, dataUrl: await readAsDataUrl(f) });
+          next.push({ name: f.name, size: f.size, dataUrl: await readAsDataUrl(f), role: /^Photos of notes/.test(f.name) ? "notes" : /past|question|exam|test|quiz/i.test(f.name) ? "past" : "auto" });
         } catch {
           toast.error(`Couldn't read "${f.name}".`);
         }
@@ -219,7 +220,7 @@ function StudyApp({ userId }: { userId: number }) {
     }
     setView("making");
     try {
-      const set = await postStudy({ files: files.map((f) => ({ name: f.name, dataUrl: f.dataUrl })), notes: notes.trim() || undefined, focus: focus.trim() || undefined, count, difficulty, language });
+      const set = await postStudy({ files: files.map((f) => ({ name: f.name, dataUrl: f.dataUrl, role: f.role })), notes: notes.trim() || undefined, focus: focus.trim() || undefined, count, difficulty, language });
       const saved = saveToLibrary(userId, set);
       setLibrary(saved.lib);
       begin({ ...newSession(set, minutes, instant), libId: saved.id });
@@ -454,7 +455,7 @@ function StudyApp({ userId }: { userId: number }) {
           <Upload size={30} />
           <p><strong>Drop PDFs here</strong> or</p>
           <button className={styles.primary} onClick={() => inputRef.current?.click()}>Choose PDFs</button>
-          <small>Up to {MAX_FILES} files, 3.5 MB each (8 MB in all). PDFs or photos of notes, textbook pages, or past questions (pictures become a PDF).</small>
+          <small>Tip: add a past question paper and your notes together, label each one, and Smith blends them into one set. Up to {MAX_FILES} files, 3.5 MB each (8 MB in all). PDFs or photos of notes, textbook pages, or past questions (pictures become a PDF).</small>
           <input ref={inputRef} type="file" accept="application/pdf,.pdf,image/*" multiple className={styles.hidden} tabIndex={-1} aria-hidden="true" onChange={(e) => { void addFiles(e.currentTarget.files ?? []); e.currentTarget.value = ""; }} />
         </section>
 
@@ -464,7 +465,11 @@ function StudyApp({ userId }: { userId: number }) {
               <li key={f.name + f.size}>
                 <FileText size={18} />
                 <span>{f.name}</span>
-                <small>{(f.size / 1_000_000).toFixed(1)} MB</small>
+                <select className={styles.roleSel} value={f.role} aria-label={`What is ${f.name}?`} onChange={(e) => setFiles(files.map((x) => (x === f ? { ...x, role: e.target.value as FileRole } : x)))}>
+                  <option value="auto">Smith decides</option>
+                  <option value="notes">My notes</option>
+                  <option value="past">Past questions</option>
+                </select>
                 <button aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((x) => x !== f))}><X size={16} /></button>
               </li>
             ))}

@@ -561,3 +561,5 @@
 .weekBoard li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: 10px; background: var(--background); border: 1px solid var(--border); font-size: 0.86rem; }
 .weekBoard li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .weekBoard li span:last-child { color: var(--muted-foreground); font-size: 0.76rem; white-space: nowrap; }
+
+.roleSel { max-width: 9.5rem; min-width: 0; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--background); color: inherit; font: inherit; font-size: 0.8rem; }
