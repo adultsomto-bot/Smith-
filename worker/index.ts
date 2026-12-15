@@ -139,6 +139,15 @@ export default {
               console.error("model checks failed", err);
             }
           }
+          if (event.cron.startsWith("30 ") && new Date().getUTCHours() === 4) {
+            // Class reminders: Lagos 05:30, one message listing today's classes.
+            try {
+              const { sendClassReminders } = await import("../helpers/classReminders");
+              console.log("class reminders", await sendClassReminders());
+            } catch (err) {
+              console.error("class reminders failed", err);
+            }
+          }
           if (event.cron.startsWith("30 ")) {
             // Study streak reminders (separate from the daily notifications): Lagos 17:30 and 20:30.
             try {

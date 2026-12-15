@@ -2,7 +2,7 @@
 import { sql } from "kysely";
 import { db } from "./db";
 
-const TABLES = ["users", "user_passwords", "app_settings", "chat_sync", "user_memories", "reply_feedback", "support_messages", "push_subscriptions", "page_watches", "login_devices", "app_events", "reminders", "study_progress"];
+const TABLES = ["users", "user_passwords", "app_settings", "chat_sync", "user_memories", "reply_feedback", "support_messages", "push_subscriptions", "page_watches", "login_devices", "app_events", "reminders", "study_progress", "timetables"];
 
 export async function ensureBackupTable() {
   await sql`create table if not exists db_backups (

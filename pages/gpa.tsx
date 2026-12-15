@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, Share2, Trash2, Target } from "lucide-react";
 import { useAuth } from "../helpers/useAuth";
 import { SplashScreen } from "../components/AccessScreens";
@@ -18,6 +18,7 @@ export default function GpaPage() {
 }
 
 function Calculator() {
+  const navigate = useNavigate();
   const [sems, setSems] = useState<Semester[]>(() => loadSemesters());
   const [target, setTarget] = useState("4.50");
   const [left, setLeft] = useState("60");
@@ -61,6 +62,19 @@ function Calculator() {
             }}
           >
             <Share2 size={16} /> Share my result
+          </button>
+        )}
+
+        {total.units > 0 && (
+          <button
+            className={styles.addSem}
+            onClick={() => {
+              const q = `My CGPA is ${round2(total.gpa).toFixed(2)} (${degreeClass(total.gpa, total.units)}) over ${total.units} units on a 5.0 scale. ` +
+                `Semester GPAs: ${sems.map((x) => round2(gpaOf(x.courses).gpa).toFixed(2)).join(", ")}. What should I do to improve it?`;
+              navigate(`/?q=${encodeURIComponent(q.slice(0, 480))}`);
+            }}
+          >
+            Ask Smith how to improve it
           </button>
         )}
 

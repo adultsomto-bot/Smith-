@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
   Calculator,
+  CalendarDays,
 } from "lucide-react";
 import type { Conversation } from "../helpers/useSmithStore";
 import { SmithMark } from "./SmithMark";
@@ -233,6 +234,9 @@ export const ChatSidebar = ({
         )}
         <Button variant="outline" shape="pill" className={styles.newChat} onClick={() => { navigate("/gpa"); onNavigate?.(); }}>
           <Calculator /> CGPA calculator
+        </Button>
+        <Button variant="outline" shape="pill" className={styles.newChat} onClick={() => { navigate("/timetable"); onNavigate?.(); }}>
+          <CalendarDays /> Timetable
         </Button>
 
         {conversations.length > 2 && (
