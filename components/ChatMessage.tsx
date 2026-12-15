@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
+  GitBranch,
   AlertTriangle,
   Brain,
   BookmarkPlus,
@@ -96,6 +97,8 @@ interface ChatMessageProps {
   speaking: boolean;
   speechSupported: boolean;
   onRegenerate: (id: string) => void;
+  /** Start a new chat that continues from this answer. */
+  onBranch?: (id: string) => void;
   onEdit: (id: string, text: string) => void;
   onSpeak: (id: string, text: string) => void;
   onStopSpeaking: () => void;
@@ -246,6 +249,7 @@ const AssistantMessage = ({
   speaking,
   speechSupported,
   onRegenerate,
+  onBranch,
   onSpeak,
   onStopSpeaking,
   onContinue,
@@ -399,6 +403,11 @@ const AssistantMessage = ({
                 onClick={() => (speaking ? onStopSpeaking() : onSpeak(message.id, message.content))}
               >
                 {speaking ? <VolumeX /> : <Volume2 />}
+              </IconButtonTip>
+            )}
+            {onBranch && !busy && (
+              <IconButtonTip label="Branch into a new chat" onClick={() => onBranch(message.id)}>
+                <GitBranch />
               </IconButtonTip>
             )}
             {isLast && !busy && (

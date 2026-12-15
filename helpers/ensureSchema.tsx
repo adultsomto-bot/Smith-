@@ -43,6 +43,8 @@ const STATEMENTS = [
   )`,
   `create index if not exists reminders_due_idx on reminders (due_at) where sent_at is null`,
   `alter table users add column if not exists daily_limit_override integer`,
+  `alter table reply_feedback add column if not exists provider text`,
+  `alter table reply_feedback add column if not exists model text`,
 ];
 
 /**
@@ -59,6 +61,7 @@ export async function ensureSchema(): Promise<void> {
       and to_regclass('public.login_devices') is not null
       and to_regclass('public.reminders') is not null
       and exists (select 1 from information_schema.columns where table_name = 'users' and column_name = 'daily_limit_override')
+      and exists (select 1 from information_schema.columns where table_name = 'reply_feedback' and column_name = 'model')
     ) as ok`.execute(db);
     if (r.rows[0]?.ok) {
       ready = true;

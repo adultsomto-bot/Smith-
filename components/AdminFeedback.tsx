@@ -121,6 +121,24 @@ export const AdminFeedback = () => {
           )}
         </AdminCard>
 
+        <AdminCard title="Ratings by model" subtitle="Which model's answers people like or dislike">
+          {f.byModel.length === 0 ? (
+            <EmptyNote>Fills in as people rate new replies.</EmptyNote>
+          ) : (
+            <ul className={styles.list}>
+              {f.byModel.map((m) => (
+                <li key={`${m.provider}/${m.model}`} className={styles.listRow}>
+                  <strong className={styles.modeName}>{m.provider}: {m.model}</strong>
+                  <span className={styles.meta}>
+                    {nf.format(m.up)} up · {nf.format(m.down)} down
+                    {m.up + m.down > 0 ? ` · ${Math.round((m.up / (m.up + m.down)) * 100)}% happy` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </AdminCard>
+
         <AdminCard title="Latest ratings">
           {f.recent.length === 0 ? (
             <EmptyNote>Ratings will appear here as people react to replies.</EmptyNote>

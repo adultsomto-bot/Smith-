@@ -2,6 +2,7 @@ import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../helpers/db";
 import { getServerUserSession } from "../helpers/getServerUserSession";
+import { ensureSchema } from "../helpers/ensureSchema";
 import { schema } from "./feedback_POST.schema";
 
 const MAX_PER_HOUR = 60;
@@ -36,10 +37,22 @@ export async function handle(request: Request) {
       return json({ message: "Thanks, that's plenty of feedback for now." }, 429);
     }
 
-    await db
-      .insertInto("replyFeedback")
-      .values({ userId, rating, reason: rating === -1 ? (reason ?? null) : null, mode: mode ?? null })
-      .execute();
+    await ensureSchema();
+    // Which model wrote the reply being rated: this person's latest successful AI call in the last 15 minutes.
+    let provider: string | null = null;
+    let model: string | null = null;
+    try {
+      const last = await sql<{ provider: string; model: string }>`
+        select provider, model from ai_events
+        where user_id = ${userId} and ok and routing <> 'test' and created_at >= now() - interval '15 minutes'
+        order by created_at desc limit 1`.execute(db);
+      provider = last.rows[0]?.provider ?? null;
+      model = last.rows[0]?.model ?? null;
+    } catch {
+      /* rating still saves without it */
+    }
+    await sql`insert into reply_feedback (user_id, rating, reason, mode, provider, model)
+      values (${userId}, ${rating}, ${rating === -1 ? (reason ?? null) : null}, ${mode ?? null}, ${provider}, ${model})`.execute(db);
     await db.updateTable("users").set({ lastSeenAt: sql`now()` }).where("id", "=", userId).execute();
     return json({ ok: true });
   } catch (err) {

@@ -696,6 +696,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
                     speaking={voice.speakingId === m.id}
                     speechSupported={voice.speechSupported}
                     onRegenerate={chat.regenerate}
+                    onBranch={(id) => { if (store.activeId && store.branchConversation(store.activeId, id)) toast.success("Branched into a new chat. The original is unchanged."); }}
                     onEdit={chat.editAndResend}
                     onSpeak={voice.speak}
                     onStopSpeaking={voice.stopSpeaking}

@@ -184,7 +184,7 @@ async function feedback(offset: number): Promise<AdminFeedback> {
   const d14 = dayStart(13);
   const d90 = new Date(Date.now() - 90 * DAY_MS);
 
-  const [totalRow, reasonRows, modeRows, dailyRows, recentRows] = await Promise.all([
+  const [totalRow, reasonRows, modeRows, dailyRows, recentRows, modelRows] = await Promise.all([
     sql<{ up: number; down: number }>`
       select count(*) filter (where rating = 1)::int as up, count(*) filter (where rating = -1)::int as down
       from reply_feedback where created_at >= ${d90}`.execute(db),
@@ -204,6 +204,11 @@ async function feedback(offset: number): Promise<AdminFeedback> {
         u.display_name as name, u.email as email
       from reply_feedback f left join users u on u.id = f.user_id
       order by f.created_at desc, f.id desc limit 30`.execute(db),
+    sql<{ provider: string; model: string; up: number; down: number }>`
+      select provider, model,
+        count(*) filter (where rating = 1)::int as up, count(*) filter (where rating = -1)::int as down
+      from reply_feedback where created_at >= ${d90} and provider is not null
+      group by 1, 2 order by count(*) desc limit 20`.execute(db).catch(() => ({ rows: [] as { provider: string; model: string; up: number; down: number }[] })),
   ]);
 
   const up = totalRow.rows[0]?.up ?? 0;
@@ -221,6 +226,7 @@ async function feedback(offset: number): Promise<AdminFeedback> {
     satisfaction: up + down > 0 ? Math.round((up / (up + down)) * 100) : null,
     byReason: reasonRows.rows.map((r) => ({ reason: r.reason, count: r.n })),
     byMode: modeRows.rows.map((r) => ({ mode: r.mode, up: r.up, down: r.down })),
+    byModel: modelRows.rows.map((r) => ({ provider: r.provider, model: r.model, up: r.up, down: r.down })),
     daily,
     recent: recentRows.rows.map((r) => ({
       at: r.at,

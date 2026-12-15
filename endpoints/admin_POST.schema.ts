@@ -130,6 +130,8 @@ export interface AdminFeedback {
   satisfaction: number | null; // percent of thumbs that were up, or null with no feedback yet
   byReason: { reason: string; count: number }[];
   byMode: { mode: string; up: number; down: number }[];
+  /** Thumbs by the model that wrote the reply (from the moment this was added). */
+  byModel: { provider: string; model: string; up: number; down: number }[];
   daily: { day: string; up: number; down: number }[]; // last 14 days
   recent: { at: Date; rating: 1 | -1; reason: string | null; mode: string | null; name: string | null; email: string | null }[];
 }

@@ -206,6 +206,20 @@ export function useSmithStore() {
     return id;
   }, []);
 
+  /** Copies a chat up to and including one message into a new chat, so another direction can be explored. */
+  const branchConversation = useCallback((fromId: string, messageId: string): string | null => {
+    const src = conversationsRef.current.find((c) => c.id === fromId);
+    const at = src ? src.messages.findIndex((m) => m.id === messageId) : -1;
+    if (!src || at < 0) return null;
+    const id = makeId();
+    const now = Date.now();
+    const messages = src.messages.slice(0, at + 1).map((m) => ({ ...m, id: makeId(), status: m.status === "streaming" ? "done" : m.status }));
+    const copy: Conversation = { id, title: `${src.title} (branch)`.slice(0, 80), titled: true, createdAt: now, updatedAt: now, messages: messages as Conversation["messages"] };
+    setConversations((prev) => [copy, ...prev]);
+    setActiveId(id);
+    return id;
+  }, []);
+
   const startNewChat = useCallback(() => setActiveId(null), []);
   const selectConversation = useCallback((id: string) => setActiveId(id), []);
 
@@ -301,6 +315,7 @@ export function useSmithStore() {
     activeConversation,
     settings,
     createConversation,
+    branchConversation,
     startNewChat,
     selectConversation,
     updateConversation,
