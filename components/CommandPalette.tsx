@@ -67,6 +67,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   };
 
   const actions: Action[] = [
+    { id: "gpa", label: "CGPA calculator", icon: ImageIcon, run: () => { window.location.assign("/gpa"); }, keywords: ["gpa", "cgpa", "grade", "result", "class of degree"] },
     { id: "study", label: "Study mode: quiz from my PDFs", icon: ImageIcon, run: () => { window.location.assign("/study"); }, keywords: ["quiz", "exam", "pdf", "questions", "revise", "past questions"] },
     { id: "lecture", label: "Record a lecture or meeting", icon: ImageIcon, run: () => openLectureRecorder(), keywords: ["notes", "transcribe", "class", "audio"] },
     { id: "video", label: "Make a video from photos", icon: ImageIcon, run: () => startSlideshow(), keywords: ["slideshow", "movie", "clip"] },
