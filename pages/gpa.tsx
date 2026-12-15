@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, Target } from "lucide-react";
+import { ArrowLeft, Plus, Share2, Trash2, Target } from "lucide-react";
 import { useAuth } from "../helpers/useAuth";
 import { SplashScreen } from "../components/AccessScreens";
 import {
   GRADE_LIST, cgpaOf, degreeClass, gpaOf, loadSemesters, neededAverage, newCourse, newSemester, round2, saveSemesters,
   type Grade, type Semester,
 } from "../helpers/cgpa";
+import { toast } from "../helpers/toast";
 import styles from "./gpa.module.css";
 
 export default function GpaPage() {
@@ -41,6 +42,27 @@ function Calculator() {
             <span>{total.units} units counted · 5.0 scale</span>
           </div>
         </section>
+
+        {total.units > 0 && (
+          <button
+            className={styles.addSem}
+            onClick={async () => {
+              const text = `My CGPA is ${round2(total.gpa).toFixed(2)} (${degreeClass(total.gpa, total.units)}) over ${total.units} units.\n` +
+                sems.map((x) => `${x.name}: GPA ${round2(gpaOf(x.courses).gpa).toFixed(2)}`).join("\n");
+              try {
+                if (navigator.share) await navigator.share({ text });
+                else {
+                  await navigator.clipboard.writeText(text);
+                  toast.success("Copied");
+                }
+              } catch {
+                /* cancelled */
+              }
+            }}
+          >
+            <Share2 size={16} /> Share my result
+          </button>
+        )}
 
         {sems.map((s) => {
           const g = gpaOf(s.courses);
@@ -83,7 +105,7 @@ function Calculator() {
           {plan && (
             <p className={plan.possible ? styles.ok : styles.bad}>
               {plan.possible
-                ? plan.need <= 0 ? "You are already above that target, even with all F's." : `You need an average of ${plan.need.toFixed(2)} over the next ${left} units (about ${Math.ceil(plan.need) >= 5 ? "all A's" : `${plan.need.toFixed(1)} per unit`}).`
+                ? plan.need <= 0 ? "You are already above that target, even with all F's." : `You need an average of ${plan.need.toFixed(2)} over the next ${left} units${plan.need >= 4.95 ? ", which means straight A's" : ""}.`
                 : `That target is out of reach: you would need ${plan.need.toFixed(2)}, and the top grade is 5.00.`}
             </p>
           )}
