@@ -8,6 +8,15 @@ import styles from "./AdminReliability.module.css";
 const secs = (ms: number | null) => (ms == null ? "–" : `${(ms / 1000).toFixed(1)}s`);
 const pct = (part: number, whole: number) => (whole === 0 ? "–" : `${Math.round((part / whole) * 1000) / 10}%`);
 
+const EXPLAIN: Record<string, string> = {
+  rate_limit: "The free provider said slow down (too many requests). Smith moves to another one. Fix: spread load (Share the load) or add another free key.",
+  auth_or_quota: "A key is wrong, expired, or its free quota is used up. Fix: check that provider's key in Cloudflare, or wait for the daily reset.",
+  network: "Smith couldn't reach the provider at all. Usually a short outage; it clears by itself.",
+  server: "The provider had an internal error. Smith tries another one. Fix: nothing, unless it keeps happening for one provider.",
+  rejected: "The provider refused the request (too long, unsupported file or blocked content). Check the model in Admin → AI.",
+  unknown: "No reason was recorded.",
+};
+
 /** How well the AI providers are doing: failures, slow starts and questions that got no answer at all. */
 export const AdminReliability = () => {
   const q = useQuery({ queryKey: ["admin", "reliability"], queryFn: adminReliability, staleTime: 30_000 });
@@ -61,7 +70,10 @@ export const AdminReliability = () => {
           <ul className={styles.list}>
             {d.errorKinds.map((k) => (
               <li key={k.kind} className={styles.item}>
-                <strong>{k.kind.replace(/_/g, " ")}</strong>
+                <div>
+                  <strong>{k.kind.replace(/_/g, " ")}</strong>
+                  {EXPLAIN[k.kind] && <small style={{ display: "block", opacity: 0.75, fontSize: "0.78rem", marginTop: 2 }}>{EXPLAIN[k.kind]}</small>}
+                </div>
                 <span>{nf.format(k.count)}</span>
               </li>
             ))}
