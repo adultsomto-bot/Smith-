@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { BookOpen, Calculator, CalendarDays, LayoutGrid } from "lucide-react";
+import { useMemo } from "react";
+import { todayItems } from "../helpers/today";
 import { useAppConfig } from "../helpers/useAppConfig";
 import { SmithMark } from "./SmithMark";
 import styles from "./WelcomeScreen.module.css";
@@ -12,6 +14,7 @@ interface WelcomeScreenProps {
 export const WelcomeScreen = ({ name }: WelcomeScreenProps) => {
   const navigate = useNavigate();
   const studyOn = useAppConfig()?.studyModeEnabled !== false;
+  const today = useMemo(() => todayItems(), []);
   const first = name.trim().split(/\s+/)[0];
   return (
     <div className={styles.root}>
@@ -33,6 +36,15 @@ export const WelcomeScreen = ({ name }: WelcomeScreenProps) => {
           <LayoutGrid size={16} /> All tools
         </button>
       </div>
+      {today.length > 0 && (
+        <div style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 6, alignItems: "center", maxWidth: 360 }}>
+          {today.map((t) => (
+            <button key={t.text} type="button" onClick={() => navigate(t.to)} style={{ background: "none", border: 0, color: "inherit", opacity: 0.8, font: "inherit", fontSize: "0.88rem", cursor: "pointer", textAlign: "center" }}>
+              {t.text}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

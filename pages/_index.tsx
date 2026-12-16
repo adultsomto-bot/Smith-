@@ -29,6 +29,7 @@ import { toast } from "../helpers/toast";
 import { StudySpaceDialog } from "../components/StudySpaceDialog";
 import { daysUntil, nextExam, study, useBadgeToasts, useStudy } from "../helpers/studySpace";
 import { useWorkspace } from "../helpers/workspace";
+import { takePendingFiles } from "../helpers/pendingFiles";
 import { ShareMenu } from "../components/ShareMenu";
 import { WelcomeScreen } from "../components/WelcomeScreen";
 import { SmithMark } from "../components/SmithMark";
@@ -171,6 +172,16 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
     }
     if (!text) return;
     const t = window.setTimeout(() => composerRef.current?.fill(text!), 500);
+    return () => window.clearTimeout(t);
+  }, []);
+  // Photos handed over by a tool page (Scan to notes).
+  useEffect(() => {
+    const p = takePendingFiles();
+    if (!p) return;
+    const t = window.setTimeout(() => {
+      composerRef.current?.addFiles(p.files);
+      setTimeout(() => composerRef.current?.fill(p.prompt), 150);
+    }, 600);
     return () => window.clearTimeout(t);
   }, []);
   const [lectureOpen, setLectureOpen] = useState(false);
