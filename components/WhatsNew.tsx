@@ -7,6 +7,7 @@ import { Button } from "./Button";
 const VERSION = "2026-12-16";
 const KEY = "smith.whatsnew";
 const ITEMS: { title: string; text: string; to?: string }[] = [
+  { title: "Unit converter", text: "Convert length, mass, pressure, energy, temperature and more, even offline.", to: "/convert" },
   { title: "Assignments", text: "Keep deadlines in one list; anything due soon shows on your start screen.", to: "/tasks" },
   { title: "Focus timer", text: "Timed study rounds that keep counting in the background, with a daily streak.", to: "/focus" },
   { title: "Live quiz rooms", text: "Host a Study set and let friends join with a code for a live, timed scoreboard.", to: "/live" },

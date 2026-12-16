@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BookOpen, Calculator, CalendarDays, Camera, FolderKanban, Globe, Heart, Languages, Library, ListChecks, Quote, Radio, Timer, Wallet } from "lucide-react";
+import { BookOpen, Calculator, CalendarDays, Camera, FolderKanban, Globe, Heart, Languages, Library, ListChecks, Quote, Radio, Scale, Timer, Wallet } from "lucide-react";
 import { ToolPage } from "../components/ToolPage";
 import { Card, Note } from "../components/ToolUi";
 
@@ -17,6 +17,7 @@ const TOOLS = [
   { to: "/budget", icon: Wallet, name: "Budget", text: "Track spending in naira and see where it goes." },
   { to: "/languages", icon: Languages, name: "Languages", text: "Igbo, Yoruba and Hausa phrases and quizzes." },
   { to: "/focus", icon: Timer, name: "Focus timer", text: "Timed study rounds with a daily streak." },
+  { to: "/convert", icon: Scale, name: "Unit converter", text: "Length, mass, pressure, energy, temperature and more, offline." },
   { to: "/calm", icon: Heart, name: "Calm and check-in", text: "Mood check-in, breathing and small resets." },
 ];
 
