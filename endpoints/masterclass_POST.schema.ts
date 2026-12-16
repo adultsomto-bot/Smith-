@@ -33,4 +33,4 @@ async function call<T>(body: Input): Promise<T> {
   return data as T;
 }
 export const postOutline = (b: Omit<Extract<Input, { op: "outline" }>, "op">) => call<Outline>({ op: "outline", ...b });
-export const postLesson = (b: Omit<Extract<Input, { op: "lesson" }>, "op">) => call<{ markdown: string }>({ op: "lesson", ...b });
+export const postLesson = (b: Omit<Extract<Input, { op: "lesson" }>, "op">) => call<{ markdown: string; figs: { url: string; page: string; credit: string; caption: string; term: string }[] }>({ op: "lesson", ...b });

@@ -11,7 +11,7 @@ const TOOLS = [
   { to: "/scan", icon: Camera, name: "Scan to notes", text: "Photos of a board or page become clean typed notes." },
   { to: "/cite", icon: Quote, name: "Reference helper", text: "APA, Harvard and IEEE references in seconds." },
   { to: "/gpa", icon: Calculator, name: "CGPA calculator", text: "Your CGPA, class of degree and what you need next." },
-  { to: "/masterclass", icon: GraduationCap, name: "Masterclass", text: "Type any topic. Smith builds a course and teaches every lesson in depth." },
+  { to: "/teach", icon: GraduationCap, name: "Teach Me", text: "Type any topic. Smith builds a course and teaches every lesson in depth, with reference pictures." },
   { to: "/tasks", icon: ListChecks, name: "Assignments", text: "Deadlines in one list, due soon shows on your start screen." },
   { to: "/timetable", icon: CalendarDays, name: "Timetable", text: "Your lectures and a morning class reminder." },
   { to: "/opportunities", icon: Globe, name: "Opportunities", text: "Scholarships, internships and competitions to apply for." },

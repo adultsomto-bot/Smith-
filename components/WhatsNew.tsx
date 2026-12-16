@@ -7,7 +7,7 @@ import { Button } from "./Button";
 const VERSION = "2026-12-16";
 const KEY = "smith.whatsnew";
 const ITEMS: { title: string; text: string; to?: string }[] = [
-  { title: "Masterclass", text: "Type any topic and Smith builds a course, then teaches every lesson in depth with examples and practice.", to: "/masterclass" },
+  { title: "Teach Me", text: "Type any topic and Smith builds a course, then teaches every lesson in depth with reference pictures, examples and practice.", to: "/teach" },
   { title: "Maths shown properly", text: "Formulas now read as clean symbols in chat, voice and PDFs.", to: "/" },
   { title: "Unit converter", text: "Convert length, mass, pressure, energy, temperature and more, even offline.", to: "/convert" },
   { title: "Assignments", text: "Keep deadlines in one list; anything due soon shows on your start screen.", to: "/tasks" },

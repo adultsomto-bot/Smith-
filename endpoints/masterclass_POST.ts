@@ -22,7 +22,7 @@ export async function handle(request: Request) {
     ({ user } = await getServerUserSession(request));
   } catch (err) {
     if (err instanceof AccountSuspendedError) return json({ message: err.message }, 403);
-    return json({ message: "Please sign in to use Masterclass." }, 401);
+    return json({ message: "Please sign in to use Teach Me." }, 401);
   }
   const parsed = schema.safeParse(superjson.parse(await request.text()));
   if (!parsed.success) return json({ message: parsed.error.issues[0]?.message ?? "That request wasn't valid." }, 400);
@@ -36,13 +36,13 @@ export async function handle(request: Request) {
     const used = await sql<{ n: number }>`
       select count(*)::int as n from masterclass_calls
       where user_id = ${user.id} and created_at >= (date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos')`.execute(db);
-    if ((used.rows[0]?.n ?? 0) >= DAILY) return json({ message: `You've used today's ${DAILY} Masterclass lessons. Re-read the ones you saved, or come back tomorrow.` }, 429);
+    if ((used.rows[0]?.n ?? 0) >= DAILY) return json({ message: `You've used today's ${DAILY} Teach Me lessons. Re-read the ones you saved, or come back tomorrow.` }, 429);
   }
 
   try {
     const result = input.op === "outline"
       ? await makeOutline(input.topic, input.level, input.language, input.depth)
-      : { markdown: await makeLesson(input.topic, input.level, input.language, input.outline, Math.min(input.index, input.outline.length - 1)) };
+      : await makeLesson(input.topic, input.level, input.language, input.outline, Math.min(input.index, input.outline.length - 1));
     await sql`insert into masterclass_calls (user_id) values (${user.id})`.execute(db);
     return json(result);
   } catch (err) {

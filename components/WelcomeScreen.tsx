@@ -26,8 +26,8 @@ export const WelcomeScreen = ({ name }: WelcomeScreenProps) => {
             <BookOpen size={16} /> Study mode
           </button>
         )}
-        <button type="button" className={styles.study} onClick={() => navigate("/masterclass")}>
-          <GraduationCap size={16} /> Masterclass
+        <button type="button" className={styles.study} onClick={() => navigate("/teach")}>
+          <GraduationCap size={16} /> Teach Me
         </button>
         <button type="button" className={styles.study} onClick={() => navigate("/gpa")}>
           <Calculator size={16} /> CGPA

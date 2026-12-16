@@ -67,7 +67,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   };
 
   const actions: Action[] = [
-    { id: "masterclass", label: "Masterclass: learn any topic", icon: ImageIcon, run: () => { window.location.assign("/masterclass"); }, keywords: ["masterclass", "teach", "learn", "lesson", "course", "topic", "explain"] },
+    { id: "teach", label: "Teach Me: learn any topic", icon: ImageIcon, run: () => { window.location.assign("/teach"); }, keywords: ["teach me", "teach", "learn", "lesson", "course", "topic", "explain"] },
     { id: "timetable", label: "Timetable and class reminders", icon: ImageIcon, run: () => { window.location.assign("/timetable"); }, keywords: ["timetable", "classes", "lectures", "schedule", "reminder"] },
     { id: "tools", label: "All tools", icon: ImageIcon, run: () => { window.location.assign("/tools"); }, keywords: ["tools", "budget", "references", "citation", "languages", "calm", "project", "notes", "scan", "opportunities", "live"] },
     { id: "gpa", label: "CGPA calculator", icon: ImageIcon, run: () => { window.location.assign("/gpa"); }, keywords: ["gpa", "cgpa", "grade", "result", "class of degree"] },

@@ -1,6 +1,7 @@
 // Masterclass: Smith builds a course outline for any topic, then teaches one lesson at a time in depth.
 import { getEnv } from "./env";
 import { cleanMath } from "./mathText";
+import { attachFigures, type Figure } from "./lessonImages";
 
 export class ClassError extends Error {}
 export type Level = "beginner" | "school" | "university" | "advanced";
@@ -18,7 +19,7 @@ const RULES = `Never use LaTeX or dollar signs. Write maths in plain text and Un
 
 function keys() {
   const k = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].map((n) => (getEnv(n) ?? "").trim()).filter(Boolean);
-  if (k.length === 0) throw new ClassError("Masterclass needs the Gemini key, which is not set. Tell the Smith admin.");
+  if (k.length === 0) throw new ClassError("Teach Me needs the Gemini key, which is not set. Tell the Smith admin.");
   return k;
 }
 
@@ -36,12 +37,12 @@ async function ask(system: string, prompt: string, opts: { json?: boolean; token
             generationConfig: { maxOutputTokens: opts.tokens, temperature: 0.5, ...(opts.json ? { responseMimeType: "application/json" } : {}) },
           }),
         });
-        if (!res.ok) { console.error(`masterclass ${model} answered ${res.status}`); continue; }
+        if (!res.ok) { console.error(`teachme ${model} answered ${res.status}`); continue; }
         const data: any = await res.json();
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("").trim();
         if (text) return text;
       } catch (err) {
-        console.error(`masterclass ${model} failed`, err);
+        console.error(`teachme ${model} failed`, err);
       }
     }
   }
@@ -74,13 +75,14 @@ export async function makeOutline(topic: string, level: Level, language: string,
   return out;
 }
 
-export async function makeLesson(topic: string, level: Level, language: string, outline: string[], index: number): Promise<string> {
+export async function makeLesson(topic: string, level: Level, language: string, outline: string[], index: number): Promise<{ markdown: string; figs: Figure[] }> {
   const title = outline[index] ?? `Lesson ${index + 1}`;
   const list = outline.map((t, i) => `${i + 1}. ${t}${i === index ? "  <- THIS LESSON" : ""}`).join("\n");
   const text = await ask(
     `You are Smith, a brilliant, patient teacher. You teach extensively and clearly, like the best tutor the student ever had. ${RULES}`,
-    `Course: "${topic}" for ${LEVEL_TEXT[level]}.${langLine(language)}\nFull outline:\n${list}\n\nTeach lesson ${index + 1}: "${title}" in full depth. Write it in this order, with these headings:\n## Why this matters\n(2-3 sentences, a real-world hook)\n## The big idea\n(the core concept in plain words)\n## Step by step\n(the full explanation, building up from basics; define every term the first time; use small numbered steps)\n## Worked examples\n(2 to 3 fully worked examples from easy to harder, every step shown with numbers and units where relevant)\n## Common mistakes\n(3 to 5 traps students fall into and how to avoid them)\n## Remember this\n(a short recap list plus one memory trick)\n## Try it yourself\n(4 practice questions of rising difficulty, then "Answers:" with short worked answers)\n\nAssume the earlier lessons were taught; do not repeat them, but briefly link back. Do not teach later lessons. Be thorough: aim for roughly 900 to 1400 words.`,
+    `Course: "${topic}" for ${LEVEL_TEXT[level]}.${langLine(language)}\nFull outline:\n${list}\n\nTeach lesson ${index + 1}: "${title}" in full depth. Write it in this order, with these headings:\n## Why this matters\n(2-3 sentences, a real-world hook)\n## The big idea\n(the core concept in plain words)\n## Step by step\n(the full explanation, building up from basics; define every term the first time; use small numbered steps)\n## Worked examples\n(2 to 3 fully worked examples from easy to harder, every step shown with numbers and units where relevant)\n## Common mistakes\n(3 to 5 traps students fall into and how to avoid them)\n## Remember this\n(a short recap list plus one memory trick)\n## Try it yourself\n(4 practice questions of rising difficulty, then "Answers:" with short worked answers)\n\nAssume the earlier lessons were taught; do not repeat them, but briefly link back. PICTURES: wherever a real photo or diagram would help the learner see the thing (a sensor, a part, an organ, an apparatus, a circuit symbol, a graph shape, a map, a structure), put a line by itself right after the paragraph it belongs to, in exactly this form: [[IMAGE: search term | one sentence saying what to notice in the picture]]. The search term is 2 to 5 plain English words naming one concrete thing, as it would appear in a Wikipedia file name, for example "ultrasonic distance sensor HC-SR04" or "human heart anatomy diagram". Use 2 to 4 pictures in the lesson, each for a different thing, spread across different sections. Skip pictures for purely abstract points. Never invent a URL. Do not teach later lessons. Be thorough: aim for roughly 900 to 1400 words.`,
     { tokens: 7000, timeout: 90_000 },
   );
-  return cleanMath(text);
+  const out = await attachFigures(cleanMath(text));
+  return out;
 }

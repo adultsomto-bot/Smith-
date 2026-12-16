@@ -6,22 +6,48 @@ import { MarkdownContent } from "../components/MarkdownContent";
 import { askSmith } from "../helpers/handoff";
 import { useLocalState } from "../helpers/useLocalState";
 import { toast } from "../helpers/toast";
-import { cleanCourses, COURSES_KEY, nextLesson, progress, type Course } from "../helpers/courses";
+import { cleanCourses, COURSES_KEY, nextLesson, progress, type Course, type Fig } from "../helpers/courses";
 import { postLesson, postOutline, LANGS, LEVELS } from "../endpoints/masterclass_POST.schema";
 
 const LEVEL_NAMES: Record<(typeof LEVELS)[number], string> = { beginner: "Beginner", school: "School / JAMB", university: "University", advanced: "Advanced" };
 const IDEAS = ["Newton's laws of motion", "Organic chemistry basics", "Integration (calculus)", "Python for beginners", "Basic economics", "How the heart works", "Thermodynamics", "Essay writing"];
 const field = { padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(127,127,127,.35)", background: "transparent", color: "inherit", font: "inherit", width: "100%", minWidth: 0 } as const;
 
-export default function MasterclassPage() {
+export default function TeachMePage() {
   return (
-    <ToolPage title="Masterclass">
-      <Masterclass />
+    <ToolPage title="Teach Me">
+      <TeachMe />
     </ToolPage>
   );
 }
 
-function Masterclass() {
+function Figure({ fig }: { fig: Fig }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return (
+    <figure style={{ margin: "14px 0", padding: 8, borderRadius: 12, border: "1px solid rgba(127,127,127,.25)", background: "rgba(127,127,127,.06)" }}>
+      <a href={fig.page} target="_blank" rel="noopener noreferrer">
+        <img src={fig.url} alt={fig.caption || fig.term} loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} style={{ width: "100%", maxHeight: 360, objectFit: "contain", borderRadius: 8, display: "block", background: "#fff" }} />
+      </a>
+      {fig.caption && <figcaption style={{ marginTop: 8, fontSize: 14 }}><strong>Look at: </strong>{fig.caption}</figcaption>}
+      <div style={{ marginTop: 4, fontSize: 11.5, opacity: 0.65 }}>{fig.credit}</div>
+    </figure>
+  );
+}
+
+/** The lesson text with each reference picture placed right where the teacher mentioned it. */
+function LessonBody({ md, figs }: { md: string; figs: Fig[] }) {
+  const parts = md.split(/\[\[FIG:(\d+)\]\]/);
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (figs[Number(part)] ? <Figure key={i} fig={figs[Number(part)]} /> : null) : part.trim() ? <MarkdownContent key={i} content={part} /> : null,
+      )}
+    </>
+  );
+}
+
+function TeachMe() {
   const navigate = useNavigate();
   const [courses, setCourses] = useLocalState<Course[]>(COURSES_KEY, [], cleanCourses);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -60,8 +86,8 @@ function Masterclass() {
     if (c.lessons[i].md || busy) return;
     setBusy(`Smith is writing lesson ${i + 1}…`);
     try {
-      const { markdown } = await postLesson({ topic: c.topic, level: c.level as (typeof LEVELS)[number], language: c.language as (typeof LANGS)[number], outline: c.lessons.map((l) => l.title), index: i });
-      patch(c.id, (x) => ({ ...x, lessons: x.lessons.map((l, k) => (k === i ? { ...l, md: markdown } : l)) }));
+      const { markdown, figs } = await postLesson({ topic: c.topic, level: c.level as (typeof LEVELS)[number], language: c.language as (typeof LANGS)[number], outline: c.lessons.map((l) => l.title), index: i });
+      patch(c.id, (x) => ({ ...x, lessons: x.lessons.map((l, k) => (k === i ? { ...l, md: markdown, figs } : l)) }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't write the lesson.");
     } finally {
@@ -84,7 +110,7 @@ function Masterclass() {
         <Card title={`Lesson ${lessonIdx + 1} of ${course.lessons.length}: ${l.title}`}>
           <Row>
             <Btn onClick={() => { setLessonIdx(null); setError(""); }}>← Course</Btn>
-            {l.md && <Btn onClick={() => patch(course.id, (x) => ({ ...x, lessons: x.lessons.map((y, k) => (k === lessonIdx ? { ...y, md: undefined } : y)) }))} title="Write this lesson again">Rewrite</Btn>}
+            {l.md && <Btn onClick={() => patch(course.id, (x) => ({ ...x, lessons: x.lessons.map((y, k) => (k === lessonIdx ? { ...y, md: undefined, figs: undefined } : y)) }))} title="Write this lesson again">Rewrite</Btn>}
           </Row>
           {busy && <Note>{busy.toUpperCase().includes("WRITING") ? "SMITH IS THINKING… a full lesson takes about 20 to 40 seconds." : busy}</Note>}
           {error && (
@@ -93,7 +119,7 @@ function Masterclass() {
               <Btn primary onClick={() => void openLesson(course, lessonIdx)}>Try again</Btn>
             </>
           )}
-          {l.md && <MarkdownContent content={l.md} />}
+          {l.md && <LessonBody md={l.md} figs={l.figs ?? []} />}
         </Card>
         {l.md && (
           <Card>
@@ -139,7 +165,7 @@ function Masterclass() {
   return (
     <>
       <Card title="What do you want to learn?">
-        <Note>Type any topic, from any subject. Smith plans a course, then teaches each lesson in depth with worked examples, common mistakes and practice questions.</Note>
+        <Note>Type any topic, from any subject. Smith plans a course, then teaches each lesson in depth with real reference pictures, worked examples, common mistakes and practice questions.</Note>
         <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. Integration by parts, Photosynthesis, Contract law…" maxLength={200} aria-label="Topic" style={field} onKeyDown={(e) => e.key === "Enter" && void build()} />
         <Chips>{IDEAS.map((t) => <Chip key={t} onClick={() => setTopic(t)}>{t}</Chip>)}</Chips>
         <Note>Your level</Note>
