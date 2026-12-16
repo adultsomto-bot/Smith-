@@ -1,4 +1,5 @@
 import superjson from "superjson";
+import { getAppSettings } from "../helpers/appSettings";
 import { getServerUserSession } from "../helpers/getServerUserSession";
 import { RoomError, answer, createRoom, joinRoom, roomState, startRoom } from "../helpers/liveRooms";
 import { schema } from "./live_POST.schema";
@@ -11,6 +12,10 @@ export async function handle(request: Request) {
   let name: string;
   try {
     const { user } = await getServerUserSession(request);
+    if (user.role !== "admin") {
+      const st = await getAppSettings();
+      if (st.maintenanceMode) return json({ message: st.maintenanceMessage }, 503);
+    }
     userId = user.id;
     name = user.displayName || "Player";
   } catch {

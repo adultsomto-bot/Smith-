@@ -11,6 +11,7 @@ export const routes: Record<string, () => Promise<Handler>> = {
   "POST /_api/admin/system": () => import("../endpoints/admin/system_POST"),
   "POST /_api/admin": () => import("../endpoints/admin_POST"),
   "POST /_api/app/open": () => import("../endpoints/app/open_POST"),
+  "GET /_api/app/status": () => import("../endpoints/app/status_GET"),
   "POST /_api/auth/delete_account": () => import("../endpoints/auth/delete_account_POST"),
   "POST /_api/auth/login_with_password": () => import("../endpoints/auth/login_with_password_POST"),
   "POST /_api/auth/logout": () => import("../endpoints/auth/logout_POST"),

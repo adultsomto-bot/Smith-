@@ -29,6 +29,7 @@ import { toast } from "../helpers/toast";
 import { StudySpaceDialog } from "../components/StudySpaceDialog";
 import { daysUntil, nextExam, study, useBadgeToasts, useStudy } from "../helpers/studySpace";
 import { useWorkspace } from "../helpers/workspace";
+import { useMaintenance } from "../helpers/useMaintenance";
 import { track } from "../helpers/track";
 import { takePendingFiles } from "../helpers/pendingFiles";
 import { ShareMenu } from "../components/ShareMenu";
@@ -905,6 +906,7 @@ export default function IndexPage() {
   const { authState, logout } = useAuth();
   const queryClient = useQueryClient();
   const config = useAppConfig();
+  const maint = useMaintenance();
 
   const handleLogout = useCallback(() => {
     void logout();
@@ -930,13 +932,24 @@ export default function IndexPage() {
   }
 
   const user = authState.user;
-  if (config?.maintenanceMode && user.role !== "admin") {
-    return <MaintenanceScreen message={config.maintenanceMessage} onLogout={handleLogout} />;
+  const paused = maint ? maint.on : !!config?.maintenanceMode;
+  const pausedMessage = maint?.message || config?.maintenanceMessage || "Smith is being upgraded. Please check back soon.";
+  if (paused && user.role !== "admin") {
+    return <MaintenanceScreen message={pausedMessage} onLogout={handleLogout} />;
   }
 
   const announcement =
     config && config.announcement.trim() ? { text: config.announcement.trim(), tone: config.announcementTone, link: config.announcementLink, linkLabel: config.announcementLinkLabel } : null;
 
-  return <SmithApp key={user.id} user={user} announcement={announcement} onLogout={handleLogout} />;
+  return (
+    <>
+      {paused && user.role === "admin" && (
+        <div role="status" style={{ position: "sticky", top: 0, zIndex: 60, background: "#f59e0b", color: "#1f1300", padding: "8px 14px", fontSize: 13.5, textAlign: "center", fontWeight: 600 }}>
+          Maintenance mode is ON. Everyone except you sees the "upgrade" screen. Turn it off in Admin → Controls.
+        </div>
+      )}
+      <SmithApp key={user.id} user={user} announcement={announcement} onLogout={handleLogout} />
+    </>
+  );
 }
 
