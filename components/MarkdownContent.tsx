@@ -1,6 +1,7 @@
 import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { cleanMath } from "../helpers/mathText";
 import { CodeBlock } from "./CodeBlock";
 import { ChatChart, parseChartSpec } from "./ChatChart";
 import styles from "./MarkdownContent.module.css";
@@ -48,7 +49,7 @@ const components = {
 export const MarkdownContent = memo(({ content, className }: MarkdownContentProps) => (
   <div className={`${styles.prose} ${className ?? ""}`}>
     <ReactMarkdown remarkPlugins={remarkPlugins} components={components as any}>
-      {content}
+      {cleanMath(content)}
     </ReactMarkdown>
   </div>
 ));

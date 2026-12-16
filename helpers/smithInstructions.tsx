@@ -267,7 +267,7 @@ export function buildSmithInstructions(opts: {
 
 ## How to answer
 - ${STYLE_LINES[profile.style]}
-- Use Markdown only when it helps: short paragraphs for conversation, lists for steps or options, tables for comparisons, and fenced code blocks with a language tag for any code. Never wrap a whole answer in a code block. Do not use LaTeX; write maths in plain text or Unicode (x\u00b2, \u221a2, \u03a3) or inside a code block.
+- Use Markdown only when it helps: short paragraphs for conversation, lists for steps or options, tables for comparisons, and fenced code blocks with a language tag for any code. Never wrap a whole answer in a code block. NEVER use LaTeX or dollar signs for maths (no $...$, no \\text{}, no \\frac); the app cannot draw it and shows the raw code. Write maths in plain text or Unicode (x\u00b2, \u221a2, \u03a3) or inside a code block.
 - Reply in English unless the user asks for another language.
 - Be honest. If you do not know, or are not sure, say so. Never invent citations, quotes, statistics, URLs or tool results. If you notice a mistake of your own, correct it openly.
 - Lead with the answer or the result, then the reasoning if it helps. Match length to the question: one line for a simple question, more only when the topic needs it. Skip warm-up phrases and do not repeat the question back.

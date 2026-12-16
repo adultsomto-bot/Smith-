@@ -1,3 +1,4 @@
+import { cleanMath } from "./mathText";
 // Turns the person's PDFs or notes into a set of multiple-choice questions with worked solutions (Gemini, free key).
 import { getEnv } from "./env";
 import type { StudyQuestion } from "../endpoints/study_POST.schema";
@@ -92,7 +93,7 @@ export function cleanQuestions(raw: unknown): StudyQuestion[] {
     const answer = Number(r?.answer);
     if (!q || options.length !== 4 || options.some((o: string) => !o) || new Set(options.map((o: string) => o.toLowerCase())).size < 4) continue;
     if (!Number.isInteger(answer) || answer < 0 || answer > 3) continue;
-    out.push({ q: q.slice(0, 900), options: options.map((o: string) => o.slice(0, 300)), answer, explanation: String(r?.explanation ?? "").trim().slice(0, 1400) || "No worked solution was given.", topic: String(r?.topic ?? "").trim().slice(0, 40) || "General" });
+    out.push({ q: cleanMath(q).slice(0, 900), options: options.map((o: string) => cleanMath(o).slice(0, 300)), answer, explanation: cleanMath(String(r?.explanation ?? "")).trim().slice(0, 1400) || "No worked solution was given.", topic: String(r?.topic ?? "").trim().slice(0, 40) || "General" });
   }
   return out;
 }
