@@ -4,9 +4,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "./Button";
 
 // Bump this id whenever there is something new to announce. It is shown once per person, per device.
-const VERSION = "2026-12-15";
+const VERSION = "2026-12-16";
 const KEY = "smith.whatsnew";
 const ITEMS: { title: string; text: string; to?: string }[] = [
+  { title: "Live quiz rooms", text: "Host a Study set and let friends join with a code for a live, timed scoreboard.", to: "/live" },
+  { title: "More student tools", text: "References, project helper, scan to notes, ask across your notes, opportunities, budget, calm space and language practice.", to: "/tools" },
   { title: "CGPA calculator", text: "Add your courses and see your CGPA, class of degree and what you need to reach a target.", to: "/gpa" },
   { title: "Timetable", text: "Keep your lectures in one place and get a notification each morning with that day's classes.", to: "/timetable" },
   { title: "Backup your chats", text: "Settings → Your data lets you download all your chats and restore them on any phone." },

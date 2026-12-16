@@ -19,6 +19,8 @@ import { AdminFeedback } from "../components/AdminFeedback";
 import { AdminNotifications } from "../components/AdminNotifications";
 import { AdminInbox } from "../components/AdminInbox";
 import { AdminAi } from "../components/AdminAi";
+import { AdminHelpers } from "../components/AdminHelpers";
+import { helperMe } from "../endpoints/admin/helpers_POST.schema";
 import { AdminReliability } from "../components/AdminReliability";
 import { AdminBoundary } from "../components/AdminBoundary";
 import { AdminLive } from "../components/AdminLive";
@@ -60,11 +62,11 @@ const AdminHead = () => (
   </>
 );
 
-const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => {
+const Dashboard = ({ user, onLogout, helper = false }: { user: User; onLogout: () => void; helper?: boolean }) => {
   const qc = useQueryClient();
   const install = useInstallApp();
   const [installOpen, setInstallOpen] = useState(false);
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>(helper ? "inbox" : "overview");
   const tz = tzOffsetMinutes();
 
   // The numbers refresh when you open the dashboard, come back to it, or tap Refresh. There is no
@@ -72,6 +74,7 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
   const stats = useQuery({
     queryKey: ["admin", "stats", tz],
     queryFn: () => adminStats(tz),
+    enabled: !helper,
     refetchOnWindowFocus: true,
     staleTime: 30_000,
   });
@@ -105,7 +108,7 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
         </div>
 
         <nav className={styles.tabs} aria-label="Dashboard sections">
-          {TABS.map((t) => (
+          {TABS.filter((t) => !helper || t.id === "feedback" || t.id === "inbox").map((t) => (
             <button
               key={t.id}
               type="button"
@@ -191,6 +194,7 @@ const Dashboard = ({ user, onLogout }: { user: User; onLogout: () => void }) => 
         {tab === "push" && <AdminNotifications />}
         {tab === "controls" && (
           <>
+            <AdminHelpers />
             <AdminSystem />
             <AdminControls />
           </>
@@ -217,7 +221,17 @@ export default function AdminPage() {
     );
   }
 
-  if (authState.user.role !== "admin") {
+  return <Gate user={authState.user} logout={() => void logout()} />;
+}
+
+const Gate = ({ user, logout }: { user: User; logout: () => void }) => {
+  const isAdmin = user.role === "admin";
+  const me = useQuery({ queryKey: ["admin", "helperMe"], queryFn: helperMe, enabled: !isAdmin, retry: false });
+  if (isAdmin) return <Dashboard user={user} onLogout={logout} />;
+  if (me.isLoading) return <SplashScreen />;
+  if (me.data?.helper) return <Dashboard user={user} onLogout={logout} helper />;
+  const authState = { user };
+  {
     return (
       <>
         <AdminHead />
@@ -232,7 +246,7 @@ export default function AdminPage() {
               <Button asChild shape="pill">
                 <a href="/">Go to Smith</a>
               </Button>
-              <Button variant="ghost" shape="pill" onClick={() => void logout()}>
+              <Button variant="ghost" shape="pill" onClick={logout}>
                 Log out
               </Button>
             </div>
@@ -242,6 +256,5 @@ export default function AdminPage() {
     );
   }
 
-  return <Dashboard user={authState.user} onLogout={() => void logout()} />;
-}
+};
 

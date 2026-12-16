@@ -69,7 +69,7 @@ export const AdminCampaigns = () => {
       {q.isLoading ? (
         <LoadingBlock />
       ) : q.error || !data ? (
-        <ErrorNote>{(q.error as Error)?.message ?? "Couldn't load campaigns."}</ErrorNote>
+        <ErrorNote message={(q.error as Error)?.message ?? "Couldn't load campaigns."} onRetry={refresh} />
       ) : (
         <div className={styles.wrap}>
           <label className={styles.field}>

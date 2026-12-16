@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BookOpen, Calculator, CalendarDays, Camera, FolderKanban, Globe2, Heart, Languages, Library, Quote, Radio, Wallet } from "lucide-react";
+import { BookOpen, Calculator, CalendarDays, Camera, FolderKanban, Globe, Heart, Languages, Library, Quote, Radio, Wallet } from "lucide-react";
 import { ToolPage } from "../components/ToolPage";
 import { Card, Note } from "../components/ToolUi";
 
@@ -12,7 +12,7 @@ const TOOLS = [
   { to: "/cite", icon: Quote, name: "Reference helper", text: "APA, Harvard and IEEE references in seconds." },
   { to: "/gpa", icon: Calculator, name: "CGPA calculator", text: "Your CGPA, class of degree and what you need next." },
   { to: "/timetable", icon: CalendarDays, name: "Timetable", text: "Your lectures and a morning class reminder." },
-  { to: "/opportunities", icon: Globe2, name: "Opportunities", text: "Scholarships, internships and competitions to apply for." },
+  { to: "/opportunities", icon: Globe, name: "Opportunities", text: "Scholarships, internships and competitions to apply for." },
   { to: "/budget", icon: Wallet, name: "Budget", text: "Track spending in naira and see where it goes." },
   { to: "/languages", icon: Languages, name: "Languages", text: "Igbo, Yoruba and Hausa phrases and quizzes." },
   { to: "/calm", icon: Heart, name: "Calm and check-in", text: "Mood check-in, breathing and small resets." },

@@ -19,6 +19,7 @@ import styles from "./study.module.css";
 const MAX_FILES = 3;
 const MAX_PDF_BYTES = 3_500_000;
 import { isOfficeFile, officeText } from "../helpers/officeText";
+import { track } from "../helpers/track";
 import { buildPlan } from "../helpers/studyPlan";
 import { imagesToPdf, isImageFile } from "../helpers/imagesToPdf";
 const MAX_TOTAL_BYTES = 8_000_000;
@@ -63,6 +64,7 @@ export default function StudyPage() {
 }
 
 function StudyApp({ userId }: { userId: number }) {
+  useEffect(() => track("study-mode"), []);
   const navigate = useNavigate();
   const [view, setView] = useState<"setup" | "making" | "play" | "result" | "cards" | "challenge">("setup");
   const [weekly, setWeekly] = useState<WeeklyBoard | null>(null);

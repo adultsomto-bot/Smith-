@@ -10,6 +10,7 @@ export const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("pulse") }),
   z.object({ op: z.literal("limits") }),
   z.object({ op: z.literal("week") }),
+  z.object({ op: z.literal("usage") }),
   z.object({ op: z.literal("imageGen"), enabled: z.boolean().optional(), cap: z.number().int().min(0).max(500).optional() }),
 ]);
 
@@ -124,6 +125,7 @@ export interface LimitsInfo {
   images: { used: number; cap: number; neuronsGuess: number };
 }
 export const getLimits = () => call<LimitsInfo>({ op: "limits" });
+export const getUsage = () => call<{ feature: string; people: number; days: number }[]>({ op: "usage" });
 export const getWeek = () => call<WeekInfo>({ op: "week" });
 export const getPulse = () => call<PulseInfo>({ op: "pulse" });
 export const getImageGen = () => call<ImageGenInfo>({ op: "imageGen" });

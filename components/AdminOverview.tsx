@@ -10,7 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { useQuery } from "@tanstack/react-query";
-import { getWeek } from "../endpoints/admin/monitor_POST.schema";
+import { getWeek, getUsage } from "../endpoints/admin/monitor_POST.schema";
 import { Activity, Eye, LogIn, MessageSquare, Percent, TrendingUp, UserPlus, Users } from "lucide-react";
 import type { AdminStats } from "../endpoints/admin_POST.schema";
 import { fmtDateTime, fmtShortDay, hourLabel, nf, timeAgo } from "../helpers/adminFormat";
@@ -47,6 +47,36 @@ const delta = (n: { now: number; before: number }) => {
   if (n.before === 0) return n.now > 0 ? "new" : "same as before";
   const p = Math.round(((n.now - n.before) / n.before) * 100);
   return p === 0 ? "same as before" : `${p > 0 ? "+" : ""}${p}% vs the week before`;
+};
+
+const FEATURE_NAMES: Record<string, string> = { "voice-call": "Voice calls", "study-mode": "Study mode" };
+const UsageCard = () => {
+  const q = useQuery({ queryKey: ["admin", "usage"], queryFn: getUsage, refetchInterval: 300_000 });
+  const rows = q.data ?? [];
+  const max = Math.max(1, ...rows.map((r) => r.people));
+  return (
+    <AdminCard title="Features used this week" subtitle="People who opened each part, last 7 days">
+      {!q.data ? (
+        <EmptyNote>{q.isError ? "Couldn't load feature usage." : "Loading…"}</EmptyNote>
+      ) : rows.length === 0 ? (
+        <EmptyNote>Nothing counted yet. It fills in as people use the tools.</EmptyNote>
+      ) : (
+        <div style={{ display: "grid", gap: 8 }}>
+          {rows.slice(0, 12).map((r) => (
+            <div key={r.feature} style={{ display: "grid", gap: 3 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                <span>{FEATURE_NAMES[r.feature] ?? r.feature.replace(/-/g, " ")}</span>
+                <strong>{nf.format(r.people)}</strong>
+              </div>
+              <div style={{ height: 6, borderRadius: 3, background: "rgba(127,127,127,.18)" }}>
+                <div style={{ height: 6, borderRadius: 3, width: `${(r.people / max) * 100}%`, background: "var(--primary, #38bdf8)" }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </AdminCard>
+  );
 };
 
 const WeekCard = () => {
@@ -93,6 +123,7 @@ export const AdminOverview = ({ stats, error, onRetry }: AdminOverviewProps) => 
     <div className={styles.stack}>
       {error && <ErrorNote message={error} onRetry={onRetry} />}
       <WeekCard />
+      <UsageCard />
 
       <div className={styles.tiles}>
         <StatTile

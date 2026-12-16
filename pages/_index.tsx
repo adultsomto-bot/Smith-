@@ -29,6 +29,7 @@ import { toast } from "../helpers/toast";
 import { StudySpaceDialog } from "../components/StudySpaceDialog";
 import { daysUntil, nextExam, study, useBadgeToasts, useStudy } from "../helpers/studySpace";
 import { useWorkspace } from "../helpers/workspace";
+import { track } from "../helpers/track";
 import { takePendingFiles } from "../helpers/pendingFiles";
 import { ShareMenu } from "../components/ShareMenu";
 import { WelcomeScreen } from "../components/WelcomeScreen";
@@ -369,6 +370,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
   }, [handleSend]);
 
   const startCall = useCallback(() => {
+    track("voice-call");
     primeSpeech();
     voice.stopSpeaking();
     if (voice.listening) voice.stopDictation();

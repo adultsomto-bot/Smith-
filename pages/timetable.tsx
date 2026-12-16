@@ -7,6 +7,7 @@ import { enablePush } from "../helpers/pushClient";
 import { postTimetable } from "../endpoints/timetable_POST.schema";
 import { DAYS, byTime, loadEntries, newEntry, nextClass, saveEntries, type ClassEntry } from "../helpers/timetable";
 import { toast } from "../helpers/toast";
+import { track } from "../helpers/track";
 import styles from "./gpa.module.css";
 
 export default function TimetablePage() {
@@ -17,6 +18,7 @@ export default function TimetablePage() {
 }
 
 function Timetable() {
+  useEffect(() => track("timetable"), []);
   const [entries, setEntries] = useState<ClassEntry[]>(() => loadEntries());
   const [remind, setRemind] = useState(false);
   const loaded = useRef(false);

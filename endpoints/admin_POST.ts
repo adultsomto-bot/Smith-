@@ -1,3 +1,4 @@
+import { isHelper } from "../helpers/helperAccess";
 import { logAudit } from "../helpers/adminAudit";
 import { weakPasswordReason } from "../helpers/accountGuard";
 import superjson from "superjson";
@@ -467,12 +468,20 @@ export async function handle(request: Request) {
     if (err instanceof AccountSuspendedError) return json({ message: err.message }, 403);
     return json({ message: "Please sign in." }, 401);
   }
-  if (me.role !== "admin") return json({ message: "Only the Smith admin can do this." }, 403);
+  let helper = false;
+  if (me.role !== "admin") {
+    helper = await isHelper(me.email).catch(() => false);
+    if (!helper) return json({ message: "Only the Smith admin can do this." }, 403);
+  }
 
   try {
     const parsed = schema.safeParse(superjson.parse(await request.text()));
     if (!parsed.success) return json({ message: parsed.error.issues[0]?.message ?? "Invalid request" }, 400);
     const input = parsed.data;
+    if (helper) {
+      const ok = input.op === "feedback" || input.op === "inbox" || (input.op === "inboxAction" && input.action !== "delete");
+      if (!ok) return json({ message: "Your helper access covers feedback and the inbox only." }, 403);
+    }
 
     switch (input.op) {
       case "stats":

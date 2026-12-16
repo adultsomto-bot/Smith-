@@ -8,6 +8,7 @@ import {
   type Grade, type Semester,
 } from "../helpers/cgpa";
 import { toast } from "../helpers/toast";
+import { track } from "../helpers/track";
 import styles from "./gpa.module.css";
 
 export default function GpaPage() {
@@ -18,6 +19,7 @@ export default function GpaPage() {
 }
 
 function Calculator() {
+  useEffect(() => track("cgpa"), []);
   const navigate = useNavigate();
   const [sems, setSems] = useState<Semester[]>(() => loadSemesters());
   const [target, setTarget] = useState("4.50");

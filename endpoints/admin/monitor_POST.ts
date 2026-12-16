@@ -1,3 +1,4 @@
+import { featureUsage } from "../../helpers/featureUse";
 import superjson from "superjson";
 import { sql } from "kysely";
 import { db } from "../../helpers/db";
@@ -272,6 +273,8 @@ export async function handle(request: Request) {
         return json(await limits());
       case "pulse":
         return json(await pulse());
+      case "usage":
+        return json(await featureUsage(7));
       case "week":
         return json(await week());
       case "audit":
