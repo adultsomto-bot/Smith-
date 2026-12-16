@@ -877,6 +877,17 @@ function Results({ session: s, stats, onAgain, onMissed, onNew, onAsk, onBoard }
         )}
 
         <section className={styles.actions}>
+          {(() => {
+            const weakTop = r.byTopic.filter((t) => t.total > 0 && t.correct / t.total < 0.7).slice(0, 4).map((t) => t.topic);
+            if (weakTop.length === 0) return null;
+            const list = weakTop.join(", ");
+            return (
+              <>
+                <button className={styles.primary} onClick={() => onAsk(`I just did a quiz called "${s.title}" and struggled with: ${list}. Teach me these topics like a patient tutor. For each one give the core idea in plain words, one worked example, and the usual mistakes. End with 2 quick practice questions for me to try.`)}>Teach me my weak topics</button>
+                <button className={styles.ghost} onClick={() => onAsk(`Make me a one-page cheat sheet for last-minute revision on: ${list}. Keep it short: key definitions, formulas, and 3 memory tricks. Use a clean list I can screenshot.`)}>Cheat sheet</button>
+              </>
+            );
+          })()}
           {r.wrong + r.skipped > 0 && <button className={styles.primary} onClick={onMissed}><RotateCcw size={16} /> Retry the {r.wrong + r.skipped} I missed</button>}
           <button className={styles.ghost} onClick={onAgain}><Shuffle size={16} /> Reshuffle and play again</button>
           <button className={styles.ghost} onClick={() => void downloadPdf(`${s.title} answers`, reviewMarkdown(s, r)).catch(() => toast.error("Couldn't make the PDF."))}><Download size={16} /> Save answers as PDF</button>
