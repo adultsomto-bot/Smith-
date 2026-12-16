@@ -53,6 +53,8 @@ export async function createRoom(userId: number, name: string, title: string, qu
   if (questions.length < 3 || questions.length > 20) throw new RoomError("Pick a set with 3 to 20 questions.");
   if (![15, 20, 30].includes(qsec)) qsec = 20;
   await sql`delete from live_rooms where created_at < now() - interval '6 hours'`.execute(db);
+  const mine = await sql<{ n: string }>`select count(*)::text as n from live_rooms where host_id = ${userId}`.execute(db);
+  if (Number(mine.rows[0]?.n ?? 0) >= 5) throw new RoomError("You already have 5 open rooms. Wait a few hours or use one of them.");
   const json = JSON.stringify(questions);
   for (let i = 0; i < 5; i++) {
     const code = newCode();

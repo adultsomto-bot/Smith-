@@ -9,10 +9,22 @@ function fallbackTitle(text: string): string {
   return words ? words.slice(0, 48) : "New chat";
 }
 
+// At most 12 AI-written titles a minute per person; beyond that the first words of the question are used.
+const tb = new Map<number, number[]>();
+function titleLimited(id: number) {
+  const now = Date.now();
+  if (tb.size > 500) tb.clear();
+  const a = (tb.get(id) ?? []).filter((t) => now - t < 60_000);
+  a.push(now);
+  tb.set(id, a);
+  return a.length > 12;
+}
+
 export async function handle(request: Request) {
   // Only signed-in people can ask for titles.
+  let uid = 0;
   try {
-    await getServerUserSession(request);
+    uid = (await getServerUserSession(request)).user.id;
   } catch {
     return new Response(superjson.stringify({ error: "Please sign in." }), { status: 401 });
   }
@@ -25,7 +37,7 @@ export async function handle(request: Request) {
     // available the first words of the question are used instead.
     try {
       const key = (getEnv("GEMINI_API_KEY") ?? "").trim();
-      if (key) {
+      if (key && !titleLimited(uid)) {
         const out = await geminiOnce(
           key,
           [

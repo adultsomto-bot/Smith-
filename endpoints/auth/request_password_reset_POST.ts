@@ -1,3 +1,4 @@
+import { getEnv } from "../../helpers/env";
 import { db } from "../../helpers/db";
 import { sql } from "kysely";
 import { createHash, randomInt } from "crypto";
@@ -32,6 +33,15 @@ export async function handle(request: Request) {
     const { email } = schema.parse(json);
     const normalizedEmail = email.trim().toLowerCase();
     const now = new Date();
+
+    // Say so plainly when email isn't set up, instead of letting people wait for a code that will never come.
+    // This does not depend on the account, so it reveals nothing about who has one.
+    if (!getEnv("BREVO_API_KEY") || !getEnv("EMAIL_FROM_ADDRESS")) {
+      return new Response(
+        superjson.stringify({ message: "Password reset by email isn't switched on yet. Please contact the Smith admin to reset it for you." }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      );
+    }
 
     const user = await db
       .selectFrom("users")

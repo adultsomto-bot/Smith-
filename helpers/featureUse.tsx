@@ -16,6 +16,9 @@ export const FEATURE_RE = /^[a-z0-9-]{2,24}$/;
 export async function recordFeature(userId: number, feature: string) {
   if (!FEATURE_RE.test(feature)) return;
   await ensure();
+  // A person only has a few real features a day; this stops someone filling the table with made-up names.
+  const n = await sql<{ n: string }>`select count(*)::text as n from feature_use where user_id = ${userId} and day = (now() at time zone 'Africa/Lagos')::date`.execute(db);
+  if (Number(n.rows[0]?.n ?? 0) >= 40) return;
   await sql`insert into feature_use (day, feature, user_id) values ((now() at time zone 'Africa/Lagos')::date, ${feature}, ${userId}) on conflict do nothing`.execute(db);
 }
 
