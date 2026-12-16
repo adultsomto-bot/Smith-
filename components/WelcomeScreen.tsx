@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Calculator, CalendarDays, LayoutGrid } from "lucide-react";
+import { BookOpen, Calculator, CalendarDays, GraduationCap, LayoutGrid } from "lucide-react";
 import { useMemo } from "react";
 import { todayItems } from "../helpers/today";
 import { useAppConfig } from "../helpers/useAppConfig";
@@ -26,6 +26,9 @@ export const WelcomeScreen = ({ name }: WelcomeScreenProps) => {
             <BookOpen size={16} /> Study mode
           </button>
         )}
+        <button type="button" className={styles.study} onClick={() => navigate("/masterclass")}>
+          <GraduationCap size={16} /> Masterclass
+        </button>
         <button type="button" className={styles.study} onClick={() => navigate("/gpa")}>
           <Calculator size={16} /> CGPA
         </button>

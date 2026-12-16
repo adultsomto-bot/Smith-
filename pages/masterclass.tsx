@@ -1,0 +1,174 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ToolPage } from "../components/ToolPage";
+import { Bar, Btn, Card, Chip, Chips, Grow, Item, Note, Row } from "../components/ToolUi";
+import { MarkdownContent } from "../components/MarkdownContent";
+import { askSmith } from "../helpers/handoff";
+import { useLocalState } from "../helpers/useLocalState";
+import { toast } from "../helpers/toast";
+import { cleanCourses, COURSES_KEY, nextLesson, progress, type Course } from "../helpers/courses";
+import { postLesson, postOutline, LANGS, LEVELS } from "../endpoints/masterclass_POST.schema";
+
+const LEVEL_NAMES: Record<(typeof LEVELS)[number], string> = { beginner: "Beginner", school: "School / JAMB", university: "University", advanced: "Advanced" };
+const IDEAS = ["Newton's laws of motion", "Organic chemistry basics", "Integration (calculus)", "Python for beginners", "Basic economics", "How the heart works", "Thermodynamics", "Essay writing"];
+const field = { padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(127,127,127,.35)", background: "transparent", color: "inherit", font: "inherit", width: "100%", minWidth: 0 } as const;
+
+export default function MasterclassPage() {
+  return (
+    <ToolPage title="Masterclass">
+      <Masterclass />
+    </ToolPage>
+  );
+}
+
+function Masterclass() {
+  const navigate = useNavigate();
+  const [courses, setCourses] = useLocalState<Course[]>(COURSES_KEY, [], cleanCourses);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [lessonIdx, setLessonIdx] = useState<number | null>(null);
+  const [topic, setTopic] = useState("");
+  const [level, setLevel] = useState<(typeof LEVELS)[number]>("school");
+  const [depth, setDepth] = useState<"quick" | "full">("full");
+  const [language, setLanguage] = useState<(typeof LANGS)[number]>("auto");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  const course = courses.find((c) => c.id === openId) ?? null;
+  const patch = (id: string, fn: (c: Course) => Course) => setCourses((p) => p.map((c) => (c.id === id ? fn(c) : c)));
+
+  const build = async () => {
+    if (topic.trim().length < 2 || busy) return;
+    setBusy("Smith is planning your course…");
+    setError("");
+    try {
+      const o = await postOutline({ topic: topic.trim(), level, language, depth });
+      const c: Course = { id: Math.random().toString(36).slice(2, 10), topic: topic.trim(), level, language, title: o.title, summary: o.summary, lessons: o.lessons, createdAt: Date.now() };
+      setCourses((p) => [c, ...p].slice(0, 8));
+      setOpenId(c.id);
+      setTopic("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't build the course.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const openLesson = async (c: Course, i: number) => {
+    setOpenId(c.id);
+    setLessonIdx(i);
+    setError("");
+    if (c.lessons[i].md || busy) return;
+    setBusy(`Smith is writing lesson ${i + 1}…`);
+    try {
+      const { markdown } = await postLesson({ topic: c.topic, level: c.level as (typeof LEVELS)[number], language: c.language as (typeof LANGS)[number], outline: c.lessons.map((l) => l.title), index: i });
+      patch(c.id, (x) => ({ ...x, lessons: x.lessons.map((l, k) => (k === i ? { ...l, md: markdown } : l)) }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't write the lesson.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = (id: string) => {
+    if (!window.confirm("Delete this course and its saved lessons?")) return;
+    setCourses((p) => p.filter((c) => c.id !== id));
+    if (openId === id) { setOpenId(null); setLessonIdx(null); }
+  };
+
+  // ---- A single lesson
+  if (course && lessonIdx !== null) {
+    const l = course.lessons[lessonIdx];
+    const last = lessonIdx === course.lessons.length - 1;
+    return (
+      <>
+        <Card title={`Lesson ${lessonIdx + 1} of ${course.lessons.length}: ${l.title}`}>
+          <Row>
+            <Btn onClick={() => { setLessonIdx(null); setError(""); }}>← Course</Btn>
+            {l.md && <Btn onClick={() => patch(course.id, (x) => ({ ...x, lessons: x.lessons.map((y, k) => (k === lessonIdx ? { ...y, md: undefined } : y)) }))} title="Write this lesson again">Rewrite</Btn>}
+          </Row>
+          {busy && <Note>{busy.toUpperCase().includes("WRITING") ? "SMITH IS THINKING… a full lesson takes about 20 to 40 seconds." : busy}</Note>}
+          {error && (
+            <>
+              <Note>{error}</Note>
+              <Btn primary onClick={() => void openLesson(course, lessonIdx)}>Try again</Btn>
+            </>
+          )}
+          {l.md && <MarkdownContent content={l.md} />}
+        </Card>
+        {l.md && (
+          <Card>
+            <Btn primary onClick={() => {
+              patch(course.id, (x) => ({ ...x, lessons: x.lessons.map((y, k) => (k === lessonIdx ? { ...y, done: true } : y)) }));
+              if (last) { setLessonIdx(null); toast.success("Course finished. Well done!"); } else void openLesson(course, lessonIdx + 1);
+            }}>{last ? "Finish course" : "Done. Next lesson →"}</Btn>
+            <Btn onClick={() => askSmith(`I'm learning "${course.topic}" (lesson ${lessonIdx + 1}: ${l.title}). I didn't fully understand part of it. Please explain it again in a different way with a new example, then ask me one question to check I got it.`, navigate)}>I'm stuck. Ask Smith</Btn>
+            <Btn onClick={() => askSmith(`Quiz me on "${l.title}" from my "${course.topic}" course. Ask one question at a time, wait for my answer, then correct me and explain. Start easy and get harder. Do 6 questions.`, navigate)}>Quiz me on this</Btn>
+          </Card>
+        )}
+      </>
+    );
+  }
+
+  // ---- Course outline
+  if (course) {
+    const n = nextLesson(course);
+    return (
+      <Card title={course.title}>
+        <Row><Btn onClick={() => { setOpenId(null); setError(""); }}>← My courses</Btn><Btn onClick={() => remove(course.id)}>Delete</Btn></Row>
+        <Note>{course.summary}</Note>
+        <Bar percent={progress(course)} />
+        <Note>{progress(course)}% done · {LEVEL_NAMES[course.level as (typeof LEVELS)[number]] ?? course.level}</Note>
+        {n !== null && <Btn primary disabled={!!busy} onClick={() => void openLesson(course, n)}>{progress(course) === 0 ? "Start lesson 1" : `Continue with lesson ${n + 1}`}</Btn>}
+        {error && <Note>{error}</Note>}
+        {course.lessons.map((l, i) => (
+          <Item key={i}>
+            <Row>
+              <Grow>
+                <strong>{l.done ? "✓ " : ""}{i + 1}. {l.title}</strong>
+                <div style={{ fontSize: 12.5, opacity: 0.75 }}>{l.goal}{l.md ? " · saved" : ""}</div>
+              </Grow>
+              <Btn disabled={!!busy} onClick={() => void openLesson(course, i)}>{l.md ? "Read" : "Open"}</Btn>
+            </Row>
+          </Item>
+        ))}
+      </Card>
+    );
+  }
+
+  // ---- Home
+  return (
+    <>
+      <Card title="What do you want to learn?">
+        <Note>Type any topic, from any subject. Smith plans a course, then teaches each lesson in depth with worked examples, common mistakes and practice questions.</Note>
+        <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. Integration by parts, Photosynthesis, Contract law…" maxLength={200} aria-label="Topic" style={field} onKeyDown={(e) => e.key === "Enter" && void build()} />
+        <Chips>{IDEAS.map((t) => <Chip key={t} onClick={() => setTopic(t)}>{t}</Chip>)}</Chips>
+        <Note>Your level</Note>
+        <Chips>{LEVELS.map((l) => <Chip key={l} on={level === l} onClick={() => setLevel(l)}>{LEVEL_NAMES[l]}</Chip>)}</Chips>
+        <Chips>
+          <Chip on={depth === "quick"} onClick={() => setDepth("quick")}>Quick (4–5 lessons)</Chip>
+          <Chip on={depth === "full"} onClick={() => setDepth("full")}>Full course (7–10)</Chip>
+        </Chips>
+        <select value={language} onChange={(e) => setLanguage(e.target.value as (typeof LANGS)[number])} aria-label="Language" style={field}>
+          {LANGS.map((l) => <option key={l} value={l}>{l === "auto" ? "Language: same as my topic" : l}</option>)}
+        </select>
+        <Btn primary disabled={!!busy || topic.trim().length < 2} onClick={() => void build()}>{busy ? "SMITH IS THINKING…" : "Build my class"}</Btn>
+        {error && <Note>{error}</Note>}
+      </Card>
+      {courses.length > 0 && (
+        <Card title="My courses">
+          {courses.map((c) => (
+            <Item key={c.id}>
+              <Row>
+                <Grow>
+                  <strong>{c.title}</strong>
+                  <div style={{ fontSize: 12.5, opacity: 0.75 }}>{progress(c)}% done · {c.lessons.length} lessons</div>
+                </Grow>
+                <Btn onClick={() => { setOpenId(c.id); setLessonIdx(null); }}>Open</Btn>
+              </Row>
+            </Item>
+          ))}
+        </Card>
+      )}
+    </>
+  );
+}
