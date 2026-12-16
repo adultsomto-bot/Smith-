@@ -1,3 +1,4 @@
+import { cleanMath } from "./mathText";
 // Builds a clean text PDF (A4, standard fonts, no libraries) from the same markdown Smith writes in chat.
 import { parseBlocks, plain } from "./fileBuilders";
 
@@ -12,6 +13,10 @@ const HELV = "278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 55
 const MAP: Record<string, string> = {
   "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", "•": "-", " ": " ",
   "₦": "N", "→": "->", "←": "<-", "✓": "v", "✔": "v", "×": "x", "≤": "<=", "≥": ">=", "≠": "!=",
+  "≈": "~", "∞": "infinity", "√": "sqrt ", "π": "pi", "Δ": "Delta ", "Σ": "Sum ", "Ω": "ohm", "μ": "u", "α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta",
+  "θ": "theta", "λ": "lambda", "ρ": "rho", "σ": "sigma", "τ": "tau", "φ": "phi", "ω": "omega", "η": "eta", "ε": "epsilon", "∫": "integral ", "∂": "d", "∝": " is proportional to ",
+  "⇒": "=>", "↔": "<->", "∈": " in ", "⁺": "^+", "⁻": "^-", "ⁿ": "^n", "⁴": "^4", "⁵": "^5", "⁶": "^6", "⁷": "^7", "⁸": "^8", "⁹": "^9", "⁰": "^0",
+  "₀": "_0", "₁": "_1", "₂": "_2", "₃": "_3", "₄": "_4", "₅": "_5", "₆": "_6", "₇": "_7", "₈": "_8", "₉": "_9", "ₙ": "_n", "ᵢ": "_i", "ₓ": "_x", "⋯": "...",
 };
 
 /** Keeps only what the standard PDF fonts can draw. */
@@ -68,7 +73,8 @@ const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replac
 
 type Item = { text: string; size: number; font: "F1" | "F2" | "F3"; x: number; gap: number; gray?: number };
 
-export function buildPdfBytes(title: string, md: string): Uint8Array {
+export function buildPdfBytes(title: string, md0: string): Uint8Array {
+  const md = cleanMath(md0);
   const items: Item[] = [];
   const addLines = (text: string, size: number, font: Item["font"], indent: number, gap: number, gray?: number) => {
     const lines = wrap(clean(text), size, font === "F2", font === "F3", W - 2 * M - indent);

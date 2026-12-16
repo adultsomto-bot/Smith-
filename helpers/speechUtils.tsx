@@ -1,3 +1,4 @@
+import { cleanMath } from "./mathText";
 /** Small, dependency-free helpers shared by dictation, read-aloud and the hands-free voice call. */
 
 export type SpeechRecognitionLike = {
@@ -25,7 +26,7 @@ export function speechSynthesisAvailable(): boolean {
 
 /** Strips Markdown so the voice reads prose instead of symbols. */
 export function toSpeakable(markdown: string): string {
-  return markdown
+  return cleanMath(markdown)
     .replace(/```[\s\S]*?```/g, " (code block omitted) ")
     .replace(/```[\s\S]*$/g, " ")
     .replace(/`([^`]+)`/g, "$1")
@@ -38,6 +39,12 @@ export function toSpeakable(markdown: string): string {
     .replace(/^\s*\d+\.\s+/gm, "")
     .replace(/^\s*>\s?/gm, "")
     .replace(/\|/g, " ")
+    // Say maths symbols as words so the voice doesn't skip or mangle them.
+    .replace(/\s*×\s*/g, " times ").replace(/\s*÷\s*/g, " divided by ").replace(/\s*≈\s*/g, " is approximately ")
+    .replace(/\s*≤\s*/g, " is at most ").replace(/\s*≥\s*/g, " is at least ").replace(/\s*≠\s*/g, " is not equal to ")
+    .replace(/\s*=\s*/g, " equals ").replace(/²/g, " squared").replace(/³/g, " cubed").replace(/√/g, "square root of ")
+    .replace(/π/g, " pi ").replace(/Δ/g, " delta ").replace(/°\s*C\b/g, " degrees Celsius").replace(/°/g, " degrees")
+    .replace(/μ/g, " micro ").replace(/Ω/g, " ohms ").replace(/→/g, " gives ")
     .replace(/^[-: ]{3,}$/gm, "")
     .replace(/\s+/g, " ")
     .trim();
