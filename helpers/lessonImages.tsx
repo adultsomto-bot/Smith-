@@ -1,4 +1,7 @@
-// Finds a real reference photo or diagram for a lesson from Wikimedia Commons (free, no key), with its credit.
+// Finds a real reference photo or diagram for a lesson. It tries several free sources in turn so a lesson almost never goes without
+// a picture: Wikimedia Commons, Wikipedia article images, Openverse (open-licensed photos), NASA (space), and, if the owner has added
+// free keys, Pixabay and Pexels. Every result is checked to really be about the thing asked for.
+import { getEnv } from "./env";
 export type Figure = { url: string; page: string; credit: string; caption: string; term: string };
 
 const UA = "SmithAI/1.0 (student learning assistant; https://smith.adultsomto.workers.dev)";
@@ -9,9 +12,7 @@ const strip = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, "").replace(/&
 
 type Page = { title: string; index?: number; imageinfo?: { thumburl?: string; url?: string; descriptionurl?: string; mime?: string; width?: number; extmetadata?: Record<string, { value?: string }> }[] };
 
-export async function findImage(term: string, caption: string): Promise<Figure | null> {
-  const q = term.replace(/[^\p{L}\p{N} \-.]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
-  if (q.length < 3) return null;
+async function fromCommons(q: string, caption: string): Promise<Figure | null> {
   const params = new URLSearchParams({
     action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrsearch: q, gsrlimit: "10",
     prop: "imageinfo", iiprop: "url|mime|size|extmetadata", iiurlwidth: "700", iiextmetadatafilter: "Artist|LicenseShortName|ImageDescription",
@@ -45,6 +46,102 @@ export async function findImage(term: string, caption: string): Promise<Figure |
     console.error("image search failed", q, err);
     return null;
   }
+}
+
+const getJson = async (url: string, headers: Record<string, string> = {}): Promise<any | null> => {
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": UA, ...headers }, signal: AbortSignal.timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch (err) {
+    console.error("image source failed", url.slice(0, 60), err);
+    return null;
+  }
+};
+// True when the text is really about the searched thing (at least two of its words, or its one word).
+const about = (q: string, text: string) => {
+  const want = words(q).map(stem);
+  if (want.length === 0) return false;
+  const hay = words(text).map(stem);
+  return want.filter((w) => hay.includes(w)).length >= Math.min(2, want.length);
+};
+const BAD = /\b(logo|icon|flag|stamp|map of|coat of arms)\b/i;
+
+async function fromWikipedia(q: string, caption: string): Promise<Figure | null> {
+  const params = new URLSearchParams({ action: "query", format: "json", generator: "search", gsrsearch: q, gsrlimit: "6", prop: "pageimages|info", piprop: "thumbnail", pithumbsize: "700", inprop: "url" });
+  const data = await getJson(`https://en.wikipedia.org/w/api.php?${params}`);
+  const pages: any[] = Object.values(data?.query?.pages ?? {});
+  pages.sort((a, b) => (a.index ?? 9) - (b.index ?? 9));
+  for (const p of pages) {
+    const th = p.thumbnail;
+    if (!th?.source || (th.width ?? 0) < 250 || BAD.test(th.source) || !about(q, p.title)) continue;
+    return { url: th.source, page: p.fullurl ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title)}`, credit: `Wikipedia: ${p.title}`, caption: caption.slice(0, 240), term: q };
+  }
+  return null;
+}
+
+async function fromOpenverse(q: string, caption: string): Promise<Figure | null> {
+  const params = new URLSearchParams({ q, page_size: "12", license_type: "all-cc", mature: "false" });
+  const data = await getJson(`https://api.openverse.org/v1/images/?${params}`);
+  for (const r of data?.results ?? []) {
+    const url = String(r.thumbnail ?? r.url ?? "");
+    if (!/^https:\/\//.test(url) || (r.width ?? 0) < 300 || BAD.test(String(r.title)) || !about(q, `${r.title ?? ""} ${(r.tags ?? []).map((t: any) => t.name).join(" ")}`)) continue;
+    const lic = r.license ? `CC ${String(r.license).toUpperCase()}${r.license_version ? " " + r.license_version : ""}` : "";
+    return { url, page: String(r.foreign_landing_url ?? r.url ?? url), credit: [strip(r.creator).slice(0, 50), lic, r.source ? String(r.source) : "Openverse"].filter(Boolean).join(" · "), caption: caption.slice(0, 240), term: q };
+  }
+  return null;
+}
+
+async function fromNasa(q: string, caption: string): Promise<Figure | null> {
+  if (!/\b(space|planet|moon|sun|star|galaxy|nebula|orbit|rocket|satellite|astronaut|mars|earth|solar|telescope|comet|asteroid|iss|nasa)\b/i.test(q)) return null;
+  const data = await getJson(`https://images-api.nasa.gov/search?media_type=image&q=${encodeURIComponent(q)}`);
+  for (const it of (data?.collection?.items ?? []).slice(0, 8)) {
+    const d = it.data?.[0];
+    const url = it.links?.find((l: any) => l.render === "image")?.href;
+    if (!d || !url || !/^https:\/\//.test(url) || !about(q, `${d.title} ${d.keywords?.join(" ") ?? ""}`)) continue;
+    return { url, page: `https://images.nasa.gov/details/${encodeURIComponent(d.nasa_id)}`, credit: `NASA${d.center ? " · " + d.center : ""}`, caption: caption.slice(0, 240), term: q };
+  }
+  return null;
+}
+
+// Optional: free keys the owner can add in Cloudflare. Without them these are simply skipped.
+async function fromPixabay(q: string, caption: string): Promise<Figure | null> {
+  const key = (getEnv("PIXABAY_API_KEY") ?? "").trim();
+  if (!key) return null;
+  const data = await getJson(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&safesearch=true&per_page=8`);
+  for (const h of data?.hits ?? []) {
+    if (!about(q, String(h.tags))) continue;
+    return { url: String(h.webformatURL), page: String(h.pageURL), credit: `${strip(h.user)} · Pixabay`, caption: caption.slice(0, 240), term: q };
+  }
+  return null;
+}
+async function fromPexels(q: string, caption: string): Promise<Figure | null> {
+  const key = (getEnv("PEXELS_API_KEY") ?? "").trim();
+  if (!key) return null;
+  const data = await getJson(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=8`, { Authorization: key });
+  for (const p of data?.photos ?? []) {
+    if (!about(q, `${p.alt ?? ""} ${String(p.url ?? "").replace(/-/g, " ")}`)) continue;
+    return { url: String(p.src?.large ?? p.src?.medium), page: String(p.url), credit: `${strip(p.photographer).slice(0, 50)} · Pexels`, caption: caption.slice(0, 240), term: q };
+  }
+  return null;
+}
+
+const SOURCES = [fromCommons, fromWikipedia, fromOpenverse, fromNasa, fromPixabay, fromPexels];
+
+/** Tries the full search term, then shorter versions of it, across every source (in priority order, looked up together). */
+export async function findImage(term: string, caption: string): Promise<Figure | null> {
+  const q = term.replace(/[^\p{L}\p{N} \-.]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (q.length < 3) return null;
+  const w = q.split(" ");
+  const variants = [...new Set([q, w.length > 3 ? w.slice(0, 3).join(" ") : "", w.length > 2 ? w.slice(-2).join(" ") : "", w.length > 1 ? w[0] : ""].filter((v) => v.length >= 3))].slice(0, 3); // capped: a Worker may make only so many outside requests per call
+  const work = (async () => {
+    for (const v of variants) {
+      const results = await Promise.all(SOURCES.map((src) => src(v, caption).catch(() => null)));
+      const hit = results.find(Boolean);
+      if (hit) return hit;
+    }
+    return null;
+  })();
+  return Promise.race([work, new Promise<null>((r) => setTimeout(() => r(null), 14_000))]);
 }
 
 /** Swaps every [[IMAGE: term | caption]] in a lesson for a [[FIG:n]] marker and looks the pictures up. Missing pictures simply vanish. */
