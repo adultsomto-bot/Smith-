@@ -141,7 +141,22 @@ async function fromPexels(q: string, caption: string): Promise<Figure | null> {
   return null;
 }
 
-const SOURCES = [fromCommons, fromWikipedia, fromOpenverse, fromNasa, fromPixabay, fromPexels];
+// Optional free key from unsplash.com/developers (the "Access Key"). The free tier is small, so it is only asked after the free no-key sources.
+async function fromUnsplash(q: string, caption: string): Promise<Figure | null> {
+  const key = (getEnv("UNSPLASH_ACCESS_KEY") ?? "").trim();
+  if (!key) return null;
+  const data = await getJson(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=8&content_filter=high`, { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" });
+  for (const r of data?.results ?? []) {
+    const text = `${r.alt_description ?? ""} ${r.description ?? ""} ${(r.tags ?? []).map((t: any) => t.title).join(" ")}`;
+    const url = String(r.urls?.small ?? "");
+    if (!/^https:\/\//.test(url) || !about(q, text)) continue;
+    const page = `${String(r.links?.html ?? "https://unsplash.com")}?utm_source=smith&utm_medium=referral`;
+    return { url, page, credit: `${strip(r.user?.name).slice(0, 50)} · Unsplash`, caption: caption.slice(0, 240), term: q, label: strip(r.alt_description ?? r.description).slice(0, 90) || undefined };
+  }
+  return null;
+}
+
+const SOURCES = [fromCommons, fromWikipedia, fromOpenverse, fromNasa, fromPixabay, fromUnsplash, fromPexels];
 
 const VERIFY_MODELS = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
 
