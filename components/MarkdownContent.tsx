@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cleanMath } from "../helpers/mathText";
 import { CodeBlock } from "./CodeBlock";
+import { ChatFigure } from "./ChatFigure";
 import { ChatChart, parseChartSpec } from "./ChatChart";
 import styles from "./MarkdownContent.module.css";
 
@@ -46,12 +47,33 @@ const components = {
     ) : null,
 };
 
-export const MarkdownContent = memo(({ content, className }: MarkdownContentProps) => (
-  <div className={`${styles.prose} ${className ?? ""}`}>
-    <ReactMarkdown remarkPlugins={remarkPlugins} components={components as any}>
-      {cleanMath(content)}
-    </ReactMarkdown>
-  </div>
-));
+const IMG_RE = /\[\[\s*IMAGE\s*:\s*([^\]|]+?)\s*(?:\|\s*([^\]]*?))?\s*\]\]/gi;
+
+export const MarkdownContent = memo(({ content, className }: MarkdownContentProps) => {
+  // Hide a picture marker that is still being typed, then split the text at each finished marker.
+  const text = cleanMath(content).replace(/\[\[\s*I(?:M(?:A(?:G(?:E)?)?)?)?[^\]]*$/i, "");
+  const parts: ({ md: string } | { term: string; caption: string })[] = [];
+  let last = 0;
+  let shown = 0;
+  for (const m of text.matchAll(IMG_RE)) {
+    parts.push({ md: text.slice(last, m.index) });
+    if (shown++ < 3) parts.push({ term: m[1], caption: m[2] ?? "" });
+    last = (m.index ?? 0) + m[0].length;
+  }
+  parts.push({ md: text.slice(last) });
+  return (
+    <div className={`${styles.prose} ${className ?? ""}`}>
+      {parts.map((p, i) =>
+        "term" in p ? (
+          <ChatFigure key={i} term={p.term} caption={p.caption} />
+        ) : p.md.trim() || parts.length === 1 ? (
+          <ReactMarkdown key={i} remarkPlugins={remarkPlugins} components={components as any}>
+            {p.md}
+          </ReactMarkdown>
+        ) : null,
+      )}
+    </div>
+  );
+});
 
 MarkdownContent.displayName = "MarkdownContent";

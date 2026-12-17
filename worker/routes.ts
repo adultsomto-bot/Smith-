@@ -21,6 +21,7 @@ export const routes: Record<string, () => Promise<Handler>> = {
   "GET /_api/auth/session": () => import("../endpoints/auth/session_GET"),
   "POST /_api/chat": () => import("../endpoints/chat_POST"),
   "POST /_api/feedback": () => import("../endpoints/feedback_POST"),
+  "POST /_api/figure": () => import("../endpoints/figure_POST"),
   "POST /_api/live": () => import("../endpoints/live_POST"),
   "POST /_api/masterclass": () => import("../endpoints/masterclass_POST"),
   "POST /_api/memory": () => import("../endpoints/memory_POST"),

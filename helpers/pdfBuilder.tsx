@@ -74,7 +74,7 @@ const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replac
 type Item = { text: string; size: number; font: "F1" | "F2" | "F3"; x: number; gap: number; gray?: number };
 
 export function buildPdfBytes(title: string, md0: string): Uint8Array {
-  const md = cleanMath(md0);
+  const md = cleanMath(md0).replace(/\[\[\s*IMAGE[^\]]*\]\]/gi, "");
   const items: Item[] = [];
   const addLines = (text: string, size: number, font: Item["font"], indent: number, gap: number, gray?: number) => {
     const lines = wrap(clean(text), size, font === "F2", font === "F3", W - 2 * M - indent);

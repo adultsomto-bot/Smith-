@@ -150,7 +150,7 @@ const UserMessage = ({
   };
 
   const handleCopy = async () => {
-    if (await copyToClipboard(message.content)) {
+    if (await copyToClipboard(message.content.replace(/\[\[\s*IMAGE[^\]]*\]\]\n?/gi, ""))) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     }
@@ -274,7 +274,7 @@ const AssistantMessage = ({
   const finished = !streaming;
 
   const handleCopy = async () => {
-    if (await copyToClipboard(message.content)) {
+    if (await copyToClipboard(message.content.replace(/\[\[\s*IMAGE[^\]]*\]\]\n?/gi, ""))) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     }
