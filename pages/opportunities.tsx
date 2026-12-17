@@ -9,7 +9,9 @@ import { useLocalState } from "../helpers/useLocalState";
 type Kind = "Scholarships" | "Internships" | "Competitions and grants" | "Graduate jobs";
 const KINDS: Kind[] = ["Scholarships", "Internships", "Competitions and grants", "Graduate jobs"];
 const LEVELS = ["Undergraduate", "Postgraduate", "Just graduated"];
-type Saved = { id: string; name: string; deadline: string; link: string };
+type Status = "To apply" | "Applying" | "Applied" | "Won";
+const STATUSES: Status[] = ["To apply", "Applying", "Applied", "Won"];
+type Saved = { id: string; name: string; deadline: string; link: string; status?: Status };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const daysTo = (d: string) => {
   const [y, m, day] = d.split("-").map(Number);
@@ -18,7 +20,7 @@ const daysTo = (d: string) => {
 };
 const safeLink = (s: string) => (/^https?:\/\//i.test(s.trim()) ? s.trim() : "");
 const clean = (r: unknown): Saved[] =>
-  Array.isArray(r) ? r.slice(0, 60).map((x: Partial<Saved>) => ({ id: String(x.id ?? uid()), name: String(x.name ?? "").slice(0, 100), deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(x.deadline)) ? String(x.deadline) : "", link: safeLink(String(x.link ?? "")) })) : [];
+  Array.isArray(r) ? r.slice(0, 60).map((x: Partial<Saved>) => ({ id: String(x.id ?? uid()), name: String(x.name ?? "").slice(0, 100), deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(x.deadline)) ? String(x.deadline) : "", link: safeLink(String(x.link ?? "")), status: STATUSES.includes(x.status as Status) ? (x.status as Status) : "To apply" })) : [];
 
 export default function OpportunitiesPage() {
   return (
@@ -44,7 +46,7 @@ function Opportunities() {
       navigate,
     );
 
-  const sorted = [...saved].sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
+  const sorted = [...saved].sort((a, b) => Number(a.status === "Applied" || a.status === "Won") - Number(b.status === "Applied" || b.status === "Won") || (a.deadline || "9999").localeCompare(b.deadline || "9999"));
 
   return (
     <>
@@ -66,6 +68,8 @@ function Opportunities() {
                 <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{o.name}</div>
                 <Note>{o.deadline ? `${o.deadline} · ${d! < 0 ? "closed" : d === 0 ? "closes today" : `${d} day${d === 1 ? "" : "s"} left`}` : "No deadline set"}</Note>
               </Grow>
+              <button type="button" onClick={() => setSaved((l) => l.map((x) => (x.id === o.id ? { ...x, status: STATUSES[(STATUSES.indexOf(x.status ?? "To apply") + 1) % STATUSES.length] } : x)))} aria-label={`Status ${o.status ?? "To apply"}. Tap to change`} style={{ border: "1px solid rgba(127,127,127,.4)", borderRadius: 999, padding: "3px 10px", fontSize: 12, background: o.status === "Applied" || o.status === "Won" ? "rgba(22,163,74,.15)" : "transparent", color: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>{o.status ?? "To apply"}</button>
+              <IconBtn aria-label={`Get help applying for ${o.name}`} onClick={() => askSmith(`I want to apply for "${o.name}"${o.deadline ? ` (deadline ${o.deadline})` : ""}. Help me prepare: what documents I will probably need, a checklist with dates counting back from the deadline, and the main things the selectors look for. Then offer to help me write my statement or essay. Use web search to check the official requirements${o.link ? ` at ${o.link}` : ""} and tell me where you are unsure.`, navigate)}>✨</IconBtn>
               {o.link && <a href={o.link} target="_blank" rel="noopener noreferrer" aria-label="Open the official page" style={{ color: "inherit" }}><ExternalLink size={16} /></a>}
               <IconBtn aria-label="Delete" onClick={() => setSaved((l) => l.filter((x) => x.id !== o.id))}><Trash2 size={15} /></IconBtn>
             </Item>
@@ -74,7 +78,7 @@ function Opportunities() {
         <input placeholder="Name, e.g. Chevening Scholarship" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         <input type="date" aria-label="Deadline" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
         <input placeholder="Official link (optional, starts with https://)" value={link} onChange={(e) => setLink(e.target.value)} />
-        <Btn disabled={!name.trim()} onClick={() => { setSaved((l) => [...l, { id: uid(), name: name.trim(), deadline, link: safeLink(link) }].slice(0, 60)); setName(""); setDeadline(""); setLink(""); }}><Plus size={15} /> Save</Btn>
+        <Btn disabled={!name.trim()} onClick={() => { setSaved((l) => [...l, { id: uid(), name: name.trim(), deadline, link: safeLink(link), status: "To apply" as Status }].slice(0, 60)); setName(""); setDeadline(""); setLink(""); }}><Plus size={15} /> Save</Btn>
       </Card>
     </>
   );

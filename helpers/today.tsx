@@ -45,5 +45,11 @@ export function todayItems(now = new Date()): TodayItem[] {
       if (n <= 3) out.push({ text: `${t.course ? t.course + " " : ""}${t.title} is ${n < 0 ? "overdue" : "due " + when(n)}`, to: "/tasks" });
     }
   }
+  for (const o of read<{ name: string; deadline?: string; status?: string }[]>("smith.opps") ?? []) {
+    if (o.deadline && o.status !== "Applied" && o.status !== "Won") {
+      const n = daysTo(o.deadline, now);
+      if (n >= 0 && n <= 7) out.push({ text: `${o.name} closes ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`, to: "/opportunities" });
+    }
+  }
   return out.slice(0, 6);
 }
