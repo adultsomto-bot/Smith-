@@ -30,6 +30,8 @@ export interface AppSettingsValues {
   studyBannerEnabled: boolean;
   /** Study sets one person can make per day (admins are never limited). */
   studyDailyLimit: number;
+  /** How many of the newest messages in a chat Smith reads each time it answers. */
+  chatHistoryLimit: number;
   /** Extra instructions the owner adds to Smith's brain for everyone. */
   systemAddendum: string;
 }
@@ -50,6 +52,7 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   studyModeEnabled: true,
   studyBannerEnabled: true,
   studyDailyLimit: 8,
+  chatHistoryLimit: 40,
   systemAddendum: "",
 };
 
@@ -79,6 +82,7 @@ function coerce(raw: Record<string, string>): AppSettingsValues {
     studyModeEnabled: bool("studyModeEnabled", d.studyModeEnabled),
     studyBannerEnabled: bool("studyBannerEnabled", d.studyBannerEnabled),
     studyDailyLimit: Number.isFinite(Number(raw.studyDailyLimit)) && raw.studyDailyLimit !== undefined ? Math.max(1, Math.min(50, Math.floor(Number(raw.studyDailyLimit)))) : d.studyDailyLimit,
+    chatHistoryLimit: Number.isFinite(Number(raw.chatHistoryLimit)) && raw.chatHistoryLimit !== undefined ? Math.max(4, Math.min(80, Math.floor(Number(raw.chatHistoryLimit)))) : d.chatHistoryLimit,
     systemAddendum: text("systemAddendum", d.systemAddendum, 2000),
   };
 }
@@ -137,6 +141,7 @@ export function publicSettings(s: AppSettingsValues) {
     announcementLinkLabel: s.announcementLinkLabel,
     signupsOpen: s.signupsOpen,
     dailyMessageLimit: s.dailyMessageLimit,
+    chatHistoryLimit: s.chatHistoryLimit,
     webSearchEnabled: s.webSearchEnabled,
     deepModeEnabled: s.deepModeEnabled,
     codeModeEnabled: s.codeModeEnabled,

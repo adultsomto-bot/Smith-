@@ -53,6 +53,7 @@ export const AdminControls = () => {
   const [alsoNotify, setAlsoNotify] = useState(false);
   const [limit, setLimit] = useState("0");
   const [addendum, setAddendum] = useState("");
+  const [historyLimit, setHistoryLimit] = useState("40");
   const [studyLimit, setStudyLimit] = useState("8");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +68,7 @@ export const AdminControls = () => {
       setLimit(String(settings.dailyMessageLimit));
       setAddendum(settings.systemAddendum);
       setStudyLimit(String(settings.studyDailyLimit));
+      setHistoryLimit(String(settings.chatHistoryLimit ?? 40));
       setReady(true);
     }
   }, [settings, ready]);
@@ -344,6 +346,34 @@ export const AdminControls = () => {
           </div>
           <small className={styles.hint}>Each set uses about 3 free Gemini calls. Replaying saved sets and flashcards cost nothing. Admins are never limited.</small>
         </label>
+      </AdminCard>
+
+      <AdminCard title="Message history" subtitle="How much of each chat Smith reads when it answers">
+        <label className={styles.field}>
+          <span>Messages Smith remembers per chat (4 to 80)</span>
+          <div className={styles.inline}>
+            <Input type="number" inputMode="numeric" min={4} max={80} value={historyLimit} onChange={(e) => setHistoryLimit(e.target.value)} className={styles.number} />
+            <Button
+              size="sm"
+              shape="pill"
+              variant="outline"
+              disabled={busy || Math.max(4, Math.min(80, Math.floor(Number(historyLimit) || 4))) === (settings.chatHistoryLimit ?? 40)}
+              onClick={() => {
+                const n = Math.max(4, Math.min(80, Math.floor(Number(historyLimit) || 4)));
+                setHistoryLimit(String(n));
+                save.mutate({ chatHistoryLimit: n });
+              }}
+            >
+              Save
+            </Button>
+          </div>
+          <small className={styles.hint}>Smith reads this many of the newest messages in the conversation. Higher means better memory of a long chat but uses more of your free AI quota and is slower. Lower is faster and cheaper. Everyone's saved chats stay as they are. Starts at 40.</small>
+        </label>
+        <div className={styles.inline}>
+          {[10, 20, 40, 60].map((n) => (
+            <Button key={n} size="sm" shape="pill" variant="ghost" disabled={busy} onClick={() => { setHistoryLimit(String(n)); save.mutate({ chatHistoryLimit: n }); }}>{n}</Button>
+          ))}
+        </div>
       </AdminCard>
 
       <AdminCard

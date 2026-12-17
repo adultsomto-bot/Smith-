@@ -431,7 +431,7 @@ async function handleChat(request: Request) {
     userImages,
     task,
     instructions: (runCode) => (runCode ? makeInstructions(true) : makeInstructions(false).replace(PY_SENTENCE, NO_PY_SENTENCE)),
-    messages: (voiceCall ? input.messages.slice(-14) : input.messages) as any,
+    messages: input.messages.slice(-(voiceCall ? Math.min(14, appSettings.chatHistoryLimit) : appSettings.chatHistoryLimit)) as any,
     geminiKind: voiceCall
       ? stemRequest
         ? "hard"

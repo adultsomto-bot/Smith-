@@ -2,6 +2,7 @@ import { workspaceContext } from "./workspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AUTH_QUERY_KEY } from "./useAuth";
+import { useAppConfig } from "./useAppConfig";
 import { streamSmithReply } from "./streamSmithReply";
 import { postTitle } from "../endpoints/title_POST.schema";
 import type { InputType as ChatInput } from "../endpoints/chat_POST.schema";
@@ -22,10 +23,10 @@ function fallbackTitle(text: string): string {
   return words ? words.slice(0, 48) : "New chat";
 }
 
-function buildRequestMessages(messages: Message[], lowData = false): ChatInput["messages"] {
+function buildRequestMessages(messages: Message[], lowData = false, limit = MAX_HISTORY): ChatInput["messages"] {
   const usable = messages
     .filter((m) => m.role === "user" || (m.status !== "error" && m.content.trim().length > 0))
-    .slice(lowData ? -10 : -MAX_HISTORY);
+    .slice(lowData ? -Math.min(10, limit) : -limit);
   let budget = lowData ? 1_500_000 : ATTACHMENT_BUDGET;
   const result: ChatInput["messages"] = new Array(usable.length);
   // Newest messages get first claim on the attachment budget.
@@ -52,6 +53,9 @@ function buildRequestMessages(messages: Message[], lowData = false): ChatInput["
 
 export function useSmithChat(store: Store, onReplyComplete?: (messageId: string, text: string) => void) {
   const queryClient = useQueryClient();
+  const appConfig = useAppConfig();
+  const appConfigRef = useRef(appConfig);
+  appConfigRef.current = appConfig;
   const [streamingConversationId, setStreamingConversationId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const storeRef = useRef(store);
@@ -97,7 +101,7 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
 
     try {
       const body: ChatInput = {
-        messages: buildRequestMessages(history, settings.lowData),
+        messages: buildRequestMessages(history, settings.lowData, appConfigRef.current?.chatHistoryLimit ?? MAX_HISTORY),
         mode: settings.mode,
         webSearch: (settings.webSearch || quickAction === "factcheck") && !settings.lowData,
         ...(quickAction ? { quickAction } : {}),

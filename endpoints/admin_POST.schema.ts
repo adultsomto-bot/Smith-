@@ -22,6 +22,7 @@ export const settingsPatchSchema = z
     studyModeEnabled: z.boolean(),
     studyBannerEnabled: z.boolean(),
     studyDailyLimit: z.number().int().min(1).max(50),
+    chatHistoryLimit: z.number().int().min(4).max(80),
     systemAddendum: z.string().max(2000),
   })
   .partial();
