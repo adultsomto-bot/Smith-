@@ -5,6 +5,7 @@ import { getEnv } from "./env";
 export type Figure = { url: string; page: string; credit: string; caption: string; term: string };
 
 const UA = "SmithAI/1.0 (student learning assistant; https://smith.adultsomto.workers.dev)";
+const GENERIC = new Set(["block", "diagram", "system", "systems", "example", "examples", "concept", "process", "working", "work", "structure", "model", "basic", "general", "human", "people", "person", "chart", "graph", "figure", "schematic", "illustration", "labeled", "labelled", "parts", "part", "use", "used", "using", "types", "type", "simple", "overview"]);
 const STOP = new Set(["the", "a", "an", "of", "and", "or", "in", "on", "for", "with", "to", "diagram", "photo", "picture", "image", "type", "types", "basic", "simple"]);
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w));
 const stem = (w: string) => w.replace(/(ing|es|s)$/, "");
@@ -28,9 +29,10 @@ async function fromCommons(q: string, caption: string): Promise<Figure | null> {
       const ii = p.imageinfo?.[0];
       if (!ii?.thumburl || !/^image\/(jpeg|png|webp|svg\+xml)$/.test(ii.mime ?? "")) continue;
       if ((ii.width ?? 0) < 300) continue;
-      const hay = words(p.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "") + " " + strip(ii.extmetadata?.ImageDescription?.value)).map(stem);
+      const text = p.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "") + " " + strip(ii.extmetadata?.ImageDescription?.value);
+      if (!about(q, text)) continue; // must really be about the thing, not a loose match
+      const hay = words(text).map(stem);
       const hits = want.filter((w) => hay.includes(w)).length;
-      if (hits === 0 || hits < Math.min(2, want.length)) continue; // must really be about the thing, not a loose match
       const score = hits * 10 - (p.index ?? 0) - (/\b(logo|icon|map|flag|stamp)\b/i.test(p.title) ? 15 : 0);
       if (!best || score > best.score) best = { score, page: p };
     }
@@ -57,12 +59,21 @@ const getJson = async (url: string, headers: Record<string, string> = {}): Promi
     return null;
   }
 };
-// True when the text is really about the searched thing (at least two of its words, or its one word).
+// True only when the text really is about the searched thing: most of its specific words must appear.
+// Generic words ("diagram", "system", "human") never count, so "block diagram" cannot match any block diagram.
 const about = (q: string, text: string) => {
-  const want = words(q).map(stem);
-  if (want.length === 0) return false;
+  const sig = words(q).filter((w) => !GENERIC.has(w)).map(stem);
+  if (sig.length === 0) return false;
   const hay = words(text).map(stem);
-  return want.filter((w) => hay.includes(w)).length >= Math.min(2, want.length);
+  const hits = sig.filter((w) => hay.includes(w)).length;
+  return sig.length === 1 ? hits === 1 : hits >= Math.max(2, Math.ceil(sig.length * 0.6));
+};
+// A Wikipedia article title is short, so it counts when every specific word in it is in the search term ("Thermocouple" for
+// "thermocouple temperature sensor"), but not when it brings in other words ("Human skin color" for "human skin nerve endings").
+const titleWithin = (q: string, title: string) => {
+  const t = words(title).filter((w) => !GENERIC.has(w)).map(stem);
+  const have = new Set(words(q).map(stem));
+  return t.length > 0 && t.every((w) => have.has(w));
 };
 const BAD = /\b(logo|icon|flag|stamp|map of|coat of arms)\b/i;
 
@@ -73,7 +84,7 @@ async function fromWikipedia(q: string, caption: string): Promise<Figure | null>
   pages.sort((a, b) => (a.index ?? 9) - (b.index ?? 9));
   for (const p of pages) {
     const th = p.thumbnail;
-    if (!th?.source || (th.width ?? 0) < 250 || BAD.test(th.source) || !about(q, p.title)) continue;
+    if (!th?.source || (th.width ?? 0) < 250 || BAD.test(th.source) || !(titleWithin(q, p.title) || about(q, p.title))) continue;
     return { url: th.source, page: p.fullurl ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title)}`, credit: `Wikipedia: ${p.title}`, caption: caption.slice(0, 240), term: q };
   }
   return null;
@@ -131,8 +142,9 @@ const SOURCES = [fromCommons, fromWikipedia, fromOpenverse, fromNasa, fromPixaba
 export async function findImage(term: string, caption: string): Promise<Figure | null> {
   const q = term.replace(/[^\p{L}\p{N} \-.]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   if (q.length < 3) return null;
+  // Only the full term, and, for long terms, the same term without its last word. Never loose single words.
   const w = q.split(" ");
-  const variants = [...new Set([q, w.length > 3 ? w.slice(0, 3).join(" ") : "", w.length > 2 ? w.slice(-2).join(" ") : "", w.length > 1 ? w[0] : ""].filter((v) => v.length >= 3))].slice(0, 3); // capped: a Worker may make only so many outside requests per call
+  const variants = [q, w.length >= 5 ? w.slice(0, -1).join(" ") : ""].filter((v) => v.length >= 3);
   const work = (async () => {
     for (const v of variants) {
       const results = await Promise.all(SOURCES.map((src) => src(v, caption).catch(() => null)));
