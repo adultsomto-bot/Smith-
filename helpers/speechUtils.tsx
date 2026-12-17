@@ -28,6 +28,7 @@ export function speechSynthesisAvailable(): boolean {
 export function toSpeakable(markdown: string): string {
   return cleanMath(markdown)
     .replace(/\[\[\s*IMAGE[^\]]*\]\]/gi, "")
+    .replace(/^[ \t]*:::.*$/gm, "")
     .replace(/```[\s\S]*?```/g, " (code block omitted) ")
     .replace(/```[\s\S]*$/g, " ")
     .replace(/`([^`]+)`/g, "$1")

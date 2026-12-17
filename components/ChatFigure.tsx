@@ -39,7 +39,12 @@ function fetchFig(term: string, caption: string): Promise<Fig | null> {
   return p;
 }
 
-/** A reference picture inside a chat answer. Only shown after the picture has been checked. If none is found, says so and offers a search. */
+const box = { width: 112, height: 112, flex: "none", borderRadius: 16, boxSizing: "border-box", background: "#fff", border: "1px solid rgba(127,127,127,.25)", overflow: "hidden", display: "grid", placeItems: "center" } as const;
+
+/**
+ * A small picture box (112px, rounded) for a chat answer. Only shown after the picture has been checked.
+ * While loading it is a grey box; if nothing reliable is found it is a small "Search image" box, never a wrong picture.
+ */
 export function ChatFigure({ term }: { term: string; caption?: string }) {
   const [fig, setFig] = useState<Fig | null | undefined>(mem.has(term.toLowerCase()) ? mem.get(term.toLowerCase()) : undefined);
   const [ok, setOk] = useState(true);
@@ -48,21 +53,16 @@ export function ChatFigure({ term }: { term: string; caption?: string }) {
     fetchFig(term, "").then((f) => live && setFig(f));
     return () => { live = false; };
   }, [term]);
-  if (fig === undefined) return <p style={{ margin: "8px 0", fontSize: 13, opacity: 0.6 }}>Finding a picture of {term}…</p>;
+  if (fig === undefined) return <div style={{ ...box, background: "rgba(127,127,127,.14)" }} aria-label={`Finding a picture of ${term}`} />;
   if (!fig || !ok)
     return (
-      <p style={{ margin: "8px 0", fontSize: 13.5, opacity: 0.8 }}>
-        No reliable picture of “{term}” found.{" "}
-        <a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(term)}`} target="_blank" rel="noopener noreferrer">Search images</a>
-      </p>
+      <a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(term)}`} target="_blank" rel="noopener noreferrer" style={{ ...box, background: "transparent", border: "1px dashed rgba(127,127,127,.5)", textAlign: "center", fontSize: 12.5, padding: 8, textDecoration: "none", color: "inherit", opacity: 0.8 }}>
+        No photo found.<br />Search image
+      </a>
     );
   return (
-    <figure style={{ margin: "12px 0", padding: 8, borderRadius: 12, border: "1px solid rgba(127,127,127,.25)", background: "rgba(127,127,127,.06)" }}>
-      <a href={fig.page} target="_blank" rel="noopener noreferrer">
-        <img src={fig.url} alt={term} loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} style={{ width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 8, display: "block", background: "#fff" }} />
-      </a>
-      <figcaption style={{ marginTop: 8, fontSize: 14 }}><strong>{term}</strong></figcaption>
-      <div style={{ marginTop: 4, fontSize: 11.5, opacity: 0.65 }}>{fig.credit}</div>
-    </figure>
+    <a href={fig.page} target="_blank" rel="noopener noreferrer" title={`${term} · ${fig.credit}`} style={box}>
+      <img src={fig.url} alt={term} loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+    </a>
   );
 }

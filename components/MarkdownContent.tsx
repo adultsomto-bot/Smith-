@@ -5,6 +5,8 @@ import { cleanMath } from "../helpers/mathText";
 import { CodeBlock } from "./CodeBlock";
 import { ChatFigure } from "./ChatFigure";
 import { ChatChart, parseChartSpec } from "./ChatChart";
+import { FlowDiagram, parseFlow } from "./FlowDiagram";
+import { splitChat } from "../helpers/chatMarkup";
 import styles from "./MarkdownContent.module.css";
 
 interface MarkdownContentProps {
@@ -33,6 +35,10 @@ const components = {
       const spec = parseChartSpec(text);
       if (spec) return <ChatChart spec={spec} />;
     }
+    if (match?.[1] === "flow") {
+      const steps = parseFlow(text);
+      if (steps) return <FlowDiagram steps={steps} />;
+    }
     if (match || text.includes("\n")) {
       return <CodeBlock code={text.replace(/\n$/, "")} language={match?.[1]} />;
     }
@@ -47,31 +53,29 @@ const components = {
     ) : null,
 };
 
-const IMG_RE = /\[\[\s*IMAGE\s*:\s*([^\]|]+?)\s*(?:\|\s*([^\]]*?))?\s*\]\]/gi;
+const MAX_PICS = 4; // pictures per answer
 
 export const MarkdownContent = memo(({ content, className }: MarkdownContentProps) => {
-  // Hide a picture marker that is still being typed, then split the text at each finished marker.
-  const text = cleanMath(content).replace(/\[\[\s*I(?:M(?:A(?:G(?:E)?)?)?)?[^\]]*$/i, "");
-  const parts: ({ md: string } | { term: string; caption: string })[] = [];
-  let last = 0;
-  let shown = 0;
-  for (const m of text.matchAll(IMG_RE)) {
-    parts.push({ md: text.slice(last, m.index) });
-    if (shown++ < 3) parts.push({ term: m[1], caption: m[2] ?? "" });
-    last = (m.index ?? 0) + m[0].length;
-  }
-  parts.push({ md: text.slice(last) });
+  const segs = splitChat(cleanMath(content));
+  let pics = 0;
+  const md = (text: string, key: string | number) => (
+    <ReactMarkdown key={key} remarkPlugins={remarkPlugins} components={components as any}>
+      {text}
+    </ReactMarkdown>
+  );
   return (
     <div className={`${styles.prose} ${className ?? ""}`}>
-      {parts.map((p, i) =>
-        "term" in p ? (
-          <ChatFigure key={i} term={p.term} />
-        ) : p.md.trim() || parts.length === 1 ? (
-          <ReactMarkdown key={i} remarkPlugins={remarkPlugins} components={components as any}>
-            {p.md}
-          </ReactMarkdown>
-        ) : null,
-      )}
+      {segs.map((p, i) => {
+        if (p.kind === "md") return md(p.md, i);
+        const show = pics++ < MAX_PICS;
+        if (p.kind === "img") return show ? <div key={i} style={{ margin: "10px 0" }}><ChatFigure term={p.term} /></div> : null;
+        return (
+          <div key={i} style={{ display: "flex", gap: 14, alignItems: "flex-start", margin: "14px 0" }}>
+            {show && <ChatFigure term={p.term} />}
+            <div style={{ flex: 1, minWidth: 0 }}>{md(p.body, "b")}</div>
+          </div>
+        );
+      })}
     </div>
   );
 });

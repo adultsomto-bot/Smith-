@@ -1,3 +1,4 @@
+import { stripChatMarkup } from "../helpers/chatMarkup";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   GitBranch,
@@ -150,7 +151,7 @@ const UserMessage = ({
   };
 
   const handleCopy = async () => {
-    if (await copyToClipboard(message.content.replace(/\[\[\s*IMAGE[^\]]*\]\]\n?/gi, ""))) {
+    if (await copyToClipboard(stripChatMarkup(message.content))) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     }
@@ -274,7 +275,7 @@ const AssistantMessage = ({
   const finished = !streaming;
 
   const handleCopy = async () => {
-    if (await copyToClipboard(message.content.replace(/\[\[\s*IMAGE[^\]]*\]\]\n?/gi, ""))) {
+    if (await copyToClipboard(stripChatMarkup(message.content))) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     }

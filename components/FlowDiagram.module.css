@@ -1,0 +1,7 @@
+.flow { margin: 14px 0; padding: 12px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); display: flex; flex-direction: column; background: color-mix(in srgb, var(--foreground) 3%, transparent); }
+.wrap { display: flex; flex-direction: column; align-items: center; }
+.step { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 16px 14px; border-radius: 16px; background: var(--card, var(--popup)); border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); }
+.icon { color: var(--primary-text, #1d7fc4); display: grid; place-items: center; }
+.title { font-size: 1.02rem; line-height: 1.25; }
+.text { font-size: 0.9rem; line-height: 1.4; opacity: 0.78; }
+.arrow { margin: 8px 0; opacity: 0.6; flex: none; }
