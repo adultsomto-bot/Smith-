@@ -61,7 +61,7 @@ const getJson = async (url: string, headers: Record<string, string> = {}): Promi
 };
 // True only when the text really is about the searched thing: most of its specific words must appear.
 // Generic words ("diagram", "system", "human") never count, so "block diagram" cannot match any block diagram.
-const about = (q: string, text: string) => {
+export const about = (q: string, text: string) => {
   const sig = words(q).filter((w) => !GENERIC.has(w)).map(stem);
   if (sig.length === 0) return false;
   const hay = words(text).map(stem);
@@ -70,10 +70,12 @@ const about = (q: string, text: string) => {
 };
 // A Wikipedia article title is short, so it counts when every specific word in it is in the search term ("Thermocouple" for
 // "thermocouple temperature sensor"), but not when it brings in other words ("Human skin color" for "human skin nerve endings").
-const titleWithin = (q: string, title: string) => {
+export const titleWithin = (q: string, title: string) => {
   const t = words(title).filter((w) => !GENERIC.has(w)).map(stem);
   const have = new Set(words(q).map(stem));
-  return t.length > 0 && t.every((w) => have.has(w));
+  // The article must also be about the term's main subject (its first specific word), so a broad title like "Color" never stands in for "resistor color code".
+  const first = words(q).filter((w) => !GENERIC.has(w)).map(stem)[0];
+  return t.length > 0 && t.every((w) => have.has(w)) && (!first || t.includes(first));
 };
 const BAD = /\b(logo|icon|flag|stamp|map of|coat of arms)\b/i;
 
