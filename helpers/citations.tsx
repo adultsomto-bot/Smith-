@@ -179,3 +179,26 @@ export async function lookupDoi(doiRaw: string): Promise<Source> {
     doi,
   };
 }
+
+/** Looks a book up by its ISBN on Open Library (free, no key). */
+export async function lookupIsbn(raw: string): Promise<Source> {
+  const isbn = raw.replace(/[\s-]/g, "");
+  if (!/^(\d{9}[\dXx]|\d{13})$/.test(isbn)) throw new Error("An ISBN has 10 or 13 digits.");
+  const res = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
+  if (!res.ok) throw new Error("Couldn't reach the book catalogue.");
+  const b = (await res.json())[`ISBN:${isbn}`];
+  if (!b) throw new Error("No book found for that ISBN.");
+  const authors = (b.authors ?? []).map((a: { name?: string }) => {
+    const parts = String(a.name ?? "").trim().split(/\s+/);
+    return parts.length > 1 ? `${parts[parts.length - 1]}, ${parts.slice(0, -1).join(" ")}` : parts[0];
+  }).filter(Boolean).join("\n");
+  const year = String(b.publish_date ?? "").match(/\d{4}/)?.[0] ?? "";
+  return { ...emptySource(), kind: "book", authors, year, title: [b.title, b.subtitle].filter(Boolean).join(": "), publisher: String(b.publishers?.[0]?.name ?? "") };
+}
+
+/** A Word-openable file (.doc) of the reference list with hanging indents, the way most departments want it. */
+export function referencesDoc(refs: Seg[][], title = "References"): Blob {
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const body = refs.map((segs) => `<p style="margin:0 0 10pt 36pt;text-indent:-36pt;font:12pt 'Times New Roman',serif;line-height:1.5">${segs.map((x) => (x.i ? `<i>${esc(x.t)}</i>` : esc(x.t))).join("")}</p>`).join("");
+  return new Blob([`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${title}</title></head><body><h2 style="text-align:center;font:bold 14pt 'Times New Roman',serif">${title}</h2>${body}</body></html>`], { type: "application/msword" });
+}

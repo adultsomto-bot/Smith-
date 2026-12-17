@@ -4,7 +4,7 @@ import { Copy, Plus, Search, Trash2, Quote } from "lucide-react";
 import { ToolPage } from "../components/ToolPage";
 import { Btn, Card, Chip, Chips, Grid2, IconBtn, Note, Row, Grow } from "../components/ToolUi";
 import { askSmith } from "../helpers/handoff";
-import { emptySource, inText, lookupDoi, plain, reference, sortKey, type Kind, type Seg, type Source, type Style } from "../helpers/citations";
+import { emptySource, inText, lookupDoi, lookupIsbn, plain, referencesDoc, reference, sortKey, type Kind, type Seg, type Source, type Style } from "../helpers/citations";
 import { useLocalState } from "../helpers/useLocalState";
 import { toast } from "../helpers/toast";
 
@@ -46,6 +46,33 @@ function Cite() {
     }
   };
 
+  const isbn = async () => {
+    setBusy(true);
+    try {
+      setS(await lookupIsbn(s.doi));
+      toast.success("Filled in from the ISBN. Check it, then add it.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't look that up.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const download = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(referencesDoc(ordered.map((x, i) => reference(x.s, style, i + 1))));
+    a.download = "references.doc";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  const edit = (id: string) => {
+    const x = list.find((y) => y.id === id);
+    if (!x) return;
+    setS(x.s);
+    setList((l) => l.filter((y) => y.id !== id));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    toast.success("Loaded above. Change it, then add it again.");
+  };
+
   return (
     <>
       <Chips>
@@ -57,8 +84,8 @@ function Cite() {
           {KINDS.map((k) => <Chip key={k.id} on={s.kind === k.id} onClick={() => set({ kind: k.id })}>{k.label}</Chip>)}
         </Chips>
         <Row>
-          <Grow><input placeholder="DOI (optional), e.g. 10.1000/xyz123" value={s.doi} onChange={(e) => set({ doi: e.target.value })} /></Grow>
-          <Btn disabled={busy || !s.doi.trim()} onClick={() => void doi()}><Search size={15} /> Fill in</Btn>
+          <Grow><input placeholder={s.kind === "book" ? "ISBN (optional), e.g. 9780385474542" : "DOI (optional), e.g. 10.1000/xyz123"} value={s.doi} onChange={(e) => set({ doi: e.target.value })} /></Grow>
+          <Btn disabled={busy || !s.doi.trim()} onClick={() => void (s.kind === "book" ? isbn() : doi())}><Search size={15} /> Fill in</Btn>
         </Row>
         <textarea placeholder={"Authors, one per line\nChinua Achebe\nOkafor, Ngozi"} value={s.authors} onChange={(e) => set({ authors: e.target.value })} />
         <Grid2>
@@ -92,6 +119,7 @@ function Cite() {
                 <div style={{ fontSize: "0.88rem", overflowWrap: "anywhere" }}><Render segs={segs} /></div>
                 <Note>In your text: {inText(x.s, style, i + 1)}</Note>
               </Grow>
+              <IconBtn aria-label="Edit" onClick={() => edit(x.id)}>✎</IconBtn>
               <IconBtn aria-label="Copy reference" onClick={() => void copy(plain(segs))}><Copy size={15} /></IconBtn>
               <IconBtn aria-label="Copy in-text citation" onClick={() => void copy(inText(x.s, style, i + 1))}><Quote size={15} /></IconBtn>
               <IconBtn aria-label="Remove" onClick={() => setList((l) => l.filter((y) => y.id !== x.id))}><Trash2 size={15} /></IconBtn>
@@ -101,6 +129,7 @@ function Cite() {
         {list.length > 0 && (
           <Row>
             <Btn onClick={() => void copy(ordered.map((x, i) => plain(reference(x.s, style, i + 1))).join("\n\n"))}><Copy size={15} /> Copy all</Btn>
+            <Btn onClick={download}>Word file (.doc)</Btn>
             <Btn onClick={() => askSmith(`Check these ${STYLES.find((x) => x.id === style)?.label} references for mistakes and tell me what to fix:\n\n${ordered.map((x, i) => plain(reference(x.s, style, i + 1))).join("\n")}`, navigate)}>Ask Smith to check</Btn>
           </Row>
         )}

@@ -34,12 +34,16 @@ const shuffle = <T,>(a: T[]) => {
   return x;
 };
 
-export type QuizQ = { prompt: string; options: string[]; answer: string };
-export function makeQuiz(lang: Lang, n = 8): QuizQ[] {
-  return shuffle(PHRASES)
-    .slice(0, n)
-    .map((p) => {
-      const wrong = shuffle(PHRASES.filter((x) => x.en !== p.en && x[lang] !== p[lang])).slice(0, 3).map((x) => x[lang]);
-      return { prompt: `How do you say "${p.en}" in ${lang}?`, options: shuffle([p[lang], ...wrong]), answer: p[lang] };
-    });
+export type QuizQ = { prompt: string; options: string[]; answer: string; en: string };
+/** Builds a quiz that favours phrases you haven't learned yet. `reverse` asks you to translate into English instead. */
+export function makeQuiz(lang: Lang, n = 8, known: string[] = [], reverse = false): QuizQ[] {
+  const pool = [...shuffle(PHRASES.filter((p) => !known.includes(p.en))), ...shuffle(PHRASES.filter((p) => known.includes(p.en)))];
+  return shuffle(pool.slice(0, n)).map((p) => {
+    if (reverse) {
+      const wrong = shuffle(PHRASES.filter((x) => x.en !== p.en)).slice(0, 3).map((x) => x.en);
+      return { en: p.en, prompt: `What does "${p[lang]}" mean?`, options: shuffle([p.en, ...wrong]), answer: p.en };
+    }
+    const wrong = shuffle(PHRASES.filter((x) => x.en !== p.en && x[lang] !== p[lang])).slice(0, 3).map((x) => x[lang]);
+    return { en: p.en, prompt: `How do you say "${p.en}" in ${lang}?`, options: shuffle([p[lang], ...wrong]), answer: p[lang] };
+  });
 }
