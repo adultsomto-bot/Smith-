@@ -13,7 +13,6 @@ const ITEMS: { title: string; text: string; how: string; to?: string }[] = [
   { title: "Every tool upgraded", text: "Budget, references, languages, calm, scan, opportunities, timetable, CGPA, projects, notes, tasks, focus and the unit converter all got new features.", how: "Open Tools, use the search box, and look under Recently used for your favourites.", to: "/tools" },
   { title: "Maths shown properly", text: "Formulas now appear as clean symbols in chat, voice and PDFs.", how: "Nothing to do. Ask any maths or physics question." },
   { title: "Focus timer and Assignments", text: "Timed study rounds with a daily streak, and one list of deadlines that shows on your start screen.", how: "Open Focus to start a round. Add deadlines under Tasks.", to: "/focus" },
-  { title: "Message history (admin)", text: "Admins can now choose how many past messages Smith remembers in each chat.", how: "Admin dashboard, Controls, Message history." },
 ];
 
 const read = () => {
