@@ -7,7 +7,7 @@ import { askSmith } from "../helpers/handoff";
 import { useLocalState } from "../helpers/useLocalState";
 
 type Status = "todo" | "writing" | "review" | "done";
-type Chapter = { id: string; name: string; status: Status; due: string };
+type Chapter = { id: string; name: string; status: Status; due: string; words?: number };
 type Task = { id: string; text: string; done: boolean };
 type Project = { title: string; supervisor: string; defence: string; chapters: Chapter[]; tasks: Task[] };
 
@@ -32,7 +32,7 @@ const clean = (r: unknown): Project => {
     supervisor: String(p.supervisor ?? "").slice(0, 60),
     defence: /^\d{4}-\d{2}-\d{2}$/.test(String(p.defence)) ? String(p.defence) : "",
     chapters: Array.isArray(p.chapters) && p.chapters.length
-      ? p.chapters.slice(0, 20).map((c) => ({ id: String(c.id ?? uid()), name: String(c.name ?? "").slice(0, 80), status: STATUS.some((s) => s.id === c.status) ? c.status : "todo", due: /^\d{4}-\d{2}-\d{2}$/.test(String(c.due)) ? c.due : "" }))
+      ? p.chapters.slice(0, 20).map((c) => ({ id: String(c.id ?? uid()), name: String(c.name ?? "").slice(0, 80), words: Math.max(0, Math.min(100000, Math.floor(Number(c.words) || 0))), status: STATUS.some((s) => s.id === c.status) ? c.status : "todo", due: /^\d{4}-\d{2}-\d{2}$/.test(String(c.due)) ? c.due : "" }))
       : DEFAULT.chapters,
     tasks: Array.isArray(p.tasks) ? p.tasks.slice(0, 60).map((t) => ({ id: String(t.id ?? uid()), text: String(t.text ?? "").slice(0, 120), done: !!t.done })) : [],
   };
@@ -66,6 +66,19 @@ function ProjectView() {
   const left = daysTo(p.defence);
   const about = p.title ? `my final-year project "${p.title}"` : "my final-year project";
   const patchCh = (id: string, x: Partial<Chapter>) => setP((v) => ({ ...v, chapters: v.chapters.map((c) => (c.id === id ? { ...c, ...x } : c)) }));
+
+  const totalWords = p.chapters.reduce((n, c) => n + (c.words ?? 0), 0);
+  // Spreads the unfinished chapters evenly between today and one week before the defence date.
+  const schedule = () => {
+    if (left === null || left < 8) return;
+    const open = p.chapters.filter((c) => c.status !== "done");
+    if (!open.length) return;
+    const span = left - 7;
+    const start = new Date();
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const due = new Map(open.map((c, i) => [c.id, iso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + Math.round(((i + 1) / open.length) * span)))]));
+    setP((v) => ({ ...v, chapters: v.chapters.map((c) => (due.has(c.id) ? { ...c, due: due.get(c.id)! } : c)) }));
+  };
 
   const help = (c: Chapter, kind: "outline" | "review" | "rubric") => {
     const draft = "\n\n[Paste your text here]";
@@ -107,13 +120,19 @@ function ProjectView() {
       )}
 
       <Card title="Chapters">
+        {totalWords > 0 && <Note>{totalWords.toLocaleString()} words written so far across all chapters.</Note>}
+        {left !== null && left >= 8 && <Btn onClick={schedule}>Set due dates for me (finish 1 week before)</Btn>}
         {p.chapters.map((c) => (
           <div key={c.id} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "6px 0", borderTop: "1px solid var(--border)" }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <b style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{c.name}</b>
+              <input value={c.name} maxLength={80} aria-label="Chapter name" onChange={(e) => patchCh(c.id, { name: e.target.value })} style={{ flex: 1, minWidth: 0, fontWeight: 700, border: "1px solid transparent", background: "transparent" }} />
               <IconBtn aria-label="Remove chapter" onClick={() => setP((v) => ({ ...v, chapters: v.chapters.filter((x) => x.id !== c.id) }))}><Trash2 size={15} /></IconBtn>
             </div>
             <Chips>{STATUS.map((s) => <Chip key={s.id} on={c.status === s.id} onClick={() => patchCh(c.id, { status: s.id })}>{s.label}</Chip>)}</Chips>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input type="number" inputMode="numeric" min={0} aria-label={`Words written in ${c.name}`} placeholder="Words written" value={c.words ? String(c.words) : ""} onChange={(e) => patchCh(c.id, { words: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
+              <Note>words</Note>
+            </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <input type="date" aria-label={`Due date for ${c.name}`} value={c.due} onChange={(e) => patchCh(c.id, { due: e.target.value })} />
               <Btn onClick={() => setOpen(open === c.id ? null : c.id)}>Ask Smith</Btn>

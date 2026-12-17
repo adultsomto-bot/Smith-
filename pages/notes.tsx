@@ -37,6 +37,7 @@ function Notes() {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
+  const [openNote, setOpenNote] = useState<string | null>(null);
 
   const course = courses.find((c) => c.id === sel) ?? courses[0] ?? null;
   const total = courses.reduce((n, c) => n + c.notes.reduce((m, x) => m + x.text.length, 0), 0);
@@ -114,10 +115,25 @@ function Notes() {
           <Card title={`Saved notes (${course.notes.length})`}>
             {course.notes.length === 0 && <Hint>Nothing saved for this course yet.</Hint>}
             {course.notes.map((n) => (
-              <Item key={n.id}>
-                <Grow><div style={{ fontWeight: 600 }}>{n.title}</div><Hint>{n.text.length.toLocaleString()} characters</Hint></Grow>
-                <IconBtn aria-label="Delete notes" onClick={() => patch(course.id, (c) => ({ ...c, notes: c.notes.filter((x) => x.id !== n.id) }))}><Trash2 size={15} /></IconBtn>
-              </Item>
+              <div key={n.id} style={{ borderTop: "1px solid var(--border)", paddingTop: 6 }}>
+                <Item>
+                  <Grow><div style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{n.title}</div><Hint>{n.text.length.toLocaleString()} characters</Hint></Grow>
+                  <Btn onClick={() => setOpenNote(openNote === n.id ? null : n.id)}>{openNote === n.id ? "Close" : "Open"}</Btn>
+                  <IconBtn aria-label="Delete notes" onClick={() => { if (window.confirm(`Delete "${n.title}"?`)) patch(course.id, (c) => ({ ...c, notes: c.notes.filter((x) => x.id !== n.id) })); }}><Trash2 size={15} /></IconBtn>
+                </Item>
+                {openNote === n.id && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
+                    <input value={n.title} maxLength={80} aria-label="Note title" onChange={(e) => patch(course.id, (c) => ({ ...c, notes: c.notes.map((x) => (x.id === n.id ? { ...x, title: e.target.value } : x)) }))} />
+                    <textarea rows={10} value={n.text} aria-label="Note text" onChange={(e) => patch(course.id, (c) => ({ ...c, notes: c.notes.map((x) => (x.id === n.id ? { ...x, text: e.target.value.slice(0, 80_000) } : x)) }))} />
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <Btn onClick={() => askSmith(`Summarise these notes from my course "${course.name}" into short revision notes with headings and bullet points, and list the 5 most examinable points.\n\n${n.title}\n${n.text.slice(0, 6000)}`, navigate)}>Summarise</Btn>
+                      <Btn onClick={() => askSmith(`Quiz me on these notes from my course "${course.name}". Ask one question at a time, wait for my answer, then correct me. Start easy and get harder.\n\n${n.title}\n${n.text.slice(0, 6000)}`, navigate)}>Quiz me</Btn>
+                      <Btn onClick={() => askSmith(`Make 12 flashcards (front: question, back: short answer) from these notes. Present them as a numbered list.\n\n${n.title}\n${n.text.slice(0, 6000)}`, navigate)}>Flashcards</Btn>
+                      <Btn onClick={() => { void navigator.clipboard?.writeText(`${n.title}\n\n${n.text}`).then(() => toast.success("Copied"), () => toast.error("Couldn't copy")); }}>Copy</Btn>
+                    </div>
+                  </div>
+                )}
+              </div>
             ))}
             <Btn onClick={() => { if (window.confirm(`Delete the course "${course.name}" and all its notes?`)) { setCourses((l) => l.filter((c) => c.id !== course.id)); setSel(null); } }}>Delete this course</Btn>
           </Card>
