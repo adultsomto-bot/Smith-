@@ -4,22 +4,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "./Button";
 
 // Bump this id whenever there is something new to announce. It is shown once per person, per device.
-const VERSION = "2026-12-16";
+const VERSION = "2026-12-17";
 const KEY = "smith.whatsnew";
-const ITEMS: { title: string; text: string; to?: string }[] = [
-  { title: "Every tool upgraded", text: "Budget, references, languages, calm, scan, opportunities, timetable, CGPA, projects, notes, tasks, focus, converter and more all got new features.", to: "/tools" },
-  { title: "Writing coach", text: "Paste an essay: fix mistakes, improve it, reword it or get marked out of 100 like a lecturer.", to: "/write" },
-  { title: "Teach Me", text: "Type any topic and Smith builds a course, then teaches every lesson in depth with reference pictures from several free sources, examples and practice.", to: "/teach" },
-  { title: "Maths shown properly", text: "Formulas now read as clean symbols in chat, voice and PDFs.", to: "/" },
-  { title: "Unit converter", text: "Convert length, mass, pressure, energy, temperature and more, even offline.", to: "/convert" },
-  { title: "Assignments", text: "Keep deadlines in one list; anything due soon shows on your start screen.", to: "/tasks" },
-  { title: "Focus timer", text: "Timed study rounds that keep counting in the background, with a daily streak.", to: "/focus" },
-  { title: "Live quiz rooms", text: "Host a Study set and let friends join with a code for a live, timed scoreboard.", to: "/live" },
-  { title: "More student tools", text: "References, project helper, scan to notes, ask across your notes, opportunities, budget, calm space and language practice.", to: "/tools" },
-  { title: "CGPA calculator", text: "Add your courses and see your CGPA, class of degree and what you need to reach a target.", to: "/gpa" },
-  { title: "Timetable", text: "Keep your lectures in one place and get a notification each morning with that day's classes.", to: "/timetable" },
-  { title: "Backup your chats", text: "Settings → Your data lets you download all your chats and restore them on any phone." },
-  { title: "Faster, sharper replies", text: "Smith answers first, double-checks numbers, and no longer re-sends old photos on every message." },
+const ITEMS: { title: string; text: string; how: string; to?: string }[] = [
+  { title: "Pictures in answers", text: "When Smith explains something you can see, like a sensor, an organ or a machine, it can add a real reference photo with a note on what to look at.", how: "Just ask, e.g. \"How does a thermocouple work?\". Tap a picture to open its source." },
+  { title: "Teach Me", text: "Type any topic and Smith builds a course, then teaches every lesson in depth: what it is first, then examples, pictures and practice.", how: "Open Teach Me, type a topic, pick your level, then tap Start. Download any lesson as a PDF.", to: "/teach" },
+  { title: "Writing coach", text: "Fix mistakes, improve, reword, summarise or get your essay marked out of 100.", how: "Paste your text, choose what you want, and tap Go. Tap Use this version to keep the result.", to: "/write" },
+  { title: "Every tool upgraded", text: "Budget, references, languages, calm, scan, opportunities, timetable, CGPA, projects, notes, tasks, focus and the unit converter all got new features.", how: "Open Tools, use the search box, and look under Recently used for your favourites.", to: "/tools" },
+  { title: "Maths shown properly", text: "Formulas now appear as clean symbols in chat, voice and PDFs.", how: "Nothing to do. Ask any maths or physics question." },
+  { title: "Focus timer and Assignments", text: "Timed study rounds with a daily streak, and one list of deadlines that shows on your start screen.", how: "Open Focus to start a round. Add deadlines under Tasks.", to: "/focus" },
+  { title: "Message history (admin)", text: "Admins can now choose how many past messages Smith remembers in each chat.", how: "Admin dashboard, Controls, Message history." },
 ];
 
 const read = () => {
@@ -71,6 +65,7 @@ export const WhatsNew = ({ ready, hasChats }: { ready: boolean; hasChats: boolea
             <div key={i.title} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <strong>{i.title}</strong>
               <span style={{ fontSize: "0.88rem", opacity: 0.8 }}>{i.text}</span>
+              <span style={{ fontSize: "0.85rem" }}><strong>How to use: </strong>{i.how}</span>
               {i.to && (
                 <button
                   type="button"
