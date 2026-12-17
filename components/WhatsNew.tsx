@@ -4,8 +4,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "./Button";
 
 // Bump this id whenever there is something new to announce. It is shown once per person, per device.
-const VERSION = "2026-12-17b";
-const KEY = "smith.whatsnew";
+export const WHATSNEW_VERSION = "2026-12-17b";
+export const WHATSNEW_KEY = "smith.whatsnew";
+const VERSION = WHATSNEW_VERSION;
+const KEY = WHATSNEW_KEY;
 const ITEMS: { title: string; text: string; how: string; to?: string }[] = [
   { title: "Pictures in answers", text: "When Smith explains something you can see, like a sensor, an organ or a machine, it can add a real reference photo with a note on what to look at.", how: "Just ask, e.g. \"How does a thermocouple work?\". Tap a picture to open its source." },
   { title: "Teach Me, now a full tutor", text: "Didn't understand a lesson? Tap Explain simpler, Real-life analogy, More examples, Slower steps or How it's asked in exams. Ask your own question about the lesson and take a 5-question quiz with the reason for every answer.", how: "Open any lesson and scroll down. You can also paste your lecture notes when building a class, and Smith teaches exactly what your lecturer covered.", to: "/teach" },
@@ -24,25 +26,17 @@ const read = () => {
   }
 };
 
-/** A short "what's new" card, shown once after an update. New people (no chats yet) get the tour instead. */
-export const WhatsNew = ({ ready, hasChats }: { ready: boolean; hasChats: boolean }) => {
+/** A short "what's new" card, shown once after an update. Brand-new people see the tour first and skip this. */
+export const WhatsNew = ({ ready }: { ready: boolean }) => {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!ready) return;
     if (read() === VERSION) return;
-    if (!hasChats) {
-      try {
-        localStorage.setItem(KEY, VERSION);
-      } catch {
-        /* ignore */
-      }
-      return;
-    }
     const t = setTimeout(() => setOpen(true), 1200);
     return () => clearTimeout(t);
-  }, [ready, hasChats]);
+  }, [ready]);
 
   const close = () => {
     setOpen(false);

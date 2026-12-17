@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowDown, BookOpen, GraduationCap, Download, FileText, Menu, PanelLeft, PanelLeftClose, SquarePen, UploadCloud } from "lucide-react";
 import { StreakChip } from "../components/StreakChip";
 import { WelcomeTour } from "../components/WelcomeTour";
-import { WhatsNew } from "../components/WhatsNew";
+import { WhatsNew, WHATSNEW_KEY, WHATSNEW_VERSION } from "../components/WhatsNew";
 import { OfflineBar } from "../components/OfflineBar";
 import { useStreak } from "../helpers/useStreak";
 import { useCloudSync } from "../helpers/useCloudSync";
@@ -561,6 +561,8 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
   const closeTour = useCallback(() => {
     try {
       localStorage.setItem("smith:tour:v1", "1");
+      // Someone who has just seen the tour does not need the "what's new" card for the same release.
+      localStorage.setItem(WHATSNEW_KEY, WHATSNEW_VERSION);
     } catch {
       // the tour may show again next visit
     }
@@ -879,7 +881,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
         />
       </div>
       {tourOpen && <WelcomeTour onClose={closeTour} />}
-      <WhatsNew ready={store.ready && !tourOpen} hasChats={store.conversations.length > 0} />
+      <WhatsNew ready={store.ready && !tourOpen} />
     </MenuExtrasContext.Provider>
   );
 }
