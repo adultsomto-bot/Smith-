@@ -12,6 +12,7 @@ let ready = false;
 async function ensure() {
   if (ready) return;
   await sql`create table if not exists masterclass_calls (id serial primary key, user_id integer not null references users(id) on delete cascade, created_at timestamptz not null default now())`.execute(db);
+  await sql`alter table masterclass_calls add column if not exists kind text not null default 'teach'`.execute(db);
   await sql`create index if not exists masterclass_calls_user_day on masterclass_calls (user_id, created_at)`.execute(db);
   ready = true;
 }
@@ -35,7 +36,7 @@ export async function handle(request: Request) {
   if (user.role !== "admin") {
     const used = await sql<{ n: number }>`
       select count(*)::int as n from masterclass_calls
-      where user_id = ${user.id} and created_at >= (date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos')`.execute(db);
+      where user_id = ${user.id} and kind = 'teach' and created_at >= (date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos')`.execute(db);
     if ((used.rows[0]?.n ?? 0) >= DAILY) return json({ message: `You've used today's ${DAILY} Teach Me lessons. Re-read the ones you saved, or come back tomorrow.` }, 429);
   }
 

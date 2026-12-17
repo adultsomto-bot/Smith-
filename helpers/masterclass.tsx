@@ -23,7 +23,7 @@ function keys() {
   return k;
 }
 
-async function ask(system: string, prompt: string, opts: { json?: boolean; tokens: number; timeout: number }): Promise<string> {
+export async function ask(system: string, prompt: string, opts: { json?: boolean; tokens: number; timeout: number }): Promise<string> {
   for (const model of MODELS) {
     for (const key of keys()) {
       try {

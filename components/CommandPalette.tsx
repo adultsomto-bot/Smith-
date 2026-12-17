@@ -67,6 +67,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   };
 
   const actions: Action[] = [
+    { id: "write", label: "Writing coach: check my essay", icon: ImageIcon, run: () => { window.location.assign("/write"); }, keywords: ["writing", "essay", "proofread", "grammar", "assignment", "mark", "feedback"] },
     { id: "teach", label: "Teach Me: learn any topic", icon: ImageIcon, run: () => { window.location.assign("/teach"); }, keywords: ["teach me", "teach", "learn", "lesson", "course", "topic", "explain"] },
     { id: "timetable", label: "Timetable and class reminders", icon: ImageIcon, run: () => { window.location.assign("/timetable"); }, keywords: ["timetable", "classes", "lectures", "schedule", "reminder"] },
     { id: "tools", label: "All tools", icon: ImageIcon, run: () => { window.location.assign("/tools"); }, keywords: ["tools", "budget", "references", "citation", "languages", "calm", "project", "notes", "scan", "opportunities", "live"] },
