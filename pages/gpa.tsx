@@ -80,6 +80,24 @@ function Calculator() {
           </button>
         )}
 
+        {sems.filter((x) => gpaOf(x.courses).units > 0).length >= 2 && (
+          <section className={styles.card}>
+            <h2 className={styles.h}>Your GPA by semester</h2>
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 96 }}>
+              {sems.filter((x) => gpaOf(x.courses).units > 0).map((x) => {
+                const v = round2(gpaOf(x.courses).gpa);
+                return (
+                  <div key={x.id} style={{ flex: 1, minWidth: 0, textAlign: "center", fontSize: 11 }}>
+                    <div style={{ fontWeight: 600 }}>{v.toFixed(2)}</div>
+                    <div style={{ height: Math.max(4, (v / 5) * 64), borderRadius: 4, background: v >= 4.5 ? "#16a34a" : v >= 3.5 ? "#0ea5e9" : v >= 2.4 ? "#f59e0b" : "#ef4444" }} />
+                    <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.name.replace(/semester/i, "Sem")}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {sems.map((s) => {
           const g = gpaOf(s.courses);
           return (
@@ -114,6 +132,11 @@ function Calculator() {
 
         <section className={styles.card}>
           <h2 className={styles.h}><Target size={16} /> What do I need?</h2>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {[["First Class", "4.50"], ["2nd Upper", "3.50"], ["2nd Lower", "2.40"]].map(([n, v]) => (
+              <button key={n} type="button" onClick={() => setTarget(v)} style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid var(--border)", background: target === v ? "#0b8bd1" : "transparent", color: target === v ? "#fff" : "inherit", cursor: "pointer", fontSize: 13 }}>{n} ({v})</button>
+            ))}
+          </div>
           <div className={styles.plan}>
             <label>Target CGPA<input type="number" step="0.01" min={0} max={5} value={target} onChange={(e) => setTarget(e.target.value)} /></label>
             <label>Units still to take<input type="number" min={1} max={200} value={left} onChange={(e) => setLeft(e.target.value)} /></label>
@@ -124,6 +147,11 @@ function Calculator() {
                 ? plan.need <= 0 ? "You are already above that target, even with all F's." : `You need an average of ${plan.need.toFixed(2)} over the next ${left} units${plan.need >= 4.95 ? ", which means straight A's" : ""}.`
                 : `That target is out of reach: you would need ${plan.need.toFixed(2)}, and the top grade is 5.00.`}
             </p>
+          )}
+          {plan && plan.possible && plan.need > 0 && (
+            <button type="button" className={styles.addSem} onClick={() => navigate(`/?q=${encodeURIComponent(`I need an average of ${plan.need.toFixed(2)} on a 5.0 scale over my next ${left} units to reach a CGPA of ${target}. Make me a realistic study plan to get there, and show which grade mixes (for example how many As and Bs) would give that average.`.slice(0, 480))}`)}>
+              Make me a plan to reach it
+            </button>
           )}
         </section>
         <p className={styles.note}>A=5, B=4, C=3, D=2, E=1, F=0. Saved on this device only. Check your school's rules for how repeats and carry-overs count.</p>

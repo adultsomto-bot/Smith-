@@ -69,6 +69,25 @@ function Timetable() {
     }
   };
 
+  // Two classes on the same day whose times overlap.
+  const clashes = useMemo(() => {
+    const bad = new Set<string>();
+    for (const d of [0, 1, 2, 3, 4, 5, 6]) {
+      const l = entries.filter((e) => e.day === d).sort(byTime);
+      for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (l[j].start < l[i].end && l[i].start < l[j].end) { bad.add(l[i].id); bad.add(l[j].id); }
+    }
+    return bad;
+  }, [entries]);
+  const asText = () =>
+    [1, 2, 3, 4, 5, 6, 0].map((d) => ({ d, l: entries.filter((e) => e.day === d).sort(byTime) })).filter((x) => x.l.length)
+      .map((x) => `${DAYS[x.d]}\n${x.l.map((e) => `  ${e.start}-${e.end}  ${e.course || "Class"}${e.venue ? ` (${e.venue})` : ""}`).join("\n")}`).join("\n\n");
+  const shareTable = async () => {
+    const text = `My timetable\n\n${asText()}`;
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); toast.success("Copied"); }
+    } catch { /* cancelled */ }
+  };
   const today = new Date().getDay();
   const order = [1, 2, 3, 4, 5, 6, 0];
 
@@ -94,6 +113,14 @@ function Timetable() {
           {remind ? <BellOff size={16} /> : <Bell size={16} />} {remind ? "Turn off morning class reminder" : "Remind me each morning (5:30 am)"}
         </button>
 
+        {clashes.size > 0 && <p className={styles.bad}>Two of your classes overlap (marked in red below). Check the times.</p>}
+        {entries.length > 0 && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className={styles.addSem} onClick={() => void shareTable()}>Share my timetable</button>
+            <button className={styles.addSem} onClick={() => { window.location.assign(`/?q=${encodeURIComponent(`Here is my weekly timetable:\n${asText()}\n\nFind my free gaps and build a realistic weekly study plan around it, with specific slots, breaks and time for rest.`.slice(0, 480))}`); }}>Plan study around it</button>
+          </div>
+        )}
+
         {order.map((d) => {
           const list = entries.filter((e) => e.day === d).sort(byTime);
           return (
@@ -104,7 +131,7 @@ function Timetable() {
               </div>
               {list.length === 0 && <span className={styles.note}>Free day</span>}
               {list.map((e) => (
-                <div key={e.id} className={styles.tt}>
+                <div key={e.id} className={styles.tt} style={clashes.has(e.id) ? { outline: "2px solid #ef4444", outlineOffset: 2, borderRadius: 8 } : undefined}>
                   <input className={styles.cName} placeholder="Course" value={e.course} maxLength={40} onChange={(ev) => patch(e.id, { course: ev.target.value })} />
                   <input type="time" value={e.start} aria-label="Starts" onChange={(ev) => ev.target.value && patch(e.id, { start: ev.target.value })} />
                   <input type="time" value={e.end} aria-label="Ends" onChange={(ev) => ev.target.value && patch(e.id, { end: ev.target.value })} />
