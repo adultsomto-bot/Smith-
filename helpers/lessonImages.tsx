@@ -180,15 +180,15 @@ const SOURCES = [fromCommons, fromWikipedia, fromOpenverse, fromNasa, fromSmiths
 const VERIFY_MODELS = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
 
 /** Asks Gemini to LOOK at the picture and say whether it really shows the thing. Any failure counts as "no", because a wrong picture is worse than none. */
-export async function verifyImage(url: string, term: string): Promise<boolean> {
+export async function verifyImage(url: string, term: string): Promise<"yes" | "no" | "error"> {
   const keys = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].map((n) => (getEnv(n) ?? "").trim()).filter(Boolean);
-  if (keys.length === 0) return false;
+  if (keys.length === 0) return "error";
   try {
     const img = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(8000) });
     const mime = (img.headers.get("content-type") ?? "").split(";")[0];
-    if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(mime)) return false;
+    if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(mime)) return "no";
     const buf = new Uint8Array(await img.arrayBuffer());
-    if (buf.length > 1_500_000 || buf.length < 500) return false;
+    if (buf.length > 1_500_000 || buf.length < 500) return "no";
     let bin = "";
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     const data = btoa(bin);
@@ -204,19 +204,20 @@ export async function verifyImage(url: string, term: string): Promise<boolean> {
       if (!res.ok) continue;
       const j: any = await res.json();
       const t = String(j?.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim().toUpperCase();
-      if (t) return t.startsWith("YES");
+      if (t) return t.startsWith("YES") ? "yes" : "no";
     }
   } catch (err) {
     console.error("image check failed", err);
   }
-  return false;
+  return "error"; // the checker could not run (quota or network), which is not the same as "wrong picture"
 }
 
 /**
  * Finds a picture for a term across every source (in priority order), then, when verify is on, lets Gemini look at the best
  * candidates and keeps only one it confirms. Returns null rather than a doubtful picture.
  */
-export async function findImage(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean } = {}): Promise<Figure | null> {
+const RETRY = Symbol("retry"); // the checker was down, so "no picture" must not be remembered
+async function findImageLive(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean } = {}): Promise<Figure | null | typeof RETRY> {
   const q = term.replace(/[^\p{L}\p{N} \-.]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   if (q.length < 3) return null;
   // Only the full term, and, for long terms, the same term without its last word. Never loose single words.
@@ -228,8 +229,15 @@ export async function findImage(term: string, caption: string, opts: { verify?: 
       const hits = results.filter((x): x is Figure => !!x);
       if (hits.length === 0) continue;
       if (!opts.verify) return hits[0];
-      for (const h of hits.slice(0, opts.candidates ?? 2)) if (await verifyImage(h.url, q)) return h;
-      return null;
+      let unsure = false;
+      for (const h of hits.slice(0, opts.candidates ?? 2)) {
+        const v = await verifyImage(h.url, q);
+        if (v === "yes") return h;
+        // If the checker itself is down (free quota used up), still show a Wikipedia picture whose article title matches the term exactly.
+        if (v === "error" && h.credit.startsWith("Wikipedia:") && titleWithin(q, h.label ?? "")) return h;
+        if (v === "error") unsure = true;
+      }
+      return unsure ? RETRY : null;
     }
     return null;
   })();
@@ -250,4 +258,41 @@ export async function attachFigures(md: string): Promise<{ markdown: string; fig
   results.forEach((r, i) => { if (r) { map.set(i, figs.length); figs.push(r); } });
   const markdown = text.replace(/\[\[FIG:(\d+)\]\]/g, (_m, n: string) => (map.has(Number(n)) ? `[[FIG:${map.get(Number(n))}]]` : "")).replace(/\n{3,}/g, "\n\n");
   return { markdown, figs };
+}
+
+// Shared memory for every user: a picture found and checked once is reused instantly, with no outside requests and no Gemini use.
+let cacheReady = false;
+const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+
+export async function findImage(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean } = {}): Promise<Figure | null> {
+  const key = norm(term);
+  if (key.length < 3) return null;
+  let sqlTag: any = null, db: any = null;
+  try {
+    ({ sql: sqlTag } = await import("kysely"));
+    ({ db } = await import("./db"));
+    if (!cacheReady) {
+      await sqlTag`create table if not exists figure_cache (term text primary key, figure jsonb, found boolean not null, created_at timestamptz not null default now())`.execute(db);
+      cacheReady = true;
+    }
+    const row = (await sqlTag`select figure, found, created_at > now() - interval '6 hours' as fresh from figure_cache where term = ${key}`.execute(db)).rows[0] as any;
+    if (row?.found && row.figure) return { ...(row.figure as Figure), caption: caption.slice(0, 240) };
+    if (row && !row.found && row.fresh) return null; // looked recently and nothing reliable exists
+  } catch (err) {
+    console.error("figure cache read failed", err);
+    db = null;
+  }
+  const live = await findImageLive(term, caption, opts);
+  if (live === RETRY) return null;
+  const fig = live;
+  if (db && sqlTag && (opts.verify || !fig)) {
+    // A verified picture is kept; a miss is remembered for 6 hours so the same failing search is not repeated.
+    try {
+      await sqlTag`insert into figure_cache (term, figure, found) values (${key}, ${fig ? JSON.stringify(fig) : null}::jsonb, ${!!fig})
+        on conflict (term) do update set figure = excluded.figure, found = excluded.found, created_at = now()`.execute(db);
+    } catch (err) {
+      console.error("figure cache write failed", err);
+    }
+  }
+  return fig;
 }
