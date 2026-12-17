@@ -53,7 +53,7 @@ const components = {
     ) : null,
 };
 
-const MAX_PICS = 4; // pictures per answer
+const MAX_PICS = 8; // pictures per answer
 
 export const MarkdownContent = memo(({ content, className }: MarkdownContentProps) => {
   const segs = splitChat(cleanMath(content));
