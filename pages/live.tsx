@@ -33,9 +33,13 @@ function Live() {
     alive.current = true;
     if (!code) return;
     let timer: number | undefined;
+    let delay = 1000;
     const tick = async () => {
+      // Resting tabs and quiet moments poll slowly, to save the free request quota for everyone.
+      if (document.hidden) { if (alive.current) timer = window.setTimeout(tick, 3000); return; }
       try {
         const s = await postLive<LiveState>({ op: "state", code });
+        delay = s.status === "lobby" ? 2500 : s.status === "done" ? 8000 : 1000;
         if (alive.current) setState(s);
       } catch (e) {
         if (alive.current && e instanceof Error && /doesn't exist|not in this room/i.test(e.message)) {
@@ -45,7 +49,7 @@ function Live() {
           return;
         }
       }
-      if (alive.current) timer = window.setTimeout(tick, 1000);
+      if (alive.current) timer = window.setTimeout(tick, delay);
     };
     void tick();
     return () => {

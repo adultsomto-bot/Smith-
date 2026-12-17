@@ -6,6 +6,7 @@ import { MarkdownContent } from "../components/MarkdownContent";
 import { askSmith } from "../helpers/handoff";
 import { useLocalState } from "../helpers/useLocalState";
 import { toast } from "../helpers/toast";
+import { buildPdfBytes } from "../helpers/pdfBuilder";
 import { cleanCourses, COURSES_KEY, nextLesson, progress, type Course, type Fig } from "../helpers/courses";
 import { postLesson, postOutline, LANGS, LEVELS } from "../endpoints/masterclass_POST.schema";
 
@@ -128,6 +129,14 @@ function TeachMe() {
               if (last) { setLessonIdx(null); toast.success("Course finished. Well done!"); } else void openLesson(course, lessonIdx + 1);
             }}>{last ? "Finish course" : "Done. Next lesson →"}</Btn>
             <Btn onClick={() => askSmith(`I'm learning "${course.topic}" (lesson ${lessonIdx + 1}: ${l.title}). I didn't fully understand part of it. Please explain it again in a different way with a new example, then ask me one question to check I got it.`, navigate)}>I'm stuck. Ask Smith</Btn>
+            <Btn onClick={() => {
+              const bytes = buildPdfBytes(`${course.title}: ${l.title}`, l.md ?? "");
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+              a.download = `${l.title.replace(/[^\w ]+/g, "").trim().slice(0, 40) || "lesson"}.pdf`;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+            }}>Download PDF</Btn>
             <Btn onClick={() => askSmith(`Quiz me on "${l.title}" from my "${course.topic}" course. Ask one question at a time, wait for my answer, then correct me and explain. Start easy and get harder. Do 6 questions.`, navigate)}>Quiz me on this</Btn>
           </Card>
         )}

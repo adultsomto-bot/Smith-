@@ -33,6 +33,17 @@ function Converter() {
         <Grow><select value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" style={sel}>{units.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</select></Grow>
       </Row>
       <Big>{fmt(convert(group, from, to, v))}</Big>
+      <Btn onClick={() => { void navigator.clipboard?.writeText(fmt(convert(group, from, to, v))); }}>Copy result</Btn>
+      {Number.isFinite(v) && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "4px 12px", fontSize: 14, borderTop: "1px solid rgba(127,127,127,.25)", paddingTop: 10 }}>
+          {units.filter((u) => u.id !== from).map((u) => (
+            <div key={u.id} style={{ display: "contents" }}>
+              <span style={{ opacity: 0.75 }}>{u.label}</span>
+              <strong style={{ fontVariantNumeric: "tabular-nums", textAlign: "right" }}>{fmt(convert(group, from, u.id, v))}</strong>
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }

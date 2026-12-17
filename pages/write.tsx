@@ -5,6 +5,7 @@ import { Btn, Card, Chip, Chips, Note, Row } from "../components/ToolUi";
 import { MarkdownContent } from "../components/MarkdownContent";
 import { askSmith } from "../helpers/handoff";
 import { toast } from "../helpers/toast";
+import { useLocalState } from "../helpers/useLocalState";
 import { postWrite } from "../endpoints/write_POST.schema";
 
 const MODES = [
@@ -34,6 +35,7 @@ function Coach() {
   const [out, setOut] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useLocalState<{ id: string; mode: string; at: number; text: string; out: string }[]>("smith.write.history", [], (r) => (Array.isArray(r) ? r.slice(0, 6) : []));
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
 
   const run = async () => {
@@ -42,6 +44,7 @@ function Coach() {
     try {
       const r = await postWrite({ mode, text, brief, level });
       setOut(r.markdown);
+      setHistory((h) => [{ id: Math.random().toString(36).slice(2, 8), mode, at: Date.now(), text: text.slice(0, 7000), out: r.markdown }, ...h].slice(0, 6));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't check your writing.");
     } finally {
@@ -72,8 +75,26 @@ function Coach() {
           <MarkdownContent content={out} />
           <Row>
             <Btn onClick={() => void copy()}>Copy</Btn>
+            {(() => {
+              const m = out.match(/##\s*(?:Corrected text|Improved version|Paraphrased version)\s*\n([\s\S]*?)(?=\n##\s|$)/i);
+              return m ? <Btn onClick={() => { setText(m[1].trim().slice(0, 7000)); setOut(""); window.scrollTo({ top: 0, behavior: "smooth" }); toast.success("Moved into the box above. Run another check on it."); }}>Use this version</Btn> : null;
+            })()}
             <Btn onClick={() => askSmith(`I got this feedback on my writing:\n\n${out.slice(0, 2500)}\n\nHelp me act on it. Walk me through fixing the first problem step by step.`, navigate)}>Discuss with Smith</Btn>
           </Row>
+        </Card>
+      )}
+      {history.length > 0 && (
+        <Card title="Recent checks">
+          {history.map((h) => (
+            <Row key={h.id}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{MODES.find((m) => m.id === h.mode)?.name ?? h.mode}</div>
+                <Note>{new Date(h.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {h.text.slice(0, 50)}…</Note>
+              </div>
+              <Btn onClick={() => { setText(h.text); setOut(h.out); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Open</Btn>
+            </Row>
+          ))}
+          <Btn onClick={() => setHistory([])}>Clear history</Btn>
         </Card>
       )}
     </>

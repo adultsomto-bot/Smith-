@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ToolPage } from "../components/ToolPage";
-import { Btn, Card, Grow, Item, Note, Row } from "../components/ToolUi";
+import { Btn, Card, Chip, Chips, Grow, Item, Note, Row } from "../components/ToolUi";
 import { useLocalState } from "../helpers/useLocalState";
 import { cleanTasks, daysTo, dueText, KEY, sortTasks, type Task } from "../helpers/assignments";
 
@@ -19,7 +19,14 @@ function Tasks() {
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
   const [due, setDue] = useState("");
-  const sorted = sortTasks(tasks);
+  const [filter, setFilter] = useState<"all" | "soon" | "late">("all");
+  const [editing, setEditing] = useState<string | null>(null);
+  const sorted = sortTasks(tasks).filter((t) => {
+    if (filter === "all") return true;
+    const n = t.due ? daysTo(t.due) : null;
+    if (t.done || n === null) return false;
+    return filter === "late" ? n < 0 : n >= 0 && n <= 7;
+  });
   const open = tasks.filter((t) => !t.done).length;
 
   const add = () => {
@@ -39,7 +46,12 @@ function Tasks() {
         <Btn primary onClick={add} disabled={!title.trim()}>Add</Btn>
       </Card>
       <Card title={open ? `${open} still to do` : "Nothing waiting"}>
-        {sorted.length === 0 && <Note>Add your first assignment above. The ones due soon show on Smith's start screen.</Note>}
+        <Chips>
+          <Chip on={filter === "all"} onClick={() => setFilter("all")}>All</Chip>
+          <Chip on={filter === "soon"} onClick={() => setFilter("soon")}>Due this week</Chip>
+          <Chip on={filter === "late"} onClick={() => setFilter("late")}>Overdue</Chip>
+        </Chips>
+        {sorted.length === 0 && <Note>{tasks.length === 0 ? "Add your first assignment above. The ones due soon show on Smith's start screen." : "Nothing here."}</Note>}
         {sorted.map((t) => {
           const n = t.due ? daysTo(t.due) : null;
           const late = !t.done && n !== null && n < 0;
@@ -49,12 +61,17 @@ function Tasks() {
                 <input type="checkbox" checked={t.done} aria-label={`Done: ${t.title}`} onChange={() => setTasks((p) => p.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} />
                 <Grow>
                   <div style={{ textDecoration: t.done ? "line-through" : "none", opacity: t.done ? 0.55 : 1 }}>
-                    <strong>{t.title}</strong>
+                    {editing === t.id ? (
+                      <input autoFocus value={t.title} maxLength={120} onChange={(e) => setTasks((p) => p.map((x) => (x.id === t.id ? { ...x, title: e.target.value } : x)))} onBlur={() => setEditing(null)} onKeyDown={(e) => e.key === "Enter" && setEditing(null)} aria-label="Edit assignment" />
+                    ) : (
+                      <strong onClick={() => setEditing(t.id)} style={{ cursor: "text" }}>{t.star ? "⭐ " : ""}{t.title}</strong>
+                    )}
                     <div style={{ fontSize: 12.5, color: late ? "#dc2626" : undefined }}>
                       {[t.course, n !== null ? dueText(n) : "no date"].filter(Boolean).join(" · ")}
                     </div>
                   </div>
                 </Grow>
+                <Btn onClick={() => setTasks((p) => p.map((x) => (x.id === t.id ? { ...x, star: !x.star } : x)))} aria-label={t.star ? "Remove priority" : "Mark as priority"}>{t.star ? "★" : "☆"}</Btn>
                 <Btn onClick={() => setTasks((p) => p.filter((x) => x.id !== t.id))} aria-label={`Delete ${t.title}`}>✕</Btn>
               </Row>
             </Item>
