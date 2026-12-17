@@ -156,7 +156,26 @@ async function fromUnsplash(q: string, caption: string): Promise<Figure | null> 
   return null;
 }
 
-const SOURCES = [fromCommons, fromWikipedia, fromOpenverse, fromNasa, fromPixabay, fromUnsplash, fromPexels];
+// Smithsonian Open Access (public-domain science, technology, nature and history images). Free key from api.data.gov/signup.
+async function fromSmithsonian(q: string, caption: string): Promise<Figure | null> {
+  const key = (getEnv("SMITHSONIAN_API_KEY") ?? "").trim();
+  if (!key) return null;
+  const data = await getJson(`https://api.si.edu/openaccess/api/v1.0/search?${new URLSearchParams({ q: `${q} AND online_media_type:Images AND media_usage:CC0`, rows: "10", api_key: key })}`);
+  for (const row of data?.response?.rows ?? []) {
+    const d = row?.content?.descriptiveNonRepeating;
+    const title = strip(d?.title?.content ?? row?.title);
+    const media = (d?.online_media?.media ?? []).find((m: any) => m?.type === "Images" && (m.idsId || m.content));
+    if (!media || !title || BAD.test(title)) continue;
+    const text = `${title} ${(row?.content?.indexedStructured?.object_type ?? []).join(" ")} ${(row?.content?.freetext?.topic ?? []).map((t: any) => t?.content).join(" ")}`;
+    if (!(titleWithin(q, title) || about(q, text))) continue;
+    const url = media.idsId ? `https://ids.si.edu/ids/deliveryService?id=${encodeURIComponent(media.idsId)}&max=700` : String(media.content);
+    if (!/^https:\/\//.test(url)) continue;
+    return { url, page: String(d?.record_link ?? "https://www.si.edu/openaccess"), credit: `${strip(d?.data_source).slice(0, 60) || "Smithsonian"} · Smithsonian Open Access (CC0)`, caption: caption.slice(0, 240), term: q, label: title.slice(0, 90) };
+  }
+  return null;
+}
+
+const SOURCES = [fromCommons, fromWikipedia, fromOpenverse, fromNasa, fromSmithsonian, fromPixabay, fromUnsplash, fromPexels];
 
 const VERIFY_MODELS = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
 

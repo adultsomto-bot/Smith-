@@ -26,7 +26,7 @@ const SECRETS: { name: string; what: string; required: boolean }[] = [
   { name: "BREVO_API_KEY", what: "Brevo email (reset codes, new sign-in alerts)", required: false },
   { name: "EMAIL_FROM_ADDRESS", what: "Verified sender address in Brevo", required: false },
 ];
-const OPTIONAL_NAMES = ["PIXABAY_API_KEY", "PEXELS_API_KEY", "UNSPLASH_ACCESS_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "SAMBANOVA_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN", "HUGGINGFACE_API_KEY", "CHUTES_API_KEY"];
+const OPTIONAL_NAMES = ["PIXABAY_API_KEY", "PEXELS_API_KEY", "UNSPLASH_ACCESS_KEY", "SMITHSONIAN_API_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "SAMBANOVA_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN", "HUGGINGFACE_API_KEY", "CHUTES_API_KEY"];
 const KNOWN = new Set<string>([...SECRETS.map((s) => s.name), ...OPTIONAL_NAMES]);
 const isKnown = (n: string) => KNOWN.has(n) || /^(GEMINI|GROQ|OPENROUTER|NVIDIA|COHERE|SAMBANOVA|MISTRAL|CLOUDFLARE|TAVILY|HUGGINGFACE|CHUTES)_API_KEY_[23]$/.test(n);
 
