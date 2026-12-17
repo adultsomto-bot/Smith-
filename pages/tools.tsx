@@ -1,44 +1,71 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, Calculator, CalendarDays, Camera, FolderKanban, Globe, GraduationCap, Heart, Languages, Library, ListChecks, PenLine, Quote, Radio, Scale, Timer, Wallet } from "lucide-react";
+import { RECENT_KEY } from "../helpers/track";
 import { ToolPage } from "../components/ToolPage";
 import { Card, Note } from "../components/ToolUi";
 
 const TOOLS = [
-  { to: "/study", icon: BookOpen, name: "Study mode", text: "Turn notes and past papers into timed quizzes." },
-  { to: "/live", icon: Radio, name: "Live quiz room", text: "Play a quiz with classmates at the same time." },
-  { to: "/project", icon: FolderKanban, name: "Project companion", text: "Chapters, deadlines and Smith's review for your project." },
-  { to: "/notes", icon: Library, name: "My course notes", text: "Save notes by course, then ask questions from them." },
-  { to: "/scan", icon: Camera, name: "Scan to notes", text: "Photos of a board or page become clean typed notes." },
-  { to: "/cite", icon: Quote, name: "Reference helper", text: "APA, Harvard and IEEE references in seconds." },
-  { to: "/gpa", icon: Calculator, name: "CGPA calculator", text: "Your CGPA, class of degree and what you need next." },
-  { to: "/write", icon: PenLine, name: "Writing coach", text: "Fix, improve or mark your essays and assignments, like a lecturer would." },
-  { to: "/teach", icon: GraduationCap, name: "Teach Me", text: "Type any topic. Smith builds a course and teaches every lesson in depth, with reference pictures." },
-  { to: "/tasks", icon: ListChecks, name: "Assignments", text: "Deadlines in one list, due soon shows on your start screen." },
-  { to: "/timetable", icon: CalendarDays, name: "Timetable", text: "Your lectures and a morning class reminder." },
-  { to: "/opportunities", icon: Globe, name: "Opportunities", text: "Scholarships, internships and competitions to apply for." },
-  { to: "/budget", icon: Wallet, name: "Budget", text: "Track spending in naira and see where it goes." },
-  { to: "/languages", icon: Languages, name: "Languages", text: "Igbo, Yoruba and Hausa phrases and quizzes." },
-  { to: "/focus", icon: Timer, name: "Focus timer", text: "Timed study rounds with a daily streak." },
-  { to: "/convert", icon: Scale, name: "Unit converter", text: "Length, mass, pressure, energy, temperature and more, offline." },
-  { to: "/calm", icon: Heart, name: "Calm and check-in", text: "Mood check-in, breathing and small resets." },
+  { to: "/study", group: "Learn", icon: BookOpen, name: "Study mode", text: "Turn notes and past papers into timed quizzes." },
+  { to: "/live", group: "Learn", icon: Radio, name: "Live quiz room", text: "Play a quiz with classmates at the same time." },
+  { to: "/project", group: "Write", icon: FolderKanban, name: "Project companion", text: "Chapters, deadlines and Smith's review for your project." },
+  { to: "/notes", group: "Learn", icon: Library, name: "My course notes", text: "Save notes by course, then ask questions from them." },
+  { to: "/scan", group: "Learn", icon: Camera, name: "Scan to notes", text: "Photos of a board or page become clean typed notes." },
+  { to: "/cite", group: "Write", icon: Quote, name: "Reference helper", text: "APA, Harvard and IEEE references in seconds." },
+  { to: "/gpa", group: "Plan", icon: Calculator, name: "CGPA calculator", text: "Your CGPA, class of degree and what you need next." },
+  { to: "/write", group: "Write", icon: PenLine, name: "Writing coach", text: "Fix, improve or mark your essays and assignments, like a lecturer would." },
+  { to: "/teach", group: "Learn", icon: GraduationCap, name: "Teach Me", text: "Type any topic. Smith builds a course and teaches every lesson in depth, with reference pictures." },
+  { to: "/tasks", group: "Plan", icon: ListChecks, name: "Assignments", text: "Deadlines in one list, due soon shows on your start screen." },
+  { to: "/timetable", group: "Plan", icon: CalendarDays, name: "Timetable", text: "Your lectures and a morning class reminder." },
+  { to: "/opportunities", group: "Plan", icon: Globe, name: "Opportunities", text: "Scholarships, internships and competitions to apply for." },
+  { to: "/budget", group: "Life", icon: Wallet, name: "Budget", text: "Track spending in naira and see where it goes." },
+  { to: "/languages", group: "Learn", icon: Languages, name: "Languages", text: "Igbo, Yoruba and Hausa phrases and quizzes." },
+  { to: "/focus", group: "Plan", icon: Timer, name: "Focus timer", text: "Timed study rounds with a daily streak." },
+  { to: "/convert", group: "Life", icon: Scale, name: "Unit converter", text: "Length, mass, pressure, energy, temperature and more, offline." },
+  { to: "/calm", group: "Life", icon: Heart, name: "Calm and check-in", text: "Mood check-in, breathing and small resets." },
 ];
 
+const GROUPS = ["Learn", "Write", "Plan", "Life"] as const;
+
 export default function ToolsPage() {
+  const [q, setQ] = useState("");
+  const recent = (() => {
+    try { return (JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as string[]).map((p) => TOOLS.find((t) => t.to === p)).filter((t): t is (typeof TOOLS)[number] => !!t); } catch { return []; }
+  })();
+  const needle = q.trim().toLowerCase();
+  const match = (t: (typeof TOOLS)[number]) => !needle || `${t.name} ${t.text} ${t.group}`.toLowerCase().includes(needle);
+  const row = (t: (typeof TOOLS)[number], key: string) => (
+    <Link key={key} to={t.to} style={{ textDecoration: "none", color: "inherit" }}>
+      <Card>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <t.icon size={22} />
+          <div style={{ minWidth: 0 }}>
+            <strong>{t.name}</strong>
+            <Note>{t.text}</Note>
+          </div>
+        </div>
+      </Card>
+    </Link>
+  );
   return (
     <ToolPage title="All tools">
-      {TOOLS.map((t) => (
-        <Link key={t.to} to={t.to} style={{ textDecoration: "none", color: "inherit" }}>
-          <Card>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <t.icon size={22} />
-              <div style={{ minWidth: 0 }}>
-                <strong>{t.name}</strong>
-                <Note>{t.text}</Note>
-              </div>
-            </div>
-          </Card>
-        </Link>
-      ))}
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tools, e.g. essay, deadline, quiz" aria-label="Search tools" />
+      {!needle && recent.length > 0 && (
+        <>
+          <Note>Recently used</Note>
+          {recent.slice(0, 3).map((t) => row(t, "r" + t.to))}
+        </>
+      )}
+      {GROUPS.map((g) => {
+        const list = TOOLS.filter((t) => t.group === g && match(t));
+        return list.length ? (
+          <div key={g} style={{ display: "contents" }}>
+            <Note>{g}</Note>
+            {list.map((t) => row(t, t.to))}
+          </div>
+        ) : null;
+      })}
+      {needle && !TOOLS.some(match) && <Note>No tool matches that. Try a simpler word.</Note>}
     </ToolPage>
   );
 }

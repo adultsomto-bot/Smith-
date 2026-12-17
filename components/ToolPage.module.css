@@ -29,3 +29,8 @@
 .item { display: flex; align-items: center; gap: 0.5rem; padding: 6px 0; border-top: 1px solid var(--border); min-width: 0; }
 .item:first-of-type { border-top: 0; }
 .mono { font-variant-numeric: tabular-nums; }
+/* Clear keyboard / switch-access focus, and comfortable tap sizes, on every tool. */
+.main :where(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid #0b8bd1; outline-offset: 2px; }
+.main :where(button) { min-height: 38px; }
+.main input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
+@media (prefers-reduced-motion: reduce) { .main * { animation: none !important; transition: none !important; } }

@@ -7,6 +7,7 @@ import { Button } from "./Button";
 const VERSION = "2026-12-16";
 const KEY = "smith.whatsnew";
 const ITEMS: { title: string; text: string; to?: string }[] = [
+  { title: "Every tool upgraded", text: "Budget, references, languages, calm, scan, opportunities, timetable, CGPA, projects, notes, tasks, focus, converter and more all got new features.", to: "/tools" },
   { title: "Writing coach", text: "Paste an essay: fix mistakes, improve it, reword it or get marked out of 100 like a lecturer.", to: "/write" },
   { title: "Teach Me", text: "Type any topic and Smith builds a course, then teaches every lesson in depth with reference pictures from several free sources, examples and practice.", to: "/teach" },
   { title: "Maths shown properly", text: "Formulas now read as clean symbols in chat, voice and PDFs.", to: "/" },
