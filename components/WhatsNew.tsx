@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./Dialog";
+import { ArrowRight, BookOpen, GraduationCap, Image as ImageIcon, LayoutGrid, Lightbulb, PenLine, Sigma, Timer, type LucideIcon } from "lucide-react";
+import { SmithMark } from "./SmithMark";
 import { Button } from "./Button";
+import styles from "./WhatsNew.module.css";
 
 // Bump this id whenever there is something new to announce. It is shown once per person, per device.
-export const WHATSNEW_VERSION = "2026-12-17b";
+export const WHATSNEW_VERSION = "2026-12-17c";
 export const WHATSNEW_KEY = "smith.whatsnew";
 const VERSION = WHATSNEW_VERSION;
 const KEY = WHATSNEW_KEY;
-const ITEMS: { title: string; text: string; how: string; to?: string }[] = [
-  { title: "Pictures in answers", text: "When Smith explains something you can see, like a sensor, an organ or a machine, it can add a real reference photo with a note on what to look at.", how: "Just ask, e.g. \"How does a thermocouple work?\". Tap a picture to open its source." },
-  { title: "Teach Me, now a full tutor", text: "Didn't understand a lesson? Tap Explain simpler, Real-life analogy, More examples, Slower steps or How it's asked in exams. Ask your own question about the lesson and take a 5-question quiz with the reason for every answer.", how: "Open any lesson and scroll down. You can also paste your lecture notes when building a class, and Smith teaches exactly what your lecturer covered.", to: "/teach" },
-  { title: "Teach Me basics", text: "Type any topic and Smith builds a course, then teaches every lesson in depth: what it is first, then examples, pictures and practice.", how: "Open Teach Me, type a topic, pick your level, then tap Build my class. Download any lesson as a PDF.", to: "/teach" },
-  { title: "Writing coach", text: "Fix mistakes, improve, reword, summarise or get your essay marked out of 100.", how: "Paste your text, choose what you want, and tap Go. Tap Use this version to keep the result.", to: "/write" },
-  { title: "Every tool upgraded", text: "Budget, references, languages, calm, scan, opportunities, timetable, CGPA, projects, notes, tasks, focus and the unit converter all got new features.", how: "Open Tools, use the search box, and look under Recently used for your favourites.", to: "/tools" },
-  { title: "Maths shown properly", text: "Formulas now appear as clean symbols in chat, voice and PDFs.", how: "Nothing to do. Ask any maths or physics question." },
-  { title: "Focus timer and Assignments", text: "Timed study rounds with a daily streak, and one list of deadlines that shows on your start screen.", how: "Open Focus to start a round. Add deadlines under Tasks.", to: "/focus" },
+const ITEMS: { icon: LucideIcon; title: string; text: string; how: string; to?: string }[] = [
+  { icon: ImageIcon, title: "Pictures in answers", text: "When Smith explains something you can see, like a sensor, an organ or a machine, it can add a real reference photo with a note on what to look at.", how: "Just ask, e.g. \"How does a thermocouple work?\". Tap a picture to open its source." },
+  { icon: GraduationCap, title: "Teach Me, now a full tutor", text: "Didn't understand a lesson? Tap Explain simpler, Real-life analogy, More examples, Slower steps or How it's asked in exams. Ask your own question about the lesson and take a 5-question quiz with the reason for every answer.", how: "Open any lesson and scroll down. You can also paste your lecture notes when building a class, and Smith teaches exactly what your lecturer covered.", to: "/teach" },
+  { icon: BookOpen, title: "Teach Me basics", text: "Type any topic and Smith builds a course, then teaches every lesson in depth: what it is first, then examples, pictures and practice.", how: "Open Teach Me, type a topic, pick your level, then tap Build my class. Download any lesson as a PDF.", to: "/teach" },
+  { icon: PenLine, title: "Writing coach", text: "Fix mistakes, improve, reword, summarise or get your essay marked out of 100.", how: "Paste your text, choose what you want, and tap Go. Tap Use this version to keep the result.", to: "/write" },
+  { icon: LayoutGrid, title: "Every tool upgraded", text: "Budget, references, languages, calm, scan, opportunities, timetable, CGPA, projects, notes, tasks, focus and the unit converter all got new features.", how: "Open Tools, use the search box, and look under Recently used for your favourites.", to: "/tools" },
+  { icon: Sigma, title: "Maths shown properly", text: "Formulas now appear as clean symbols in chat, voice and PDFs.", how: "Nothing to do. Ask any maths or physics question." },
+  { icon: Timer, title: "Focus timer and Assignments", text: "Timed study rounds with a daily streak, and one list of deadlines that shows on your start screen.", how: "Open Focus to start a round. Add deadlines under Tasks.", to: "/focus" },
 ];
 
 const read = () => {
@@ -50,32 +53,41 @@ export const WhatsNew = ({ ready }: { ready: boolean }) => {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>What's new in Smith</DialogTitle>
-          <DialogDescription>A few things you can try today.</DialogDescription>
-        </DialogHeader>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {ITEMS.map((i) => (
-            <div key={i.title} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <strong>{i.title}</strong>
-              <span style={{ fontSize: "0.88rem", opacity: 0.8 }}>{i.text}</span>
-              <span style={{ fontSize: "0.85rem" }}><strong>How to use: </strong>{i.how}</span>
-              {i.to && (
-                <button
-                  type="button"
-                  style={{ alignSelf: "flex-start", background: "none", border: 0, padding: 0, color: "var(--primary-text)", font: "inherit", fontWeight: 600, cursor: "pointer" }}
-                  onClick={() => {
-                    close();
-                    navigate(i.to!);
-                  }}
-                >
-                  Open
-                </button>
-              )}
+        <DialogHeader className={styles.head}>
+          <div className={styles.hero}>
+            <SmithMark size={44} />
+            <div>
+              <DialogTitle className={styles.heroTitle}>What's new in Smith</DialogTitle>
+              <DialogDescription className={styles.heroSub}>{ITEMS.length} things you can try today</DialogDescription>
             </div>
-          ))}
+          </div>
+        </DialogHeader>
+        <ul className={styles.list}>
+          {ITEMS.map((i, n) => {
+            const Icon = i.icon;
+            return (
+              <li key={i.title} className={styles.card} style={{ animationDelay: `${n * 60}ms`, ["--hue" as string]: `${190 + n * 13}` }}>
+                <span className={styles.tile}><Icon size={20} /></span>
+                <div className={styles.body}>
+                  <div className={styles.titleRow}>
+                    <strong className={styles.title}>{i.title}</strong>
+                    {n < 2 && <span className={styles.badge}>New</span>}
+                  </div>
+                  <p className={styles.text}>{i.text}</p>
+                  <p className={styles.how}><Lightbulb size={15} /><span><b>How to use:</b> {i.how}</span></p>
+                  {i.to && (
+                    <button type="button" className={styles.open} onClick={() => { close(); navigate(i.to!); }}>
+                      Try it now <ArrowRight size={15} />
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className={styles.foot}>
+          <Button shape="pill" size="lg" onClick={close} style={{ width: "100%" }}>Got it, let's go</Button>
         </div>
-        <Button onClick={close}>Got it</Button>
       </DialogContent>
     </Dialog>
   );
