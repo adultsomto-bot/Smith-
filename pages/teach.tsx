@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ToolPage } from "../components/ToolPage";
 import { Bar, Btn, Card, Chip, Chips, Grow, Item, Note, Row } from "../components/ToolUi";
+import { CourseReview } from "../components/CourseReview";
 import { LessonTutor } from "../components/LessonTutor";
 import { MarkdownContent } from "../components/MarkdownContent";
 import { askSmith } from "../helpers/handoff";
@@ -151,6 +152,7 @@ function TeachMe() {
   if (course) {
     const n = nextLesson(course);
     return (
+      <>
       <Card title={course.title}>
         <Row><Btn onClick={() => { setOpenId(null); setError(""); }}>← My courses</Btn><Btn onClick={() => remove(course.id)}>Delete</Btn></Row>
         <Note>{course.summary}</Note>
@@ -170,6 +172,8 @@ function TeachMe() {
           </Item>
         ))}
       </Card>
+      <CourseReview course={course} update={(fn) => patch(course.id, fn)} />
+      </>
     );
   }
 

@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import { db } from "../helpers/db";
 import { getServerUserSession, AccountSuspendedError } from "../helpers/getServerUserSession";
 import { getAppSettings } from "../helpers/appSettings";
-import { ClassError, answerQuestion, explainLesson, makeLesson, makeOutline, makeQuiz } from "../helpers/masterclass";
+import { ClassError, answerQuestion, explainLesson, makeExam, makeLesson, makeOutline, makeQuiz, makeRevision } from "../helpers/masterclass";
 import { schema } from "./masterclass_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -34,7 +34,7 @@ export async function handle(request: Request) {
   if (user.role !== "admin" && settings.maintenanceMode) return json({ message: settings.maintenanceMessage }, 503);
 
   await ensure();
-  const tutor = input.op === "explain" || input.op === "ask" || input.op === "quiz";
+  const tutor = input.op === "explain" || input.op === "ask" || input.op === "quiz" || input.op === "revision" || input.op === "exam";
   const kind = tutor ? "tutor" : "teach";
   const cap = tutor ? TUTOR : DAILY;
   if (user.role !== "admin") {
@@ -50,6 +50,8 @@ export async function handle(request: Request) {
     else if (input.op === "lesson") result = await makeLesson(input.topic, input.level, input.language, input.outline, Math.min(input.index, input.outline.length - 1), input.notes);
     else if (input.op === "explain") result = await explainLesson(input.topic, input.level, input.language, input.lessonTitle, input.lesson, input.mode);
     else if (input.op === "ask") result = await answerQuestion(input.topic, input.level, input.language, input.lessonTitle, input.lesson, input.question);
+    else if (input.op === "revision") result = await makeRevision(input.topic, input.level, input.language, input.lessons);
+    else if (input.op === "exam") result = await makeExam(input.topic, input.level, input.language, input.lessons, input.weak);
     else result = await makeQuiz(input.topic, input.level, input.language, input.lessonTitle, input.lesson, input.weak);
     await sql`insert into masterclass_calls (user_id, kind) values (${user.id}, ${kind})`.execute(db);
     return json(result);

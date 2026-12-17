@@ -7,13 +7,14 @@ import { Button } from "./Button";
 import styles from "./WhatsNew.module.css";
 
 // Bump this id whenever there is something new to announce. It is shown once per person, per device.
-export const WHATSNEW_VERSION = "2026-12-18";
+export const WHATSNEW_VERSION = "2026-12-18b";
 export const WHATSNEW_KEY = "smith.whatsnew";
 const VERSION = WHATSNEW_VERSION;
 const KEY = WHATSNEW_KEY;
 const ITEMS: { icon: LucideIcon; title: string; text: string; how: string; to?: string }[] = [
   { icon: ImageIcon, title: "Pictures beside the text", text: "When seeing the real thing helps, like a sensor or a body part, Smith shows small photos beside each item, up to 8 in one answer. Every photo is checked first, so you get no photo rather than a wrong one.", how: "Just ask, e.g. \"What are the types of sensors?\". Tap a photo to open its source." },
   { icon: Activity, title: "Flow diagrams", text: "Smith can draw a process as clear step-by-step cards with arrows, like how a sensor turns heat into a signal.", how: "Ask how something works, e.g. \"How does a sensor work?\"." },
+  { icon: BookOpen, title: "Revision sheet and final exam", text: "After studying a course in Teach Me, Smith builds a one-page revision sheet from all your lessons and sets a final exam with the reason for every answer.", how: "Open a course in Teach Me and scroll to Revise the whole course. Download the sheet as a PDF.", to: "/teach" },
   { icon: GraduationCap, title: "Teach Me, now a full tutor", text: "Didn't understand a lesson? Tap Explain simpler, Real-life analogy, More examples, Slower steps or How it's asked in exams. Ask your own question about the lesson and take a 5-question quiz with the reason for every answer.", how: "Open any lesson and scroll down. You can also paste your lecture notes when building a class, and Smith teaches exactly what your lecturer covered.", to: "/teach" },
   { icon: BookOpen, title: "Teach Me basics", text: "Type any topic and Smith builds a course, then teaches every lesson in depth: what it is first, then examples, pictures and practice.", how: "Open Teach Me, type a topic, pick your level, then tap Build my class. Download any lesson as a PDF.", to: "/teach" },
   { icon: PenLine, title: "Writing coach", text: "Fix mistakes, improve, reword, summarise or get your essay marked out of 100.", how: "Paste your text, choose what you want, and tap Go. Tap Use this version to keep the result.", to: "/write" },

@@ -27,6 +27,8 @@ export const schema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("explain"), ...base, lessonTitle: z.string().max(120), lesson: z.string().max(14000), mode: z.enum(MODES) }),
   z.object({ op: z.literal("ask"), ...base, lessonTitle: z.string().max(120), lesson: z.string().max(14000), question: z.string().trim().min(2, "Type your question first.").max(600) }),
+  z.object({ op: z.literal("revision"), ...base, lessons: z.array(z.object({ title: z.string().max(120), text: z.string().max(1800) })).min(1).max(12) }),
+  z.object({ op: z.literal("exam"), ...base, lessons: z.array(z.object({ title: z.string().max(120), text: z.string().max(1800) })).min(1).max(12), weak: z.string().max(400).optional() }),
   z.object({ op: z.literal("quiz"), ...base, lessonTitle: z.string().max(120), lesson: z.string().max(14000), weak: z.string().max(400).optional() }),
 ]);
 export type Input = z.input<typeof schema>;
@@ -46,3 +48,5 @@ export const postLesson = (b: Omit<Extract<Input, { op: "lesson" }>, "op">) => c
 export const postExplain = (b: Omit<Extract<Input, { op: "explain" }>, "op">) => call<{ markdown: string }>({ op: "explain", ...b });
 export const postAsk = (b: Omit<Extract<Input, { op: "ask" }>, "op">) => call<{ markdown: string }>({ op: "ask", ...b });
 export const postQuiz = (b: Omit<Extract<Input, { op: "quiz" }>, "op">) => call<{ questions: QuizQ[] }>({ op: "quiz", ...b });
+export const postRevision = (b: Omit<Extract<Input, { op: "revision" }>, "op">) => call<{ markdown: string }>({ op: "revision", ...b });
+export const postExam = (b: Omit<Extract<Input, { op: "exam" }>, "op">) => call<{ questions: QuizQ[] }>({ op: "exam", ...b });

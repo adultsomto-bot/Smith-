@@ -124,12 +124,12 @@ export async function answerQuestion(topic: string, level: Level, language: stri
 }
 
 export type QuizQ = { q: string; options: string[]; answer: number; why: string };
-export function cleanQuiz(raw: unknown): QuizQ[] {
+export function cleanQuiz(raw: unknown, max = 6): QuizQ[] {
   const arr = Array.isArray((raw as any)?.questions) ? (raw as any).questions : Array.isArray(raw) ? (raw as any[]) : [];
   return arr
     .map((x: any) => ({ q: clip(x?.q, 300), options: (Array.isArray(x?.options) ? x.options : []).map((o: unknown) => clip(o, 160)).filter(Boolean).slice(0, 4), answer: Number(x?.answer), why: clip(x?.why, 400) }))
     .filter((x: QuizQ) => x.q && x.options.length === 4 && Number.isInteger(x.answer) && x.answer >= 0 && x.answer < 4)
-    .slice(0, 6);
+    .slice(0, max);
 }
 
 export async function makeQuiz(topic: string, level: Level, language: string, lessonTitle: string, lesson: string, weak?: string): Promise<{ questions: QuizQ[] }> {
@@ -142,5 +142,30 @@ export async function makeQuiz(topic: string, level: Level, language: string, le
   try { parsed = JSON.parse(text.replace(/^```(?:json)?|```$/g, "").trim()); } catch { throw new ClassError("Smith couldn't write the quiz. Try again."); }
   const questions = cleanQuiz(parsed);
   if (questions.length < 3) throw new ClassError("Smith couldn't write the quiz. Try again.");
+  return { questions };
+}
+
+const lessonDigest = (lessons: { title: string; text: string }[]) => lessons.map((l, i) => `LESSON ${i + 1}: ${l.title}\n${l.text}`).join("\n\n");
+
+export async function makeRevision(topic: string, level: Level, language: string, lessons: { title: string; text: string }[]): Promise<{ markdown: string }> {
+  const text = await ask(
+    `You are Smith, a teacher who writes the one-page revision sheet students photograph the night before an exam. ${RULES}`,
+    `Course: "${topic}" for ${LEVEL_TEXT[level]}.${langLine(language)}\nThe lessons taught:\n"""${lessonDigest(lessons).slice(0, 20000)}"""\n\nWrite a revision sheet: a heading per lesson, under each the key definitions, the formulas or rules (written as plain text), the 3 to 5 facts most likely to be examined, and one common mistake. Then a final section "Quick self-test" with 5 short questions and their answers. Be compact: bullets, no long paragraphs, under 900 words total.`,
+    { tokens: 5000, timeout: 70_000 },
+  );
+  return { markdown: cleanMath(text) };
+}
+
+export async function makeExam(topic: string, level: Level, language: string, lessons: { title: string; text: string }[], weak?: string): Promise<{ questions: QuizQ[] }> {
+  const n = Math.min(15, Math.max(8, lessons.length * 2));
+  const text = await ask(
+    `You are Smith, an examiner who writes fair, clear multiple-choice exam questions that test understanding, not memorised words. ${RULES}`,
+    `Course: "${topic}" for ${LEVEL_TEXT[level]}.${langLine(language)}\nThe lessons taught:\n"""${lessonDigest(lessons).slice(0, 20000)}"""\n${weak ? `The student previously got these wrong, so include questions on them: ${weak}\n` : ""}\nWrite ${n} multiple-choice questions that cover ALL the lessons evenly, easy to hard, mixing definitions, understanding, and calculations or applications where the topic allows. Exactly 4 options each, only one correct, plausible wrong options based on common mistakes, and vary the position of the correct one. Return JSON: {"questions":[{"q":"...","options":["...","...","...","..."],"answer":0-3 index of the correct option,"why":"one or two sentences on why it is correct"}]}. Re-check that every marked answer is really correct.`,
+    { json: true, tokens: 7000, timeout: 70_000 },
+  );
+  let parsed: unknown;
+  try { parsed = JSON.parse(text.replace(/^```(?:json)?|```$/g, "").trim()); } catch { throw new ClassError("Smith couldn't write the exam. Try again."); }
+  const questions = cleanQuiz(parsed, 15);
+  if (questions.length < 5) throw new ClassError("Smith couldn't write the exam. Try again.");
   return { questions };
 }
