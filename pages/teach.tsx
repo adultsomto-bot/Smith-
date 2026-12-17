@@ -31,7 +31,7 @@ function Figure({ fig }: { fig: Fig }) {
       <a href={fig.page} target="_blank" rel="noopener noreferrer">
         <img src={fig.url} alt={fig.caption || fig.term} loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} style={{ width: "100%", maxHeight: 360, objectFit: "contain", borderRadius: 8, display: "block", background: "#fff" }} />
       </a>
-      {fig.caption && <figcaption style={{ marginTop: 8, fontSize: 14 }}><strong>Look at: </strong>{fig.caption}</figcaption>}
+      <figcaption style={{ marginTop: 8, fontSize: 14 }}><strong>{fig.term}</strong></figcaption>
       <div style={{ marginTop: 4, fontSize: 11.5, opacity: 0.65 }}>{fig.credit}</div>
     </figure>
   );

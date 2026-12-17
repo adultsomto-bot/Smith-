@@ -2,12 +2,12 @@
 // a picture: Wikimedia Commons, Wikipedia article images, Openverse (open-licensed photos), NASA (space), and, if the owner has added
 // free keys, Pixabay and Pexels. Every result is checked to really be about the thing asked for.
 import { getEnv } from "./env";
-export type Figure = { url: string; page: string; credit: string; caption: string; term: string };
+export type Figure = { url: string; page: string; credit: string; caption: string; term: string; label?: string };
 
 const UA = "SmithAI/1.0 (student learning assistant; https://smith.adultsomto.workers.dev)";
 const GENERIC = new Set(["block", "diagram", "system", "systems", "example", "examples", "concept", "process", "working", "work", "structure", "model", "basic", "general", "human", "people", "person", "chart", "graph", "figure", "schematic", "illustration", "labeled", "labelled", "parts", "part", "use", "used", "using", "types", "type", "simple", "overview"]);
 const STOP = new Set(["the", "a", "an", "of", "and", "or", "in", "on", "for", "with", "to", "diagram", "photo", "picture", "image", "type", "types", "basic", "simple"]);
-const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w));
+const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => (w.length > 2 || /\d/.test(w)) && !STOP.has(w));
 const stem = (w: string) => w.replace(/(ing|es|s)$/, "");
 const strip = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/\s+/g, " ").trim();
 
@@ -42,7 +42,7 @@ async function fromCommons(q: string, caption: string): Promise<Figure | null> {
     const lic = strip(ii.extmetadata?.LicenseShortName?.value).slice(0, 30);
     return {
       url: ii.thumburl!, page: ii.descriptionurl ?? `https://commons.wikimedia.org/wiki/${encodeURIComponent(best.page.title)}`,
-      credit: [artist, lic, "Wikimedia Commons"].filter(Boolean).join(" · "), caption: caption.slice(0, 240), term: q,
+      credit: [artist, lic, "Wikimedia Commons"].filter(Boolean).join(" · "), caption: caption.slice(0, 240), term: q, label: best.page.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "").replace(/_/g, " ").slice(0, 90),
     };
   } catch (err) {
     console.error("image search failed", q, err);
@@ -61,10 +61,13 @@ const getJson = async (url: string, headers: Record<string, string> = {}): Promi
 };
 // True only when the text really is about the searched thing: most of its specific words must appear.
 // Generic words ("diagram", "system", "human") never count, so "block diagram" cannot match any block diagram.
+// Numbers in a name (Smart 8 vs Smart 10, HC-SR04, 2N2222) must match exactly.
+const numsOk = (q: string, hay: string[]) => words(q).filter((w) => /\d/.test(w)).every((n) => hay.includes(n));
 export const about = (q: string, text: string) => {
   const sig = words(q).filter((w) => !GENERIC.has(w)).map(stem);
   if (sig.length === 0) return false;
   const hay = words(text).map(stem);
+  if (!numsOk(q, hay)) return false;
   const hits = sig.filter((w) => hay.includes(w)).length;
   return sig.length === 1 ? hits === 1 : hits >= Math.max(2, Math.ceil(sig.length * 0.6));
 };
@@ -75,7 +78,7 @@ export const titleWithin = (q: string, title: string) => {
   const have = new Set(words(q).map(stem));
   // The article must also be about the term's main subject (its first specific word), so a broad title like "Color" never stands in for "resistor color code".
   const first = words(q).filter((w) => !GENERIC.has(w)).map(stem)[0];
-  return t.length > 0 && t.every((w) => have.has(w)) && (!first || t.includes(first));
+  return t.length > 0 && t.every((w) => have.has(w)) && (!first || t.includes(first)) && numsOk(q, t);
 };
 const BAD = /\b(logo|icon|flag|stamp|map of|coat of arms)\b/i;
 
@@ -87,7 +90,7 @@ async function fromWikipedia(q: string, caption: string): Promise<Figure | null>
   for (const p of pages) {
     const th = p.thumbnail;
     if (!th?.source || (th.width ?? 0) < 250 || BAD.test(th.source) || !(titleWithin(q, p.title) || about(q, p.title))) continue;
-    return { url: th.source, page: p.fullurl ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title)}`, credit: `Wikipedia: ${p.title}`, caption: caption.slice(0, 240), term: q };
+    return { url: th.source, page: p.fullurl ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title)}`, credit: `Wikipedia: ${p.title}`, caption: caption.slice(0, 240), term: q, label: String(p.title).slice(0, 90) };
   }
   return null;
 }
@@ -99,7 +102,7 @@ async function fromOpenverse(q: string, caption: string): Promise<Figure | null>
     const url = String(r.thumbnail ?? r.url ?? "");
     if (!/^https:\/\//.test(url) || (r.width ?? 0) < 300 || BAD.test(String(r.title)) || !about(q, `${r.title ?? ""} ${(r.tags ?? []).map((t: any) => t.name).join(" ")}`)) continue;
     const lic = r.license ? `CC ${String(r.license).toUpperCase()}${r.license_version ? " " + r.license_version : ""}` : "";
-    return { url, page: String(r.foreign_landing_url ?? r.url ?? url), credit: [strip(r.creator).slice(0, 50), lic, r.source ? String(r.source) : "Openverse"].filter(Boolean).join(" · "), caption: caption.slice(0, 240), term: q };
+    return { url, page: String(r.foreign_landing_url ?? r.url ?? url), credit: [strip(r.creator).slice(0, 50), lic, r.source ? String(r.source) : "Openverse"].filter(Boolean).join(" · "), caption: caption.slice(0, 240), term: q, label: strip(r.title).slice(0, 90) || undefined };
   }
   return null;
 }
@@ -140,22 +143,63 @@ async function fromPexels(q: string, caption: string): Promise<Figure | null> {
 
 const SOURCES = [fromCommons, fromWikipedia, fromOpenverse, fromNasa, fromPixabay, fromPexels];
 
-/** Tries the full search term, then shorter versions of it, across every source (in priority order, looked up together). */
-export async function findImage(term: string, caption: string): Promise<Figure | null> {
+const VERIFY_MODELS = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
+
+/** Asks Gemini to LOOK at the picture and say whether it really shows the thing. Any failure counts as "no", because a wrong picture is worse than none. */
+export async function verifyImage(url: string, term: string): Promise<boolean> {
+  const keys = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].map((n) => (getEnv(n) ?? "").trim()).filter(Boolean);
+  if (keys.length === 0) return false;
+  try {
+    const img = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(8000) });
+    const mime = (img.headers.get("content-type") ?? "").split(";")[0];
+    if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(mime)) return false;
+    const buf = new Uint8Array(await img.arrayBuffer());
+    if (buf.length > 1_500_000 || buf.length < 500) return false;
+    let bin = "";
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    const data = btoa(bin);
+    const prompt = `A student is learning about: "${term}". Does this picture clearly show exactly that thing, as a good reference photo or diagram to learn from? If a specific model, version or number is named, it must be that one. Answer NO if it shows something else, something only related, a different model, a group or people photo, a shop display, a logo, a map, a screenshot, or an unclear scene. Reply with one word: YES or NO.`;
+    const key = keys[Math.floor(Math.random() * keys.length)];
+    for (const model of VERIFY_MODELS) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        signal: AbortSignal.timeout(12_000),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data } }, { text: prompt }] }], generationConfig: { maxOutputTokens: 8, temperature: 0 } }),
+      });
+      if (!res.ok) continue;
+      const j: any = await res.json();
+      const t = String(j?.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim().toUpperCase();
+      if (t) return t.startsWith("YES");
+    }
+  } catch (err) {
+    console.error("image check failed", err);
+  }
+  return false;
+}
+
+/**
+ * Finds a picture for a term across every source (in priority order), then, when verify is on, lets Gemini look at the best
+ * candidates and keeps only one it confirms. Returns null rather than a doubtful picture.
+ */
+export async function findImage(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean } = {}): Promise<Figure | null> {
   const q = term.replace(/[^\p{L}\p{N} \-.]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   if (q.length < 3) return null;
   // Only the full term, and, for long terms, the same term without its last word. Never loose single words.
   const w = q.split(" ");
-  const variants = [q, w.length >= 5 ? w.slice(0, -1).join(" ") : ""].filter((v) => v.length >= 3);
+  const variants = [q, !opts.oneSearch && w.length >= 5 ? w.slice(0, -1).join(" ") : ""].filter((v) => v.length >= 3);
   const work = (async () => {
     for (const v of variants) {
       const results = await Promise.all(SOURCES.map((src) => src(v, caption).catch(() => null)));
-      const hit = results.find(Boolean);
-      if (hit) return hit;
+      const hits = results.filter((x): x is Figure => !!x);
+      if (hits.length === 0) continue;
+      if (!opts.verify) return hits[0];
+      for (const h of hits.slice(0, opts.candidates ?? 2)) if (await verifyImage(h.url, q)) return h;
+      return null;
     }
     return null;
   })();
-  return Promise.race([work, new Promise<null>((r) => setTimeout(() => r(null), 14_000))]);
+  return Promise.race([work, new Promise<null>((r) => setTimeout(() => r(null), 25_000))]);
 }
 
 /** Swaps every [[IMAGE: term | caption]] in a lesson for a [[FIG:n]] marker and looks the pictures up. Missing pictures simply vanish. */
@@ -166,7 +210,7 @@ export async function attachFigures(md: string): Promise<{ markdown: string; fig
     found.push({ term, caption: cap ?? "" });
     return `\n\n[[FIG:${found.length - 1}]]\n\n`;
   });
-  const results = await Promise.all(found.map((f) => findImage(f.term, f.caption)));
+  const results = await Promise.all(found.map((f) => findImage(f.term, f.caption, { verify: true, candidates: 1, oneSearch: true })));
   const figs: Figure[] = [];
   const map = new Map<number, number>();
   results.forEach((r, i) => { if (r) { map.set(i, figs.length); figs.push(r); } });

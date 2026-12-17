@@ -4,7 +4,7 @@ import { postFigure, type FigureResult } from "../endpoints/figure_POST.schema";
 type Fig = NonNullable<FigureResult["figure"]>;
 const mem = new Map<string, Fig | null>();
 const pending = new Map<string, Promise<Fig | null>>();
-const KEY = "smith.figcache";
+const KEY = "smith.figcache2";
 
 function load(): Record<string, Fig | null> {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; }
@@ -29,7 +29,7 @@ function fetchFig(term: string, caption: string): Promise<Fig | null> {
   let p = pending.get(k);
   if (!p) {
     p = postFigure({ term, caption }).then((r) => {
-      const f = r.figure ? { ...r.figure, caption } : null;
+      const f = r.figure ?? null;
       if (f) { mem.set(k, f); save(k, f); }
       pending.delete(k);
       return f;
@@ -39,22 +39,29 @@ function fetchFig(term: string, caption: string): Promise<Fig | null> {
   return p;
 }
 
-/** A reference picture inside a chat answer. Shows nothing while loading or if no good match exists. */
-export function ChatFigure({ term, caption }: { term: string; caption: string }) {
-  const [fig, setFig] = useState<Fig | null>(mem.get(term.toLowerCase()) ?? null);
+/** A reference picture inside a chat answer. Only shown after the picture has been checked. If none is found, says so and offers a search. */
+export function ChatFigure({ term }: { term: string; caption?: string }) {
+  const [fig, setFig] = useState<Fig | null | undefined>(mem.has(term.toLowerCase()) ? mem.get(term.toLowerCase()) : undefined);
   const [ok, setOk] = useState(true);
   useEffect(() => {
     let live = true;
-    fetchFig(term, caption).then((f) => live && setFig(f));
+    fetchFig(term, "").then((f) => live && setFig(f));
     return () => { live = false; };
-  }, [term, caption]);
-  if (!fig || !ok) return null;
+  }, [term]);
+  if (fig === undefined) return <p style={{ margin: "8px 0", fontSize: 13, opacity: 0.6 }}>Finding a picture of {term}…</p>;
+  if (!fig || !ok)
+    return (
+      <p style={{ margin: "8px 0", fontSize: 13.5, opacity: 0.8 }}>
+        No reliable picture of “{term}” found.{" "}
+        <a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(term)}`} target="_blank" rel="noopener noreferrer">Search images</a>
+      </p>
+    );
   return (
     <figure style={{ margin: "12px 0", padding: 8, borderRadius: 12, border: "1px solid rgba(127,127,127,.25)", background: "rgba(127,127,127,.06)" }}>
       <a href={fig.page} target="_blank" rel="noopener noreferrer">
-        <img src={fig.url} alt={caption || term} loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} style={{ width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 8, display: "block", background: "#fff" }} />
+        <img src={fig.url} alt={term} loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} style={{ width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 8, display: "block", background: "#fff" }} />
       </a>
-      {caption && <figcaption style={{ marginTop: 8, fontSize: 14 }}><strong>Look at: </strong>{caption}</figcaption>}
+      <figcaption style={{ marginTop: 8, fontSize: 14 }}><strong>{term}</strong></figcaption>
       <div style={{ marginTop: 4, fontSize: 11.5, opacity: 0.65 }}>{fig.credit}</div>
     </figure>
   );

@@ -65,7 +65,7 @@ export const MarkdownContent = memo(({ content, className }: MarkdownContentProp
     <div className={`${styles.prose} ${className ?? ""}`}>
       {parts.map((p, i) =>
         "term" in p ? (
-          <ChatFigure key={i} term={p.term} caption={p.caption} />
+          <ChatFigure key={i} term={p.term} />
         ) : p.md.trim() || parts.length === 1 ? (
           <ReactMarkdown key={i} remarkPlugins={remarkPlugins} components={components as any}>
             {p.md}
