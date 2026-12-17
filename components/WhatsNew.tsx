@@ -4,11 +4,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "./Button";
 
 // Bump this id whenever there is something new to announce. It is shown once per person, per device.
-const VERSION = "2026-12-17";
+const VERSION = "2026-12-17b";
 const KEY = "smith.whatsnew";
 const ITEMS: { title: string; text: string; how: string; to?: string }[] = [
   { title: "Pictures in answers", text: "When Smith explains something you can see, like a sensor, an organ or a machine, it can add a real reference photo with a note on what to look at.", how: "Just ask, e.g. \"How does a thermocouple work?\". Tap a picture to open its source." },
-  { title: "Teach Me", text: "Type any topic and Smith builds a course, then teaches every lesson in depth: what it is first, then examples, pictures and practice.", how: "Open Teach Me, type a topic, pick your level, then tap Start. Download any lesson as a PDF.", to: "/teach" },
+  { title: "Teach Me, now a full tutor", text: "Didn't understand a lesson? Tap Explain simpler, Real-life analogy, More examples, Slower steps or How it's asked in exams. Ask your own question about the lesson and take a 5-question quiz with the reason for every answer.", how: "Open any lesson and scroll down. You can also paste your lecture notes when building a class, and Smith teaches exactly what your lecturer covered.", to: "/teach" },
+  { title: "Teach Me basics", text: "Type any topic and Smith builds a course, then teaches every lesson in depth: what it is first, then examples, pictures and practice.", how: "Open Teach Me, type a topic, pick your level, then tap Build my class. Download any lesson as a PDF.", to: "/teach" },
   { title: "Writing coach", text: "Fix mistakes, improve, reword, summarise or get your essay marked out of 100.", how: "Paste your text, choose what you want, and tap Go. Tap Use this version to keep the result.", to: "/write" },
   { title: "Every tool upgraded", text: "Budget, references, languages, calm, scan, opportunities, timetable, CGPA, projects, notes, tasks, focus and the unit converter all got new features.", how: "Open Tools, use the search box, and look under Recently used for your favourites.", to: "/tools" },
   { title: "Maths shown properly", text: "Formulas now appear as clean symbols in chat, voice and PDFs.", how: "Nothing to do. Ask any maths or physics question." },

@@ -3,11 +3,12 @@ import { sql } from "kysely";
 import { db } from "../helpers/db";
 import { getServerUserSession, AccountSuspendedError } from "../helpers/getServerUserSession";
 import { getAppSettings } from "../helpers/appSettings";
-import { ClassError, makeLesson, makeOutline } from "../helpers/masterclass";
+import { ClassError, answerQuestion, explainLesson, makeLesson, makeOutline, makeQuiz } from "../helpers/masterclass";
 import { schema } from "./masterclass_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-const DAILY = 40; // lessons and outlines per person per day, to keep the free AI quota fair
+const DAILY = 40;
+const TUTOR = 80; // explanations, questions and quizzes per person per day // lessons and outlines per person per day, to keep the free AI quota fair
 let ready = false;
 async function ensure() {
   if (ready) return;
@@ -33,18 +34,24 @@ export async function handle(request: Request) {
   if (user.role !== "admin" && settings.maintenanceMode) return json({ message: settings.maintenanceMessage }, 503);
 
   await ensure();
+  const tutor = input.op === "explain" || input.op === "ask" || input.op === "quiz";
+  const kind = tutor ? "tutor" : "teach";
+  const cap = tutor ? TUTOR : DAILY;
   if (user.role !== "admin") {
     const used = await sql<{ n: number }>`
       select count(*)::int as n from masterclass_calls
-      where user_id = ${user.id} and kind = 'teach' and created_at >= (date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos')`.execute(db);
-    if ((used.rows[0]?.n ?? 0) >= DAILY) return json({ message: `You've used today's ${DAILY} Teach Me lessons. Re-read the ones you saved, or come back tomorrow.` }, 429);
+      where user_id = ${user.id} and kind = ${kind} and created_at >= (date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos')`.execute(db);
+    if ((used.rows[0]?.n ?? 0) >= cap) return json({ message: tutor ? `You've used today's ${TUTOR} extra explanations, questions and quizzes. Come back tomorrow.` : `You've used today's ${DAILY} Teach Me lessons. Re-read the ones you saved, or come back tomorrow.` }, 429);
   }
 
   try {
-    const result = input.op === "outline"
-      ? await makeOutline(input.topic, input.level, input.language, input.depth)
-      : await makeLesson(input.topic, input.level, input.language, input.outline, Math.min(input.index, input.outline.length - 1));
-    await sql`insert into masterclass_calls (user_id) values (${user.id})`.execute(db);
+    let result: unknown;
+    if (input.op === "outline") result = await makeOutline(input.topic, input.level, input.language, input.depth, input.notes);
+    else if (input.op === "lesson") result = await makeLesson(input.topic, input.level, input.language, input.outline, Math.min(input.index, input.outline.length - 1), input.notes);
+    else if (input.op === "explain") result = await explainLesson(input.topic, input.level, input.language, input.lessonTitle, input.lesson, input.mode);
+    else if (input.op === "ask") result = await answerQuestion(input.topic, input.level, input.language, input.lessonTitle, input.lesson, input.question);
+    else result = await makeQuiz(input.topic, input.level, input.language, input.lessonTitle, input.lesson, input.weak);
+    await sql`insert into masterclass_calls (user_id, kind) values (${user.id}, ${kind})`.execute(db);
     return json(result);
   } catch (err) {
     if (err instanceof ClassError) return json({ message: err.message }, 503);

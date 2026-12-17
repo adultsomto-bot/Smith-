@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ToolPage } from "../components/ToolPage";
 import { Bar, Btn, Card, Chip, Chips, Grow, Item, Note, Row } from "../components/ToolUi";
+import { LessonTutor } from "../components/LessonTutor";
 import { MarkdownContent } from "../components/MarkdownContent";
 import { askSmith } from "../helpers/handoff";
 import { useLocalState } from "../helpers/useLocalState";
@@ -57,6 +58,7 @@ function TeachMe() {
   const [level, setLevel] = useState<(typeof LEVELS)[number]>("school");
   const [depth, setDepth] = useState<"quick" | "full">("full");
   const [language, setLanguage] = useState<(typeof LANGS)[number]>("auto");
+  const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -68,11 +70,12 @@ function TeachMe() {
     setBusy("Smith is planning your course…");
     setError("");
     try {
-      const o = await postOutline({ topic: topic.trim(), level, language, depth });
-      const c: Course = { id: Math.random().toString(36).slice(2, 10), topic: topic.trim(), level, language, title: o.title, summary: o.summary, lessons: o.lessons, createdAt: Date.now() };
+      const o = await postOutline({ topic: topic.trim(), level, language, depth, notes: notes.trim() || undefined });
+      const c: Course = { id: Math.random().toString(36).slice(2, 10), topic: topic.trim(), level, language, title: o.title, summary: o.summary, lessons: o.lessons, createdAt: Date.now(), notes: notes.trim() || undefined };
       setCourses((p) => [c, ...p].slice(0, 8));
       setOpenId(c.id);
       setTopic("");
+      setNotes("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't build the course.");
     } finally {
@@ -87,7 +90,7 @@ function TeachMe() {
     if (c.lessons[i].md || busy) return;
     setBusy(`Smith is writing lesson ${i + 1}…`);
     try {
-      const { markdown, figs } = await postLesson({ topic: c.topic, level: c.level as (typeof LEVELS)[number], language: c.language as (typeof LANGS)[number], outline: c.lessons.map((l) => l.title), index: i });
+      const { markdown, figs } = await postLesson({ topic: c.topic, level: c.level as (typeof LEVELS)[number], language: c.language as (typeof LANGS)[number], outline: c.lessons.map((l) => l.title), index: i, notes: c.notes });
       patch(c.id, (x) => ({ ...x, lessons: x.lessons.map((l, k) => (k === i ? { ...l, md: markdown, figs } : l)) }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't write the lesson.");
@@ -122,6 +125,7 @@ function TeachMe() {
           )}
           {l.md && <LessonBody md={l.md} figs={l.figs ?? []} />}
         </Card>
+        {l.md && <LessonTutor course={course} lesson={l} index={lessonIdx} update={(fn) => patch(course.id, (x) => ({ ...x, lessons: x.lessons.map((y, k) => (k === lessonIdx ? fn(y) : y)) }))} />}
         {l.md && (
           <Card>
             <Btn primary onClick={() => {
@@ -137,7 +141,6 @@ function TeachMe() {
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 4000);
             }}>Download PDF</Btn>
-            <Btn onClick={() => askSmith(`Quiz me on "${l.title}" from my "${course.topic}" course. Ask one question at a time, wait for my answer, then correct me and explain. Start easy and get harder. Do 6 questions.`, navigate)}>Quiz me on this</Btn>
           </Card>
         )}
       </>
@@ -160,7 +163,7 @@ function TeachMe() {
             <Row>
               <Grow>
                 <strong>{l.done ? "✓ " : ""}{i + 1}. {l.title}</strong>
-                <div style={{ fontSize: 12.5, opacity: 0.75 }}>{l.goal}{l.md ? " · saved" : ""}</div>
+                <div style={{ fontSize: 12.5, opacity: 0.75 }}>{l.goal}{l.md ? " · saved" : ""}{l.best !== undefined ? ` · quiz ${l.best}%` : ""}</div>
               </Grow>
               <Btn disabled={!!busy} onClick={() => void openLesson(course, i)}>{l.md ? "Read" : "Open"}</Btn>
             </Row>
@@ -177,6 +180,7 @@ function TeachMe() {
         <Note>Type any topic, from any subject. Smith plans a course, then teaches each lesson in depth with real reference pictures, worked examples, common mistakes and practice questions.</Note>
         <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. Integration by parts, Photosynthesis, Contract law…" maxLength={200} aria-label="Topic" style={field} onKeyDown={(e) => e.key === "Enter" && void build()} />
         <Chips>{IDEAS.map((t) => <Chip key={t} onClick={() => setTopic(t)}>{t}</Chip>)}</Chips>
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value.slice(0, 6000))} rows={4} placeholder="Optional: paste your lecture notes or slide text here, and Smith will teach exactly what your lecturer covered, but much clearer." aria-label="Your class notes" style={{ ...field, resize: "vertical", lineHeight: 1.5 }} />
         <Note>Your level</Note>
         <Chips>{LEVELS.map((l) => <Chip key={l} on={level === l} onClick={() => setLevel(l)}>{LEVEL_NAMES[l]}</Chip>)}</Chips>
         <Chips>
