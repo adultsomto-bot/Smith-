@@ -54,12 +54,7 @@ export function ChatFigure({ term }: { term: string; caption?: string }) {
     return () => { live = false; };
   }, [term]);
   if (fig === undefined) return <div style={{ ...box, background: "rgba(127,127,127,.14)" }} aria-label={`Finding a picture of ${term}`} />;
-  if (!fig || !ok)
-    return (
-      <a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(term)}`} target="_blank" rel="noopener noreferrer" style={{ ...box, background: "transparent", border: "1px dashed rgba(127,127,127,.5)", textAlign: "center", fontSize: 12.5, padding: 8, textDecoration: "none", color: "inherit", opacity: 0.8 }}>
-        No photo found.<br />Search image
-      </a>
-    );
+  if (!fig || !ok) return null; // nothing reliable found: show nothing, the text carries on without a picture
   return (
     <a href={fig.page} target="_blank" rel="noopener noreferrer" title={`${term} · ${fig.credit}`} style={box}>
       <img src={fig.url} alt={term} loading="lazy" referrerPolicy="no-referrer" onError={() => setOk(false)} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />

@@ -233,8 +233,7 @@ async function findImageLive(term: string, caption: string, opts: { verify?: boo
       for (const h of hits.slice(0, opts.candidates ?? 2)) {
         const v = await verifyImage(h.url, q);
         if (v === "yes") return h;
-        // If the checker itself is down (free quota used up), still show a Wikipedia picture whose article title matches the term exactly.
-        if (v === "error" && h.credit.startsWith("Wikipedia:") && titleWithin(q, h.label ?? "")) return h;
+        // If the checker itself is down (free quota used up) nothing is shown: a wrong picture is worse than none.
         if (v === "error") unsure = true;
       }
       return unsure ? RETRY : null;
