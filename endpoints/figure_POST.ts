@@ -5,7 +5,7 @@ import { schema } from "./figure_POST.schema";
 
 const json = (body: unknown, status = 200) => new Response(superjson.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-// 20 picture lookups a minute per person keeps the free outside-request budget safe.
+// 60 picture lookups a minute per person keeps the free outside-request budget safe.
 const hits = new Map<number, number[]>();
 function limited(id: number) {
   const now = Date.now();
@@ -13,7 +13,7 @@ function limited(id: number) {
   const a = (hits.get(id) ?? []).filter((t) => now - t < 60_000);
   a.push(now);
   hits.set(id, a);
-  return a.length > 20;
+  return a.length > 60;
 }
 
 export async function handle(request: Request) {

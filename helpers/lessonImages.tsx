@@ -274,7 +274,7 @@ export async function findImage(term: string, caption: string, opts: { verify?: 
       await sqlTag`create table if not exists figure_cache (term text primary key, figure jsonb, found boolean not null, created_at timestamptz not null default now())`.execute(db);
       cacheReady = true;
     }
-    const row = (await sqlTag`select figure, found, created_at > now() - interval '6 hours' as fresh from figure_cache where term = ${key}`.execute(db)).rows[0] as any;
+    const row = (await sqlTag`select figure, found, created_at > now() - interval '20 minutes' as fresh from figure_cache where term = ${key}`.execute(db)).rows[0] as any;
     if (row?.found && row.figure) return { ...(row.figure as Figure), caption: caption.slice(0, 240) };
     if (row && !row.found && row.fresh) return null; // looked recently and nothing reliable exists
   } catch (err) {
@@ -285,8 +285,9 @@ export async function findImage(term: string, caption: string, opts: { verify?: 
   if (live === RETRY) return null;
   const fig = live;
   if (db && sqlTag && (opts.verify || !fig)) {
-    // A verified picture is kept; a miss is remembered for 6 hours so the same failing search is not repeated.
+    // A verified picture is kept; a miss is remembered for 20 minutes so the same failing search is not repeated (short, because a slow network can look like a miss).
     try {
+      if (Math.random() < 0.02) await sqlTag`delete from figure_cache where not found and created_at < now() - interval '1 day'`.execute(db);
       await sqlTag`insert into figure_cache (term, figure, found) values (${key}, ${fig ? JSON.stringify(fig) : null}::jsonb, ${!!fig})
         on conflict (term) do update set figure = excluded.figure, found = excluded.found, created_at = now()`.execute(db);
     } catch (err) {

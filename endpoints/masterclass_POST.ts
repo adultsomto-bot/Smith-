@@ -54,6 +54,7 @@ export async function handle(request: Request) {
     else if (input.op === "exam") result = await makeExam(input.topic, input.level, input.language, input.lessons, input.weak);
     else result = await makeQuiz(input.topic, input.level, input.language, input.lessonTitle, input.lesson, input.weak);
     await sql`insert into masterclass_calls (user_id, kind) values (${user.id}, ${kind})`.execute(db);
+    if (Math.random() < 0.02) await sql`delete from masterclass_calls where created_at < now() - interval '3 days'`.execute(db).catch(() => {});
     return json(result);
   } catch (err) {
     if (err instanceof ClassError) return json({ message: err.message }, 503);
