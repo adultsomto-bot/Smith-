@@ -307,6 +307,8 @@ export function useVoiceCall(opts: {
       }
       // Never speak half of a code block.
       if ((raw.slice(0, upto).match(/```/g) ?? []).length % 2 === 1) upto = from;
+      // Nor half of a picture marker like [[IMAGE: thermocouple]] that is still being typed.
+      if (/\[\[\s*I[^\]]*$/i.test(raw.slice(0, upto))) upto = from;
     }
     if (upto > spokenRawRef.current) {
       const segment = raw.slice(spokenRawRef.current, upto);

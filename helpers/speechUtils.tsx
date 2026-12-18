@@ -27,8 +27,9 @@ export function speechSynthesisAvailable(): boolean {
 /** Strips Markdown so the voice reads prose instead of symbols. */
 export function toSpeakable(markdown: string): string {
   return cleanMath(markdown)
-    .replace(/\[\[\s*IMAGE[^\]]*\]\]/gi, "")
+    .replace(/\[\[\s*IMAGE[^\]]*(\]\]|$)/gi, "")
     .replace(/^[ \t]*:::.*$/gm, "")
+    .replace(/```flow[\s\S]*?(```|$)/g, " ") // a flow diagram is for the eyes, not the ears
     .replace(/```[\s\S]*?```/g, " (code block omitted) ")
     .replace(/```[\s\S]*$/g, " ")
     .replace(/`([^`]+)`/g, "$1")
