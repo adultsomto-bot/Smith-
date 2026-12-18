@@ -92,12 +92,14 @@ function browserListener(lang: string, h: ListenHandlers): Listener {
   let userStopped = false;
   let silenceTimer: ReturnType<typeof setTimeout> | undefined;
   let lastShown = "";
+  let lastWasFinal = false;
   const startedAt = Date.now();
 
   const endSoon = () => {
     // Quick answers ("yes", "stop") finish fast; longer sentences get room for a thinking pause.
     const words = lastShown.split(/\s+/).filter(Boolean).length;
-    const wait = words <= 2 ? 850 : words <= 6 ? 1100 : 1400;
+    // When the phone's recognizer has already marked the last words as final, it decided the sentence ended: answer fast.
+    const wait = lastWasFinal ? 450 : words <= 2 ? 700 : words <= 6 ? 950 : 1250;
     clearTimeout(silenceTimer);
     silenceTimer = setTimeout(() => {
       userStopped = true;
@@ -128,6 +130,7 @@ function browserListener(lang: string, h: ListenHandlers): Listener {
     finalText = kept.filter((p) => p.final).map((p) => p.text).join(" ");
     interim = kept.filter((p) => !p.final).map((p) => p.text).join(" ");
     const shown = (finalText + " " + interim).trim();
+    lastWasFinal = !!finalText && !interim;
     if (shown && shown !== lastShown) {
       lastShown = shown;
       h.onInterim?.(shown);
@@ -223,8 +226,8 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 const MAX_PHRASE_MS = 45_000;
 const NO_SPEECH_MS = 9_000;
-const PAUSE_SHORT_MS = 900; // a quick reply like "yes"
-const PAUSE_LONG_MS = 1300; // a longer sentence: room for a thinking pause
+const PAUSE_SHORT_MS = 750; // a quick reply like "yes"
+const PAUSE_LONG_MS = 1100; // a longer sentence: room for a thinking pause
 
 function serverListener(langCode: string | undefined, h: ListenHandlers, hint?: string): Listener {
   let stream: MediaStream | null = null;

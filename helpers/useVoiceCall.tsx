@@ -73,6 +73,8 @@ export function useVoiceCall(opts: {
   const speakingRef = useRef(false);
   const speakTokenRef = useRef(0);
   const firstPieceRef = useRef(true);
+  const fillerTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const fillerCountRef = useRef(0);
 
   const setPhase = (p: CallPhase) => {
     phaseRef.current = p;
@@ -95,6 +97,7 @@ export function useVoiceCall(opts: {
   };
 
   const cancelSpeech = () => {
+    clearTimeout(fillerTimerRef.current);
     speakTokenRef.current += 1;
     queueRef.current = [];
     speakingRef.current = false;
@@ -112,6 +115,7 @@ export function useVoiceCall(opts: {
     startListening: () => void;
     submit: (text: string) => void;
     pump: () => void;
+    filler: () => void;
     finishIfDone: () => void;
   });
 
@@ -181,7 +185,42 @@ export function useVoiceCall(opts: {
         setPhase("paused");
       }
     }, REPLY_START_TIMEOUT);
+    // If the answer is slow, say a short "hmm" so the call never goes silent and still feels like a conversation.
+    clearTimeout(fillerTimerRef.current);
+    fillerTimerRef.current = setTimeout(() => api.current.filler(), 1300);
     optsRef.current.send(text);
+  };
+
+  api.current.filler = () => {
+    if (!openRef.current || !waitingRef.current || speakingRef.current || queueRef.current.length > 0 || currentIdRef.current != null) return;
+    if (!speechSynthesisAvailable()) return;
+    const FILLERS = ["Hmm.", "Okay.", "Let me think.", "Right, one second.", "Mm-hm."];
+    const word = FILLERS[fillerCountRef.current++ % FILLERS.length];
+    const token = speakTokenRef.current;
+    speakingRef.current = true;
+    const done = () => {
+      if (token !== speakTokenRef.current) return;
+      clearTimeout(watchdogRef.current);
+      speakingRef.current = false;
+      api.current.pump();
+    };
+    try {
+      const lang = resolveLang(langRef.current);
+      const gender = getGenderPref();
+      const u = new SpeechSynthesisUtterance(word);
+      u.lang = lang;
+      const voice = pickVoiceFor(lang, gender);
+      if (voice) u.voice = voice;
+      u.pitch = voicePitch(gender, voice);
+      u.rate = Math.min(2, Math.max(0.5, 1.05 * getSpeedPref()));
+      u.onend = done;
+      u.onerror = done;
+      clearTimeout(watchdogRef.current);
+      watchdogRef.current = setTimeout(done, 3000);
+      window.speechSynthesis.speak(u);
+    } catch {
+      speakingRef.current = false;
+    }
   };
 
   api.current.finishIfDone = () => {
@@ -252,7 +291,7 @@ export function useVoiceCall(opts: {
       clearTimeout(watchdogRef.current);
       watchdogRef.current = setTimeout(end, 20000 + text.length * 120);
       // The first piece of a reply must not leave the person in silence: if the server voice is slow, the phone's voice starts instead.
-      const patience = firstPieceRef.current ? 1800 : undefined;
+      const patience = firstPieceRef.current ? 1500 : undefined;
       firstPieceRef.current = false;
       void playNatural(text, gender, patience).then((ok) => {
         if (token !== speakTokenRef.current || ended) return;
@@ -272,6 +311,7 @@ export function useVoiceCall(opts: {
 
   const enqueue = (chunks: string[]) => {
     if (chunks.length === 0) return;
+    clearTimeout(fillerTimerRef.current);
     const natural = naturalAvailable(resolveLang(langRef.current));
     if (!speechSynthesisAvailable() && !natural) {
       setCaption(chunks[chunks.length - 1]);
@@ -308,9 +348,14 @@ export function useVoiceCall(opts: {
       const m = /[\s\S]*[.!?\n](?=\s)/.exec(rest);
       upto = m ? from + m[0].length : from;
       // Start talking sooner: the first words go out at the first comma instead of waiting for a full sentence.
-      if (!m && from === 0 && rest.length >= 32) {
-        const early = /^[\s\S]{18,}?[,;:—](?=\s)/.exec(rest);
+      if (!m && from === 0 && rest.length >= 24) {
+        const early = /^[\s\S]{12,}?[,;:—](?=\s)/.exec(rest);
         if (early) upto = early[0].length;
+        // No comma yet? Do not wait for the whole sentence: start at a word boundary once there is enough to say.
+        else if (rest.length >= 55) {
+          const cut = rest.lastIndexOf(" ", 55);
+          if (cut >= 25) upto = cut + 1;
+        }
       }
       // Never speak half of a code block.
       if ((raw.slice(0, upto).match(/```/g) ?? []).length % 2 === 1) upto = from;
