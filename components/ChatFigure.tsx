@@ -65,11 +65,18 @@ const box = { width: 112, height: 112, flex: "none", borderRadius: 16, boxSizing
  * While loading it is a grey box; if nothing reliable is found it is a small "Search image" box, never a wrong picture.
  */
 export function ChatFigure({ term }: { term: string; caption?: string }) {
-  const [fig, setFig] = useState<Fig | null | undefined>(mem.has(term.toLowerCase()) ? mem.get(term.toLowerCase()) : undefined);
+  const first = term.split("|")[0].trim().toLowerCase();
+  const [fig, setFig] = useState<Fig | null | undefined>(mem.get(first) ?? undefined);
   const [ok, setOk] = useState(true);
   useEffect(() => {
     let live = true;
-    fetchFig(term, "").then((f) => live && setFig(f));
+    // "main name | other name": if the first name finds no reliable picture, the other name is tried, so more items get a picture.
+    const names = term.split("|").map((x) => x.trim()).filter((x) => x.length >= 3).slice(0, 3);
+    (async () => {
+      let f: Fig | null = null;
+      for (const n of names) { f = await fetchFig(n, ""); if (f) break; }
+      if (live) setFig(f);
+    })();
     return () => { live = false; };
   }, [term]);
   if (fig === undefined) return <div style={{ ...box, background: "rgba(127,127,127,.14)" }} aria-label={`Finding a picture of ${term}`} />;

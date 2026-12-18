@@ -21,7 +21,7 @@ export function splitChat(input: string): Seg[] {
     let last = 0;
     for (const m of joined.matchAll(IMG_RE)) {
       if (joined.slice(last, m.index).trim()) out.push({ kind: "md", md: joined.slice(last, m.index) });
-      out.push({ kind: "img", term: m[1] });
+      out.push({ kind: "img", term: m[2] ? `${m[1]} | ${m[2]}` : m[1] });
       last = (m.index ?? 0) + m[0].length;
     }
     if (joined.slice(last).trim()) out.push({ kind: "md", md: joined.slice(last) });
