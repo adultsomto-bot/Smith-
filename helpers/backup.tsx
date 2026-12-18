@@ -14,7 +14,7 @@ export async function ensureBackupTable() {
   )`.execute(db);
 }
 
-export async function makeBackup(kind: "auto" | "manual"): Promise<{ id: number; bytes: number; tables: Record<string, number>; offsite: string }> {
+export async function makeBackup(kind: "auto" | "manual"): Promise<{ id: number; bytes: number; tables: Record<string, number> }> {
   await ensureBackupTable();
   const data: Record<string, unknown> = {};
   const counts: Record<string, number> = {};
@@ -32,17 +32,7 @@ export async function makeBackup(kind: "auto" | "manual"): Promise<{ id: number;
   const text = JSON.stringify({ app: "smith", at: new Date().toISOString(), tables: data });
   const ins = await sql<{ id: number }>`insert into db_backups (kind, bytes, data) values (${kind}, ${text.length}, ${text}::jsonb) returning id`.execute(db);
   await sql`delete from db_backups where id not in (select id from db_backups order by id desc limit 4)`.execute(db);
-  let offsite = "";
-  try {
-    const { uploadOffsite } = await import("./offsiteBackup");
-    const o = await uploadOffsite(text, kind);
-    offsite = o.message;
-    await sql`insert into app_settings (key, value) values ('offsite.last', ${JSON.stringify({ at: Date.now(), ...o })}) on conflict (key) do update set value = excluded.value`.execute(db);
-  } catch (err) {
-    console.error("off-site backup failed", err);
-    offsite = "Off-site upload failed.";
-  }
-  return { id: ins.rows[0].id, bytes: text.length, tables: counts, offsite };
+  return { id: ins.rows[0].id, bytes: text.length, tables: counts };
 }
 
 export async function listBackups(): Promise<{ id: number; createdAt: string; kind: string; bytes: number }[]> {

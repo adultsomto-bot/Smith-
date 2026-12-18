@@ -40,7 +40,7 @@ export const totpStart = () => post<{ secret: string; uri: string }>({ op: "totp
 export const totpConfirm = (code: string) => post<{ ok: true }>({ op: "totpConfirm", code });
 export const totpDisable = (code: string) => post<{ ok: true }>({ op: "totpDisable", code });
 export const getReview = () => post<SecurityReview>({ op: "review" });
-export const backupNow = () => post<{ id: number; offsite?: string }>({ op: "backupNow" });
+export const backupNow = () => post<{ id: number }>({ op: "backupNow" });
 
 export async function downloadBackup(id: number): Promise<void> {
   const res = await fetch("/_api/admin/security", { method: "POST", body: superjson.stringify({ op: "backupDownload", id }), headers: { "Content-Type": "application/json" }, credentials: "include" });

@@ -71,7 +71,7 @@ export async function handle(request: Request) {
     if (input.op === "backupNow") {
       const r = await makeBackup("manual");
       await logAudit(user, "Manual backup", `#${r.id}`);
-      return json({ id: r.id, offsite: r.offsite });
+      return json({ id: r.id });
     }
     if (input.op === "backupDownload") {
       await logAudit(user, "Downloaded backup", `#${input.id}`);
