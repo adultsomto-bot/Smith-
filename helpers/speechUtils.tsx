@@ -106,6 +106,18 @@ export function setLangPref(code: string): void {
 }
 
 /** The BCP-47 tag the browser should use for a saved choice. */
+/** The language the built-in recognizer should expect. Phones in Nigeria get the Nigerian English model, which copes far better with local accents. */
+export function recognitionLang(pref: string): string {
+  if (pref && pref !== "auto") return pref;
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz === "Africa/Lagos" && (!navigator.language || navigator.language.toLowerCase().startsWith("en"))) return "en-NG";
+  } catch {
+    // ignore
+  }
+  return resolveLang(pref);
+}
+
 export function resolveLang(pref: string): string {
   if (pref && pref !== "auto") return pref;
   if (typeof navigator !== "undefined" && navigator.language) return navigator.language;

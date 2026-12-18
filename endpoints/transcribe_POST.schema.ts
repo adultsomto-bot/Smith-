@@ -7,6 +7,8 @@ export const schema = z.object({
   mime: z.string().max(60),
   /** BCP-47 language hint such as "en-NG". Leave out to let the transcriber detect the language. */
   lang: z.string().max(16).optional(),
+  /** What Smith just said, so names and terms in the reply are spelled right. */
+  hint: z.string().max(400).optional(),
 });
 
 export type InputType = z.infer<typeof schema>;

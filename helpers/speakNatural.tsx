@@ -77,9 +77,12 @@ export function prefetchNatural(text: string, gender: VoiceGender): void {
 }
 
 /** Speaks the text. Resolves true when it played, false when the caller should use the phone's voice instead. */
-export async function playNatural(text: string, gender: VoiceGender): Promise<boolean> {
+export async function playNatural(text: string, gender: VoiceGender, patienceMs?: number): Promise<boolean> {
   const mine = epoch;
-  const blob = await fetchVoice(text, naturalGender(gender));
+  const pending = fetchVoice(text, naturalGender(gender));
+  // With a patience limit, a slow voice service means "use the phone's voice now" instead of silence.
+  const blob = patienceMs ? await Promise.race([pending, new Promise<"slow">((r) => setTimeout(() => r("slow"), patienceMs))]) : await pending;
+  if (blob === "slow") return false;
   cache.delete(`${naturalGender(gender)}|${text}`);
   if (mine !== epoch) return true;
   if (!blob) return false;

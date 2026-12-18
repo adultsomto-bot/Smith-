@@ -1,5 +1,5 @@
 import { postTranscribe } from "../endpoints/transcribe_POST.schema";
-import { getRecognitionCtor, getStoredEngine, resolveLang, storeServerEngine } from "./speechUtils";
+import { getRecognitionCtor, getStoredEngine, recognitionLang, resolveLang, storeServerEngine } from "./speechUtils";
 
 /**
  * One spoken phrase at a time, from whichever engine works on this device:
@@ -75,7 +75,8 @@ function browserListener(lang: string, h: ListenHandlers): Listener {
     queueMicrotask(() => h.onFailure(failure("unsupported")));
     return NOOP;
   }
-  rec.continuous = false;
+  // Own end-of-speech timer: the phone's built-in one cuts people off at the first short pause.
+  rec.continuous = true;
   rec.interimResults = true;
   rec.lang = lang;
   try {
@@ -89,36 +90,70 @@ function browserListener(lang: string, h: ListenHandlers): Listener {
   let failed = false;
   let done = false;
   let userStopped = false;
+  let silenceTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastShown = "";
   const startedAt = Date.now();
+
+  const endSoon = () => {
+    // Quick answers ("yes", "stop") finish fast; longer sentences get room for a thinking pause.
+    const words = lastShown.split(/\s+/).filter(Boolean).length;
+    const wait = words <= 2 ? 850 : words <= 6 ? 1100 : 1400;
+    clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(() => {
+      userStopped = true;
+      try { rec.stop(); } catch { /* already stopped */ }
+    }, wait);
+  };
+  const noSpeech = setTimeout(() => {
+    if (!lastShown && !done) {
+      userStopped = true;
+      try { rec.stop(); } catch { /* already stopped */ }
+    }
+  }, 9000);
 
   rec.onresult = (e) => {
     if (done) return;
-    let f = "";
-    let i = "";
+    const parts: { text: string; final: boolean }[] = [];
     for (let k = 0; k < e.results.length; k++) {
       const r = e.results[k];
-      if (r.isFinal) f += r[0].transcript;
-      else i += r[0].transcript;
+      parts.push({ text: String(r[0].transcript ?? "").trim(), final: !!r.isFinal });
     }
-    finalText = f;
-    interim = i;
-    h.onInterim?.((f + i).trim());
+    // Some Android phones repeat the whole sentence in every new result. Keep only the fullest one.
+    const kept: typeof parts = [];
+    for (const p of parts) {
+      const prev = kept[kept.length - 1];
+      if (prev && p.text.toLowerCase().startsWith(prev.text.toLowerCase())) kept[kept.length - 1] = p;
+      else kept.push(p);
+    }
+    finalText = kept.filter((p) => p.final).map((p) => p.text).join(" ");
+    interim = kept.filter((p) => !p.final).map((p) => p.text).join(" ");
+    const shown = (finalText + " " + interim).trim();
+    if (shown && shown !== lastShown) {
+      lastShown = shown;
+      h.onInterim?.(shown);
+      endSoon();
+    }
   };
   rec.onerror = (e) => {
     if (done) return;
     const code: string = e?.error ?? "";
     if (code === "no-speech" || code === "aborted") return;
     failed = true;
+    clearTimeout(silenceTimer);
+    clearTimeout(noSpeech);
     if (code === "not-allowed" || code === "service-not-allowed") h.onFailure(failure("denied"));
     else if (code === "audio-capture") h.onFailure(failure("nomic"));
     else if (code === "network") h.onFailure(failure("network"));
+    else if (code === "language-not-supported") h.onFailure(failure("failed", "language-not-supported"));
     else h.onFailure(failure("failed"));
   };
   rec.onend = () => {
     if (done) return;
     done = true;
+    clearTimeout(silenceTimer);
+    clearTimeout(noSpeech);
     if (failed) return;
-    const text = (finalText || interim).trim();
+    const text = (finalText || interim ? `${finalText} ${interim}` : "").trim();
     // An engine that ends instantly with no sound and no error is broken on this phone.
     if (!text && !userStopped && Date.now() - startedAt < 700) {
       h.onFailure(failure("failed", "The built-in voice recognizer didn't start."));
@@ -146,6 +181,8 @@ function browserListener(lang: string, h: ListenHandlers): Listener {
     },
     cancel: () => {
       done = true;
+      clearTimeout(silenceTimer);
+      clearTimeout(noSpeech);
       rec.onresult = null;
       rec.onerror = null;
       rec.onend = null;
@@ -186,9 +223,10 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 const MAX_PHRASE_MS = 45_000;
 const NO_SPEECH_MS = 9_000;
-const PAUSE_MS = 650;
+const PAUSE_SHORT_MS = 900; // a quick reply like "yes"
+const PAUSE_LONG_MS = 1300; // a longer sentence: room for a thinking pause
 
-function serverListener(langCode: string | undefined, h: ListenHandlers): Listener {
+function serverListener(langCode: string | undefined, h: ListenHandlers, hint?: string): Listener {
   let stream: MediaStream | null = null;
   let recorder: MediaRecorder | null = null;
   let ctx: AudioContext | null = null;
@@ -267,7 +305,7 @@ function serverListener(langCode: string | undefined, h: ListenHandlers): Listen
         h.onProcessing?.();
         try {
           const base64 = await blobToBase64(blob);
-          const { text } = await postTranscribe({ audio: base64, mime: type, ...(langCode ? { lang: langCode } : {}) });
+          const { text } = await postTranscribe({ audio: base64, mime: type, ...(langCode ? { lang: langCode } : {}), ...(hint ? { hint } : {}) });
           if (!cancelled) h.onResult(text.trim());
         } catch (err) {
           if (cancelled) return;
@@ -293,8 +331,10 @@ function serverListener(langCode: string | undefined, h: ListenHandlers): Listen
       source.connect(analyser);
       const buf = new Uint8Array(analyser.fftSize);
       const startedAt = Date.now();
-      let noiseFloor = 0.01;
+      // The quiet level is tracked all the time (it falls fast and rises slowly), so someone who starts talking at once is still heard.
+      let floor = 0.02;
       let lastVoice = Date.now();
+      let voiceMs = 0;
       timer = setInterval(() => {
         analyser.getByteTimeDomainData(buf);
         let sum = 0;
@@ -305,15 +345,15 @@ function serverListener(langCode: string | undefined, h: ListenHandlers): Listen
         const rms = Math.sqrt(sum / buf.length);
         h.onLevel?.(Math.min(1, rms * 6));
         const now = Date.now();
-        if (now - startedAt < 400) {
-          noiseFloor = Math.max(noiseFloor, rms);
-          return;
-        }
-        if (rms > Math.max(0.03, noiseFloor * 2.5)) {
+        floor = rms < floor ? rms : floor + (rms - floor) * 0.002;
+        if (now - startedAt < 250) return;
+        if (rms > Math.max(0.022, floor * 2.2 + 0.008)) {
           heardSpeech = true;
           lastVoice = now;
+          voiceMs += 80;
         }
-        if (heardSpeech && now - lastVoice > PAUSE_MS) stopRecording();
+        const pause = voiceMs < 1600 ? PAUSE_SHORT_MS : PAUSE_LONG_MS;
+        if (heardSpeech && now - lastVoice > pause) stopRecording();
         else if (!heardSpeech && now - startedAt > NO_SPEECH_MS) stopRecording();
         else if (now - startedAt > MAX_PHRASE_MS) stopRecording();
       }, 80);
@@ -347,16 +387,23 @@ function serverListener(langCode: string | undefined, h: ListenHandlers): Listen
 // ---------------------------------------------------------------- public entry
 
 /** Starts listening for one phrase, with automatic fallback from the built-in recognizer to the server one. */
-export function listen(langPref: string, handlers: ListenHandlers): Listener {
+export function listen(langPref: string, handlers: ListenHandlers, opts: { hint?: string } = {}): Listener {
   let cancelled = false;
   let current: Listener = NOOP;
   let sessionServerOnly = false;
+  let triedDefaultLang = false;
 
   const run = (engine: "browser" | "server") => {
     const wrapped: ListenHandlers = {
       ...handlers,
       onFailure: (f) => {
         if (cancelled) return;
+        // The phone has no Nigerian English model: use its normal language instead of giving up on the built-in recognizer.
+        if (engine === "browser" && f.message === "language-not-supported" && !triedDefaultLang) {
+          triedDefaultLang = true;
+          run("browser");
+          return;
+        }
         const canFallBack = engine === "browser" && f.kind !== "nomic" && serverEngineAvailable();
         if (canFallBack) {
           if (f.kind === "unsupported" || f.kind === "failed" || f.kind === "network") storeServerEngine();
@@ -369,8 +416,8 @@ export function listen(langPref: string, handlers: ListenHandlers): Listener {
     };
     current =
       engine === "browser"
-        ? browserListener(resolveLang(langPref), wrapped)
-        : serverListener(langPref === "auto" ? undefined : langPref, wrapped);
+        ? browserListener(triedDefaultLang ? resolveLang(langPref) : recognitionLang(langPref), wrapped)
+        : serverListener(langPref === "auto" ? undefined : langPref, wrapped, opts.hint);
   };
 
   const preferServer = sessionServerOnly || getStoredEngine() === "server" || !browserEngineAvailable();

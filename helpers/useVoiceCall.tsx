@@ -72,6 +72,7 @@ export function useVoiceCall(opts: {
   const queueRef = useRef<string[]>([]);
   const speakingRef = useRef(false);
   const speakTokenRef = useRef(0);
+  const firstPieceRef = useRef(true);
 
   const setPhase = (p: CallPhase) => {
     phaseRef.current = p;
@@ -121,6 +122,8 @@ export function useVoiceCall(opts: {
     setError(null);
     setHeard("");
     setPhase("listening");
+    const last = optsRef.current.latest;
+    const hint = last?.role === "assistant" ? toSpeakable(last.content).slice(-300) : undefined;
     listenerRef.current = listen(langRef.current, {
       onInterim: (text) => {
         if (epoch === epochRef.current) setHeard(text);
@@ -155,7 +158,7 @@ export function useVoiceCall(opts: {
         setError(failure.message);
         setPhase("error");
       },
-    });
+    }, { hint });
   };
 
   api.current.submit = (text: string) => {
@@ -165,6 +168,7 @@ export function useVoiceCall(opts: {
     replyDoneRef.current = false;
     replyErrorRef.current = null;
     spokenRawRef.current = 0;
+    firstPieceRef.current = true;
     currentIdRef.current = null;
     baselineRef.current = optsRef.current.latest?.id ?? null;
     queueRef.current = [];
@@ -247,7 +251,10 @@ export function useVoiceCall(opts: {
       }
       clearTimeout(watchdogRef.current);
       watchdogRef.current = setTimeout(end, 20000 + text.length * 120);
-      void playNatural(text, gender).then((ok) => {
+      // The first piece of a reply must not leave the person in silence: if the server voice is slow, the phone's voice starts instead.
+      const patience = firstPieceRef.current ? 1800 : undefined;
+      firstPieceRef.current = false;
+      void playNatural(text, gender, patience).then((ok) => {
         if (token !== speakTokenRef.current || ended) return;
         if (ok) {
           setVoiceSource("natural");
