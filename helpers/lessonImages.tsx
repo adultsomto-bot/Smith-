@@ -181,7 +181,7 @@ const VERIFY_MODELS = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gem
 
 /** Asks Gemini to LOOK at the picture and say whether it really shows the thing. Any failure counts as "no", because a wrong picture is worse than none. */
 export async function verifyImage(url: string, term: string): Promise<"yes" | "no" | "error"> {
-  const keys = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].map((n) => (getEnv(n) ?? "").trim()).filter(Boolean);
+  const keys = ["GEMINI_API_KEY", ...[2, 3, 4, 5, 6].map((n) => `GEMINI_API_KEY_${n}`)].map((n) => (getEnv(n) ?? "").trim()).filter(Boolean);
   if (keys.length === 0) return "error";
   try {
     const img = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(8000) });

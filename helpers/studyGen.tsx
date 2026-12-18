@@ -107,7 +107,7 @@ const LEVEL_NOTE: Record<string, string> = {
 };
 
 export async function makeStudySet(files: { name: string; dataUrl: string; role?: "auto" | "notes" | "past" }[], notes: string | undefined, focus: string | undefined, count: number, difficulty: string = "hard", language: string = "auto") {
-  const keys = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].map((k) => (getEnv(k) ?? "").trim()).filter(Boolean);
+  const keys = ["GEMINI_API_KEY", ...[2, 3, 4, 5, 6].map((n) => `GEMINI_API_KEY_${n}`)].map((k) => (getEnv(k) ?? "").trim()).filter(Boolean);
   if (keys.length === 0) throw new StudyError("Study mode needs the Gemini key, which is not set. Tell the Smith admin.");
 
   const parts: Part[] = [];

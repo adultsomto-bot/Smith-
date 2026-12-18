@@ -29,7 +29,7 @@ export async function handle(request: Request) {
   const input = parsed.data;
   try {
     if (input.op === "testPicture") {
-      const keys = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].filter(has).length;
+      const keys = ["GEMINI_API_KEY", ...[2, 3, 4, 5, 6].map((n) => `GEMINI_API_KEY_${n}`)].filter(has).length;
       const figure = await findImage(input.term, "", { verify: true, candidates: 3, fresh: true });
       return json({ figure, checkerKeys: keys });
     }
@@ -82,7 +82,7 @@ export async function handle(request: Request) {
       days,
       topUsers,
       pictures: pics,
-      sources: { gemini: ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].filter(has).length, unsplash: has("UNSPLASH_ACCESS_KEY"), smithsonian: has("SMITHSONIAN_API_KEY"), pixabay: has("PIXABAY_API_KEY"), pexels: has("PEXELS_API_KEY") },
+      sources: { gemini: ["GEMINI_API_KEY", ...[2, 3, 4, 5, 6].map((n) => `GEMINI_API_KEY_${n}`)].filter(has).length, unsplash: has("UNSPLASH_ACCESS_KEY"), smithsonian: has("SMITHSONIAN_API_KEY"), pixabay: has("PIXABAY_API_KEY"), pexels: has("PEXELS_API_KEY") },
       sync,
     };
     return json(out);

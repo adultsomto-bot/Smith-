@@ -18,7 +18,7 @@ const LEVEL_TEXT: Record<Level, string> = {
 const RULES = `Never use LaTeX or dollar signs. Write maths in plain text and Unicode (x², √2, ×, ÷, ≈, π, Δ, subscripts like m₁). Put each key equation on its own line. Use short Markdown headings and lists. Be accurate: re-check every calculation and fact before writing it. If the topic is a school subject, use correct standard terms and, where it matters, Nigerian exam style (WAEC/JAMB/university).`;
 
 function keys() {
-  const k = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"].map((n) => (getEnv(n) ?? "").trim()).filter(Boolean);
+  const k = ["GEMINI_API_KEY", ...[2, 3, 4, 5, 6].map((n) => `GEMINI_API_KEY_${n}`)].map((n) => (getEnv(n) ?? "").trim()).filter(Boolean);
   if (k.length === 0) throw new ClassError("Teach Me needs the Gemini key, which is not set. Tell the Smith admin.");
   return k;
 }
