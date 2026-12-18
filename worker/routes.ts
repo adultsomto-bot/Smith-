@@ -40,5 +40,6 @@ export const routes: Record<string, () => Promise<Handler>> = {
   "POST /_api/title": () => import("../endpoints/title_POST"),
   "POST /_api/track": () => import("../endpoints/track_POST"),
   "POST /_api/transcribe": () => import("../endpoints/transcribe_POST"),
+  "POST /_api/userdata": () => import("../endpoints/userdata_POST"),
   "POST /_api/write": () => import("../endpoints/write_POST"),
 };

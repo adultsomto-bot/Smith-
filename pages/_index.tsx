@@ -6,6 +6,7 @@ import { WhatsNew, WHATSNEW_KEY, WHATSNEW_VERSION } from "../components/WhatsNew
 import { OfflineBar } from "../components/OfflineBar";
 import { useStreak } from "../helpers/useStreak";
 import { useCloudSync } from "../helpers/useCloudSync";
+import { useToolSync } from "../helpers/useToolSync";
 import { useMemorySync } from "../helpers/useMemorySync";
 import { MenuExtrasContext } from "../helpers/menuExtras";
 import { useSmithStore } from "../helpers/useSmithStore";
@@ -143,6 +144,7 @@ function SmithApp({ user, announcement, onLogout }: SmithAppProps) {
   );
   const sync = useCloudSync(store);
   useMemorySync(store);
+  useToolSync(store.ready);
   const chat = useSmithChat(store, (messageId, text) => {
     // During a voice call the call screen speaks the reply itself.
     if (store.settings.autoSpeak && !callOpen) voice.speak(messageId, text);

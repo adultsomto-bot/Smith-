@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Brain, Download, Plus, Trash2, Upload } from "lucide-react";
-import { downloadBackup, parseBackup } from "../helpers/chatBackup";
+import { applyBackupTools, downloadBackup, parseBackup, parseBackupTools } from "../helpers/chatBackup";
 import { loadA11y, saveA11y, type A11y } from "../helpers/a11yPrefs";
 import { SharedLinksList } from "./SharedLinksList";
 import { toast } from "../helpers/toast";
@@ -287,8 +287,8 @@ export const SettingsDialog = ({
             </p>
             <SharedLinksList />
             <div className={styles.confirmButtons} style={{ justifyContent: "flex-start", marginBottom: 8 }}>
-              <Button variant="outline" size="sm" disabled={!conversations?.length} onClick={() => conversations && downloadBackup(conversations)}>
-                <Download /> Download my chats
+              <Button variant="outline" size="sm" onClick={() => downloadBackup(conversations ?? [])}>
+                <Download /> Download my chats and tools
               </Button>
               <Button variant="outline" size="sm" asChild>
                 <label style={{ cursor: "pointer" }}>
@@ -303,9 +303,23 @@ export const SettingsDialog = ({
                       if (!f) return;
                       try {
                         if (f.size > 20_000_000) throw new Error("That file is too big.");
-                        const chats = parseBackup(await f.text());
-                        onRestoreChats?.(chats);
-                        toast.success(`Restored ${chats.length} chat${chats.length === 1 ? "" : "s"}.`);
+                        const text = await f.text();
+                        const tools = parseBackupTools(text);
+                        const toolCount = Object.keys(tools).length;
+                        let chats: ReturnType<typeof parseBackup> = [];
+                        try {
+                          chats = parseBackup(text);
+                        } catch (err) {
+                          if (toolCount === 0) throw err; // a file with only tool data is fine
+                        }
+                        if (chats.length) onRestoreChats?.(chats);
+                        if (toolCount) {
+                          applyBackupTools(tools);
+                          toast.success(`Restored ${chats.length} chat${chats.length === 1 ? "" : "s"} and your tool data. Reloading…`);
+                          setTimeout(() => location.reload(), 1200);
+                        } else {
+                          toast.success(`Restored ${chats.length} chat${chats.length === 1 ? "" : "s"}.`);
+                        }
                       } catch (err) {
                         toast.error(err instanceof Error ? err.message : "Couldn't read that file.");
                       }

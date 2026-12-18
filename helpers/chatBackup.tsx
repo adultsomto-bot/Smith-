@@ -1,5 +1,6 @@
 // Download all chats as one file, and restore them later (or on another phone). Photos and PDFs are left out to keep it small.
 import type { Conversation, Message } from "./useSmithStore";
+import { SYNC_KEYS, MAX_VALUE, isSyncKey } from "./syncKeys";
 
 const FORMAT = "smith-chats";
 
@@ -12,7 +13,38 @@ export function buildBackup(conversations: Conversation[]): Blob {
       attachments: m.attachments?.map((a) => ({ id: a.id, name: a.name, kind: a.kind, mime: a.mime, size: a.size, text: a.text })),
     })),
   }));
-  return new Blob([JSON.stringify({ format: FORMAT, version: 1, savedAt: Date.now(), conversations: slim })], { type: "application/json" });
+  // Courses, notes, budget, tasks and the other tool data travel in the same file.
+  const tools: Record<string, string> = {};
+  for (const k of SYNC_KEYS) {
+    try {
+      const v = localStorage.getItem(k);
+      if (v != null && v.length <= MAX_VALUE) tools[k] = v;
+    } catch { /* ignore */ }
+  }
+  return new Blob([JSON.stringify({ format: FORMAT, version: 2, savedAt: Date.now(), conversations: slim, tools })], { type: "application/json" });
+}
+
+/** The tool data inside a backup file (empty for older files). Only known names are accepted. */
+export function parseBackupTools(text: string): Record<string, string> {
+  try {
+    const raw = JSON.parse(text);
+    const out: Record<string, string> = {};
+    if (raw?.format !== FORMAT || typeof raw.tools !== "object" || !raw.tools) return out;
+    for (const [k, v] of Object.entries(raw.tools)) if (isSyncKey(k) && typeof v === "string" && v.length <= MAX_VALUE) out[k] = v;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** Writes restored tool data to this phone. The caller reloads so every tool page picks it up; it is uploaded to the account on the next sync. */
+export function applyBackupTools(tools: Record<string, string>): number {
+  let n = 0;
+  for (const [k, v] of Object.entries(tools)) {
+    try { localStorage.setItem(k, v); n++; } catch { /* storage full */ }
+  }
+  try { localStorage.removeItem("smith:toolSync:v1"); } catch { /* ignore */ }
+  return n;
 }
 
 export function downloadBackup(conversations: Conversation[]) {
