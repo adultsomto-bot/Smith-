@@ -193,10 +193,10 @@ export async function verifyImage(url: string, term: string): Promise<"yes" | "n
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     const data = btoa(bin);
     const prompt = `A student is learning about: "${term}". Does this picture clearly show exactly that thing, as a good reference photo or diagram to learn from? If a specific model, version or number is named, it must be that one. Answer NO if it shows something else, something only related, a different model, a group or people photo, a shop display, a logo, a map, a screenshot, or an unclear scene. Reply with one word: YES or NO.`;
-    // Try different keys and models when one is rate-limited (free quota is per key), at most 4 calls per picture.
+    // Try different keys and models when one is rate-limited (free quota is per key), at most 3 calls per picture.
     const start = Math.floor(Math.random() * keys.length);
     const tries: { key: string; model: string }[] = [];
-    for (let i = 0; i < VERIFY_MODELS.length * keys.length && tries.length < 4; i++) {
+    for (let i = 0; i < VERIFY_MODELS.length * keys.length && tries.length < 3; i++) {
       tries.push({ key: keys[(start + i) % keys.length], model: VERIFY_MODELS[Math.floor(i / keys.length) % VERIFY_MODELS.length] });
     }
     for (const { key, model } of tries) {
@@ -225,9 +225,12 @@ const RETRY = Symbol("retry"); // the checker was down, so "no picture" must not
 async function findImageLive(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean } = {}): Promise<Figure | null | typeof RETRY> {
   const q = term.replace(/[^\p{L}\p{N} \-.]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   if (q.length < 3) return null;
-  // Only the full term, and, for long terms, the same term without its last word. Never loose single words.
-  const w = q.split(" ");
-  const variants = [q, !opts.oneSearch && w.length >= 5 ? w.slice(0, -1).join(" ") : ""].filter((v) => v.length >= 3);
+  // The model often writes long names ("dht11 sensor temperature and humidity sensor") that no photo title matches word for word.
+  // So the full name is tried first, then shorter forms of it (first 4, 3, 2 words). Gemini still checks every picture against the FULL name.
+  const w = q.split(" ").filter((x) => !STOP.has(x.toLowerCase()));
+  const shorter = [4, 3, 2].filter((n) => w.length > n).map((n) => w.slice(0, n).join(" "));
+  const variants = [...new Set([q, ...(opts.oneSearch ? [] : shorter)])].filter((v) => v.length >= 3).slice(0, 4);
+  let checks = 0; // keeps one request inside the free plan's limit on outside calls
   const work = (async () => {
     for (const v of variants) {
       const results = await Promise.all(SOURCES.map((src) => src(v, caption).catch(() => null)));
@@ -236,16 +239,19 @@ async function findImageLive(term: string, caption: string, opts: { verify?: boo
       if (!opts.verify) return hits[0];
       let unsure = false;
       for (const h of hits.slice(0, opts.candidates ?? 2)) {
+        if (checks >= 5) break;
+        checks++;
         const v = await verifyImage(h.url, q);
         if (v === "yes") return h;
         // If the checker itself is down (free quota used up) nothing is shown: a wrong picture is worse than none.
         if (v === "error") unsure = true;
       }
-      return unsure ? RETRY : null;
+      if (unsure) return RETRY;
+      // every candidate was a "no": try the next, shorter form of the name
     }
     return null;
   })();
-  return Promise.race([work, new Promise<null>((r) => setTimeout(() => r(null), 25_000))]);
+  return Promise.race([work, new Promise<typeof RETRY>((r) => setTimeout(() => r(RETRY), 25_000))]);
 }
 
 /** Swaps every [[IMAGE: term | caption]] in a lesson for a [[FIG:n]] marker and looks the pictures up. Missing pictures simply vanish. */
@@ -281,7 +287,7 @@ export async function findImage(term: string, caption: string, opts: { verify?: 
     }
     const row = opts.fresh ? undefined : (await sqlTag`select figure, found, created_at > now() - interval '20 minutes' as fresh from figure_cache where term = ${key}`.execute(db)).rows[0] as any;
     if (row?.found && row.figure) return { ...(row.figure as Figure), caption: caption.slice(0, 240) };
-    if (row && !row.found && row.fresh) return null; // looked recently and nothing reliable exists
+    if (row && !row.found && row.fresh && (row.figure as any)?.v === 2) return null; // looked recently and nothing reliable exists
   } catch (err) {
     console.error("figure cache read failed", err);
     db = null;
@@ -293,7 +299,7 @@ export async function findImage(term: string, caption: string, opts: { verify?: 
     // A verified picture is kept; a miss is remembered for 20 minutes so the same failing search is not repeated (short, because a slow network can look like a miss).
     try {
       if (Math.random() < 0.02) await sqlTag`delete from figure_cache where not found and created_at < now() - interval '1 day'`.execute(db);
-      await sqlTag`insert into figure_cache (term, figure, found) values (${key}, ${fig ? JSON.stringify(fig) : null}::jsonb, ${!!fig})
+      await sqlTag`insert into figure_cache (term, figure, found) values (${key}, ${fig ? JSON.stringify(fig) : '{"v":2}'}::jsonb, ${!!fig})
         on conflict (term) do update set figure = excluded.figure, found = excluded.found, created_at = now()`.execute(db);
     } catch (err) {
       console.error("figure cache write failed", err);
