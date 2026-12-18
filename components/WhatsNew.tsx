@@ -7,11 +7,12 @@ import { Button } from "./Button";
 import styles from "./WhatsNew.module.css";
 
 // Bump this id whenever there is something new to announce. It is shown once per person, per device.
-export const WHATSNEW_VERSION = "2026-12-18c";
+export const WHATSNEW_VERSION = "2026-12-18d";
 export const WHATSNEW_KEY = "smith.whatsnew";
 const VERSION = WHATSNEW_VERSION;
 const KEY = WHATSNEW_KEY;
 const ITEMS: { icon: LucideIcon; title: string; text: string; how: string; to?: string }[] = [
+  { icon: LayoutGrid, title: "12 new study tools", text: "Flashcards that return when you are about to forget, a study planner, exam countdown, attendance tracker (stay above 75%), exam-score-needed, habit tracker, group maker, scientific calculator, formula sheet, resistor colour code, number bases and a word counter.", how: "Open All tools and pick one. Your cards, exams, attendance, habits and plans are saved to your account.", to: "/tools" },
   { icon: LayoutGrid, title: "Your tools now follow you", text: "Courses, notes, budget, tasks, timetable, CGPA and your other tool data are now saved privately to your account, so a new phone or cleared browser gets them all back.", how: "Nothing to do. Sign in on the new phone and open Smith. You can also download a backup file in Settings." },
   { icon: ImageIcon, title: "Pictures beside the text", text: "When seeing the real thing helps, like a sensor or a body part, Smith shows small photos beside each item, up to 8 in one answer. Every photo is checked first, so you get no photo rather than a wrong one.", how: "Just ask, e.g. \"What are the types of sensors?\". Tap a photo to open its source." },
   { icon: Activity, title: "Flow diagrams", text: "Smith can draw a process as clear step-by-step cards with arrows, like how a sensor turns heat into a signal.", how: "Ask how something works, e.g. \"How does a sensor work?\"." },

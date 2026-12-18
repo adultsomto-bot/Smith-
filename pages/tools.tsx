@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Calculator, CalendarDays, Camera, FolderKanban, Globe, GraduationCap, Heart, Languages, Library, ListChecks, PenLine, Quote, Radio, Scale, Timer, Wallet } from "lucide-react";
+import { BookOpen, Binary, Calculator, CalendarCheck, CalendarClock, ClipboardCheck, Layers, Repeat, Sigma, Type, Users, Zap, Wrench, CalendarDays, Camera, FolderKanban, Globe, GraduationCap, Heart, Languages, Library, ListChecks, PenLine, Quote, Radio, Scale, Timer, Wallet } from "lucide-react";
 import { RECENT_KEY } from "../helpers/track";
 import { ToolPage } from "../components/ToolPage";
 import { Card, Note } from "../components/ToolUi";
@@ -22,6 +22,18 @@ const TOOLS = [
   { to: "/languages", group: "Learn", icon: Languages, name: "Languages", text: "Igbo, Yoruba and Hausa phrases and quizzes." },
   { to: "/focus", group: "Plan", icon: Timer, name: "Focus timer", text: "Timed study rounds with a daily streak." },
   { to: "/convert", group: "Life", icon: Scale, name: "Unit converter", text: "Length, mass, pressure, energy, temperature and more, offline." },
+  { to: "/flashcards", group: "Learn", icon: Layers, name: "Flashcards", text: "Cards that come back when you are about to forget them." },
+  { to: "/planner", group: "Plan", icon: CalendarClock, name: "Study planner", text: "Spread your topics across the days left before an exam." },
+  { to: "/exams", group: "Plan", icon: CalendarCheck, name: "Exam countdown", text: "Days left for every exam, nearest first." },
+  { to: "/attendance", group: "Plan", icon: ClipboardCheck, name: "Attendance tracker", text: "Stay above 75% and see how many classes you can still miss." },
+  { to: "/score", group: "Plan", icon: Calculator, name: "Exam score needed", text: "What you must score in the exam for an A, B or C." },
+  { to: "/habits", group: "Life", icon: Repeat, name: "Habit tracker", text: "Tick off daily habits and keep your streak." },
+  { to: "/groups", group: "Life", icon: Users, name: "Group maker", text: "Split your class list into fair random groups." },
+  { to: "/calculator", group: "Learn", icon: Sigma, name: "Scientific calculator", text: "Trig, logs, powers and brackets, in degrees or radians." },
+  { to: "/formulas", group: "Learn", icon: Wrench, name: "Formula sheet", text: "Physics, electronics, control, motors and maths, searchable offline." },
+  { to: "/resistor", group: "Learn", icon: Zap, name: "Resistor colour code", text: "Pick the colours, get the value. Works for 4 and 5 bands." },
+  { to: "/bases", group: "Learn", icon: Binary, name: "Number bases", text: "Binary, octal, decimal and hex, converted together." },
+  { to: "/counter", group: "Write", icon: Type, name: "Word counter", text: "Words, characters, reading time and a word-limit check." },
   { to: "/calm", group: "Life", icon: Heart, name: "Calm and check-in", text: "Mood check-in, breathing and small resets." },
 ];
 

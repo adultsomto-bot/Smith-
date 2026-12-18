@@ -21,6 +21,11 @@ export const SYNC_KEYS = [
   "smith:study:v1",
   "smith:workspace:v1",
   "smith.a11y",
+  "smith.flashcards",
+  "smith.exams",
+  "smith.attendance",
+  "smith.habits",
+  "smith.planner",
 ] as const;
 
 export const MAX_VALUE = 1_000_000; // characters per item
