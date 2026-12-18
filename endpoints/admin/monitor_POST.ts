@@ -66,6 +66,7 @@ async function pulse(): Promise<PulseInfo> {
   ]);
   const providers = (prov.rows as any[]).map((r) => ({ name: String(r.provider), ok: r.ok, fail: r.fail, ms: r.avgms }));
   const slow = providers.filter((p) => p.ok >= 2).sort((a, b) => b.ms - a.ms)[0];
+  const vapidInDb = !!(await safe(sql<{ n: number }>`select 1 as n from app_settings where key = 'vapidKeys'`.execute(db), { rows: [] } as any)).rows.length;
   const names = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "JWT_SECRET", "VAPID_PRIVATE_KEY", "TAVILY_API_KEY"];
   return {
     dbMs,
@@ -74,7 +75,8 @@ async function pulse(): Promise<PulseInfo> {
     study: { setsToday: (study.rows as any[])[0]?.sets ?? 0, activePlayers: (study.rows as any[])[0]?.players ?? 0, remindersOn: (study.rows as any[])[0]?.remind ?? 0 },
     slowestProvider: slow ? { name: slow.name, ms: slow.ms } : null,
     providers,
-    secrets: names.map((name) => ({ name, set: !!(getEnv(name) ?? "").trim() })),
+    // Push keys are made automatically and kept in the database, so they count as set even with no Worker secret.
+    secrets: names.map((name) => ({ name, set: !!(getEnv(name) ?? "").trim() || (name === "VAPID_PRIVATE_KEY" && vapidInDb) })),
   };
 }
 
