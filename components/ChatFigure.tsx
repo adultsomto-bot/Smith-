@@ -21,6 +21,26 @@ function save(k: string, v: Fig | null) {
   } catch { /* storage may be unavailable */ }
 }
 
+// Looks are done a couple at a time with a pause between, so the free checker is not hit by 8 requests at once (that made most pictures fail).
+let active = 0;
+const waiting: (() => void)[] = [];
+async function turn<T>(job: () => Promise<T>): Promise<T> {
+  if (active >= 2) await new Promise<void>((r) => waiting.push(r));
+  active++;
+  try { return await job(); } finally { active--; waiting.shift()?.(); }
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function lookup(term: string, caption: string): Promise<Fig | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await turn(() => postFigure({ term, caption }));
+    if (r.figure) return r.figure;
+    if (!r.retry) return null; // really nothing reliable found
+    await sleep(2500 * (attempt + 1)); // checker was busy: try again shortly
+  }
+  return null;
+}
+
 function fetchFig(term: string, caption: string): Promise<Fig | null> {
   const k = term.toLowerCase();
   if (mem.has(k)) return Promise.resolve(mem.get(k)!);
@@ -28,8 +48,7 @@ function fetchFig(term: string, caption: string): Promise<Fig | null> {
   if (stored) { mem.set(k, stored); return Promise.resolve(stored); }
   let p = pending.get(k);
   if (!p) {
-    p = postFigure({ term, caption }).then((r) => {
-      const f = r.figure ?? null;
+    p = lookup(term, caption).then((f) => {
       if (f) { mem.set(k, f); save(k, f); }
       pending.delete(k);
       return f;

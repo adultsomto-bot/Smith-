@@ -26,7 +26,9 @@ export async function handle(request: Request) {
   const parsed = schema.safeParse(superjson.parse(await request.text()));
   if (!parsed.success || limited(uid)) return json({ figure: null });
   try {
-    return json({ figure: await findImage(parsed.data.term, parsed.data.caption, { verify: true, candidates: 3 }) });
+    const state: { retry?: boolean } = {};
+    const figure = await findImage(parsed.data.term, parsed.data.caption, { verify: true, candidates: 4, state });
+    return json({ figure, retry: !figure && !!state.retry });
   } catch {
     return json({ figure: null });
   }

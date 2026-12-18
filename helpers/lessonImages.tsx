@@ -193,8 +193,13 @@ export async function verifyImage(url: string, term: string): Promise<"yes" | "n
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     const data = btoa(bin);
     const prompt = `A student is learning about: "${term}". Does this picture clearly show exactly that thing, as a good reference photo or diagram to learn from? If a specific model, version or number is named, it must be that one. Answer NO if it shows something else, something only related, a different model, a group or people photo, a shop display, a logo, a map, a screenshot, or an unclear scene. Reply with one word: YES or NO.`;
-    const key = keys[Math.floor(Math.random() * keys.length)];
-    for (const model of VERIFY_MODELS) {
+    // Try different keys and models when one is rate-limited (free quota is per key), at most 4 calls per picture.
+    const start = Math.floor(Math.random() * keys.length);
+    const tries: { key: string; model: string }[] = [];
+    for (let i = 0; i < VERIFY_MODELS.length * keys.length && tries.length < 4; i++) {
+      tries.push({ key: keys[(start + i) % keys.length], model: VERIFY_MODELS[Math.floor(i / keys.length) % VERIFY_MODELS.length] });
+    }
+    for (const { key, model } of tries) {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -263,7 +268,7 @@ export async function attachFigures(md: string): Promise<{ markdown: string; fig
 let cacheReady = false;
 const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
 
-export async function findImage(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean; fresh?: boolean } = {}): Promise<Figure | null> {
+export async function findImage(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean; fresh?: boolean; state?: { retry?: boolean } } = {}): Promise<Figure | null> {
   const key = norm(term);
   if (key.length < 3) return null;
   let sqlTag: any = null, db: any = null;
@@ -282,7 +287,7 @@ export async function findImage(term: string, caption: string, opts: { verify?: 
     db = null;
   }
   const live = await findImageLive(term, caption, opts);
-  if (live === RETRY) return null;
+  if (live === RETRY) { if (opts.state) opts.state.retry = true; return null; }
   const fig = live;
   if (db && sqlTag && (opts.verify || !fig)) {
     // A verified picture is kept; a miss is remembered for 20 minutes so the same failing search is not repeated (short, because a slow network can look like a miss).
