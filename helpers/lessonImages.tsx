@@ -263,7 +263,7 @@ export async function attachFigures(md: string): Promise<{ markdown: string; fig
 let cacheReady = false;
 const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
 
-export async function findImage(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean } = {}): Promise<Figure | null> {
+export async function findImage(term: string, caption: string, opts: { verify?: boolean; candidates?: number; oneSearch?: boolean; fresh?: boolean } = {}): Promise<Figure | null> {
   const key = norm(term);
   if (key.length < 3) return null;
   let sqlTag: any = null, db: any = null;
@@ -274,7 +274,7 @@ export async function findImage(term: string, caption: string, opts: { verify?: 
       await sqlTag`create table if not exists figure_cache (term text primary key, figure jsonb, found boolean not null, created_at timestamptz not null default now())`.execute(db);
       cacheReady = true;
     }
-    const row = (await sqlTag`select figure, found, created_at > now() - interval '20 minutes' as fresh from figure_cache where term = ${key}`.execute(db)).rows[0] as any;
+    const row = opts.fresh ? undefined : (await sqlTag`select figure, found, created_at > now() - interval '20 minutes' as fresh from figure_cache where term = ${key}`.execute(db)).rows[0] as any;
     if (row?.found && row.figure) return { ...(row.figure as Figure), caption: caption.slice(0, 240) };
     if (row && !row.found && row.fresh) return null; // looked recently and nothing reliable exists
   } catch (err) {
