@@ -2,7 +2,7 @@
 import { sql } from "kysely";
 import { db } from "./db";
 
-const TABLES = ["users", "user_passwords", "app_settings", "chat_sync", "user_memories", "reply_feedback", "support_messages", "push_subscriptions", "page_watches", "login_devices", "app_events", "reminders", "study_progress", "timetables", "shared_chats"];
+const TABLES = ["users", "user_passwords", "app_settings", "chat_sync", "user_memories", "reply_feedback", "support_messages", "push_subscriptions", "page_watches", "login_devices", "app_events", "reminders", "study_progress", "timetables", "shared_chats", "user_data"];
 
 export async function ensureBackupTable() {
   await sql`create table if not exists db_backups (
@@ -14,7 +14,7 @@ export async function ensureBackupTable() {
   )`.execute(db);
 }
 
-export async function makeBackup(kind: "auto" | "manual"): Promise<{ id: number; bytes: number; tables: Record<string, number> }> {
+export async function makeBackup(kind: "auto" | "manual"): Promise<{ id: number; bytes: number; tables: Record<string, number>; offsite: string }> {
   await ensureBackupTable();
   const data: Record<string, unknown> = {};
   const counts: Record<string, number> = {};
@@ -32,7 +32,17 @@ export async function makeBackup(kind: "auto" | "manual"): Promise<{ id: number;
   const text = JSON.stringify({ app: "smith", at: new Date().toISOString(), tables: data });
   const ins = await sql<{ id: number }>`insert into db_backups (kind, bytes, data) values (${kind}, ${text.length}, ${text}::jsonb) returning id`.execute(db);
   await sql`delete from db_backups where id not in (select id from db_backups order by id desc limit 4)`.execute(db);
-  return { id: ins.rows[0].id, bytes: text.length, tables: counts };
+  let offsite = "";
+  try {
+    const { uploadOffsite } = await import("./offsiteBackup");
+    const o = await uploadOffsite(text, kind);
+    offsite = o.message;
+    await sql`insert into app_settings (key, value) values ('offsite.last', ${JSON.stringify({ at: Date.now(), ...o })}) on conflict (key) do update set value = excluded.value`.execute(db);
+  } catch (err) {
+    console.error("off-site backup failed", err);
+    offsite = "Off-site upload failed.";
+  }
+  return { id: ins.rows[0].id, bytes: text.length, tables: counts, offsite };
 }
 
 export async function listBackups(): Promise<{ id: number; createdAt: string; kind: string; bytes: number }[]> {

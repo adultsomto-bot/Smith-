@@ -67,7 +67,7 @@ export const AdminSecurity = () => {
   });
   const backup = useMutation({
     mutationFn: backupNow,
-    onSuccess: () => { setMsg("Backup saved."); setErr(""); refresh(); },
+    onSuccess: (r) => { setMsg(`Backup saved. ${r.offsite ?? ""}`.trim()); setErr(""); refresh(); },
     onError: (e) => setErr((e as Error).message),
   });
 
@@ -103,7 +103,7 @@ export const AdminSecurity = () => {
         {msg && <p className={styles.note}>{msg}</p>}
       </AdminCard>
 
-      <AdminCard title="Backups" subtitle="Smith saves a copy of all accounts, memories, synced chats and settings every week and keeps the last 4. Download one to keep it safely off the server.">
+      <AdminCard title="Backups" subtitle="Smith saves a copy of all accounts, memories, synced chats and settings every week and keeps the last 4. If the Supabase key is added, each backup is also copied to Supabase (last 10 kept). You can still download one.">
         <div className={styles.row}>
           <span className={styles.note}>{d.backups.length === 0 ? "No backup yet." : `Latest: ${timeAgo(new Date(d.backups[0].createdAt).getTime())}`}</span>
           <Button onClick={() => backup.mutate()} disabled={backup.isPending}>{backup.isPending ? "Saving…" : "Back up now"}</Button>
