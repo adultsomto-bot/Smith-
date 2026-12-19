@@ -45,3 +45,24 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/push-sw.js", { scope: "/" }).catch(() => undefined);
   });
 }
+
+// Tools that need no internet are downloaded once in the background (on Wi-Fi or normal data, never in data-saver),
+// so the calculator, formula sheet, flashcards and the others still open with no data.
+const OFFLINE_TOOLS = ["calculator", "formulas", "flashcards", "resistor", "bases", "counter", "exams", "attendance", "habits", "planner", "score", "groups"];
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    try {
+      const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+      let saver = false;
+      try { saver = !!JSON.parse(localStorage.getItem("smith:settings:v1") ?? "{}").lowData; } catch { /* default */ }
+      if (!navigator.onLine || saver || nav.connection?.saveData || ["slow-2g", "2g"].includes(nav.connection?.effectiveType ?? "")) return;
+      const key = "smith.offlineTools.v1";
+      if (localStorage.getItem(key) === "done") return;
+      const run = async () => {
+        for (const n of OFFLINE_TOOLS) { try { await modules[`./pages/${n}.tsx`]?.(); } catch { return; } }
+        try { localStorage.setItem(key, "done"); } catch { /* storage full */ }
+      };
+      setTimeout(() => void run(), 8000);
+    } catch { /* never block the app */ }
+  });
+}
