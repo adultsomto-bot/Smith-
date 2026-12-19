@@ -30,6 +30,7 @@ const TOOLS = [
   { to: "/attendance", group: "Plan", icon: ClipboardCheck, name: "Attendance tracker", text: "Stay above 75% and see how many classes you can still miss." },
   { to: "/score", group: "Plan", icon: Calculator, name: "Exam score needed", text: "What you must score in the exam for an A, B or C." },
   { to: "/habits", group: "Life", icon: Repeat, name: "Habit tracker", text: "Tick off daily habits and keep your streak." },
+  { to: "/class", group: "Life", icon: Users, name: "Class board", text: "Join your course mates with a code and share deadlines and notes." },
   { to: "/groups", group: "Life", icon: Users, name: "Group maker", text: "Split your class list into fair random groups." },
   { to: "/calculator", group: "Learn", icon: Sigma, name: "Scientific calculator", text: "Trig, logs, powers and brackets, in degrees or radians." },
   { to: "/formulas", group: "Learn", icon: Wrench, name: "Formula sheet", text: "Physics, electronics, control, motors and maths, searchable offline." },

@@ -10,6 +10,7 @@ import { useLocalState } from "../helpers/useLocalState";
 import { toast } from "../helpers/toast";
 import { buildPdfBytes } from "../helpers/pdfBuilder";
 import { cleanCourses, COURSES_KEY, nextLesson, progress, type Course, type Fig } from "../helpers/courses";
+import { postCourseShare } from "../endpoints/share/course_POST.schema";
 import { postLesson, postOutline, LANGS, LEVELS } from "../endpoints/masterclass_POST.schema";
 
 const LEVEL_NAMES: Record<(typeof LEVELS)[number], string> = { beginner: "Beginner", school: "School / JAMB", university: "University", advanced: "Advanced" };
@@ -100,6 +101,18 @@ function TeachMe() {
     }
   };
 
+  const share = async (c: Course) => {
+    try {
+      const { code } = await postCourseShare<{ code: string }>({ op: "create", course: c });
+      const url = `${window.location.origin}/course-shared?c=${code}`;
+      if (navigator.share) { try { await navigator.share({ title: c.title, url }); return; } catch { /* cancelled */ } }
+      await navigator.clipboard?.writeText(url).catch(() => {});
+      toast.success("Link copied. Friends can save their own copy.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't make a link.");
+    }
+  };
+
   const remove = (id: string) => {
     if (!window.confirm("Delete this course and its saved lessons?")) return;
     setCourses((p) => p.filter((c) => c.id !== id));
@@ -154,7 +167,7 @@ function TeachMe() {
     return (
       <>
       <Card title={course.title}>
-        <Row><Btn onClick={() => { setOpenId(null); setError(""); }}>← My courses</Btn><Btn onClick={() => remove(course.id)}>Delete</Btn></Row>
+        <Row><Btn onClick={() => { setOpenId(null); setError(""); }}>← My courses</Btn><Btn onClick={() => share(course)}>Share</Btn><Btn onClick={() => remove(course.id)}>Delete</Btn></Row>
         <Note>{course.summary}</Note>
         <Bar percent={progress(course)} />
         <Note>{progress(course)}% done · {LEVEL_NAMES[course.level as (typeof LEVELS)[number]] ?? course.level}</Note>

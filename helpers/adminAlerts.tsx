@@ -44,8 +44,11 @@ export async function sendDailyReport(): Promise<boolean> {
   const today = new Date().toISOString().slice(0, 10);
   const last = await db.selectFrom("appSettings").select("value").where("key", "=", "report.last").executeTakeFirst();
   if (last?.value === today) return false;
-  const r = await sql<{ users: number; newusers: number; messages: number; active: number; failed: number }>`
+  const r = await sql<{ users: number; newusers: number; messages: number; active: number; failed: number; rate: number; mb: number; wk: number }>`
     select (select count(*)::int from users) as users,
+      (select count(*)::int from ai_events where error_kind = 'rate_limit' and created_at > now() - interval '24 hours') as rate,
+      (select (pg_database_size(current_database()) / 1048576)::int) as mb,
+      (select count(distinct user_id)::int from app_events where created_at > now() - interval '7 days') as wk,
       (select count(*)::int from users where created_at > now() - interval '24 hours') as newusers,
       (select count(*)::int from app_events where kind = 'message' and created_at > now() - interval '24 hours') as messages,
       (select count(distinct user_id)::int from app_events where created_at > now() - interval '24 hours') as active,
@@ -58,7 +61,7 @@ export async function sendDailyReport(): Promise<boolean> {
   if (!x || subs.rows.length === 0) return false;
   await sendPushNotifications(subs.rows.map((s) => s.subscription), {
     title: "Smith daily report",
-    body: `${x.messages} messages from ${x.active} people yesterday · ${x.newusers} new (${x.users} total) · ${x.failed} AI failures`,
+    body: `${x.messages} messages from ${x.active} people yesterday · ${x.newusers} new (${x.users} total) · ${x.failed} AI failures · ${x.rate} limit hits · ${x.wk} active this week · database ${x.mb} of 512 MB`,
     tag: "smith-daily-report",
     url: "/admin",
     ttl: 12 * 3600,
