@@ -88,6 +88,24 @@ async function handleFetch(request: Request, env: Env, ctx: { waitUntil(p: Promi
     );
   }
 
+  // The dashboard is its own installable app: serve the same page with the admin manifest, name and icons in the head,
+  // so "Install" on /admin adds "Smith Admin" to the home screen instead of Smith.
+  if (path === "/admin" || path.startsWith("/admin/")) {
+    const res = await env.ASSETS.fetch(request);
+    if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
+    const out = new HTMLRewriter()
+      .on("title", { element(e) { e.setInnerContent("Smith Admin"); } })
+      .on('link[rel="manifest"]', { element(e) { e.setAttribute("href", "/admin-manifest.json"); } })
+      .on('link[rel="apple-touch-icon"]', { element(e) { e.setAttribute("href", "/icons/smith-admin-icon-maskable-512.png"); } })
+      .on('link[rel="icon"]', { element(e) { e.setAttribute("href", "/icons/smith-admin-icon-192.png"); } })
+      .on('meta[name="theme-color"]', { element(e) { e.setAttribute("content", "#0f2a47"); } })
+      .on("head", { element(e) { e.append('<meta name="apple-mobile-web-app-title" content="Smith Admin"><meta name="apple-mobile-web-app-capable" content="yes">', { html: true }); } })
+      .transform(res);
+    const h = new Headers(out.headers);
+    h.set("Cache-Control", "no-cache");
+    return new Response(out.body, { status: out.status, headers: h });
+  }
+
   return env.ASSETS.fetch(request);
 }
 
