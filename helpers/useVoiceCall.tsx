@@ -482,6 +482,7 @@ export function useVoiceCall(opts: {
     langPref,
     voiceSource,
     tapOrb,
+    say: (text: string) => api.current.submit(text),
     toggleMute,
     changeLang,
   };

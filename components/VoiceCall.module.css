@@ -368,3 +368,7 @@
   }
 }
 
+
+.starters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+.starter { border: 1px solid rgba(127,127,127,.35); background: rgba(127,127,127,.08); color: inherit; font: inherit; font-size: 0.85rem; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.starter:active { transform: scale(0.97); }

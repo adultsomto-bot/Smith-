@@ -12,6 +12,15 @@ interface VoiceCallProps {
   onEnd: () => void;
 }
 
+const STARTERS = [
+  "Quiz me on something I am studying",
+  "Tell me a surprising fact",
+  "Give me a mock interview",
+  "Explain something hard in a fun way",
+  "Tell me a short story",
+  "Give me a riddle",
+];
+
 const STATUS: Record<CallPhase, string> = {
   listening: "Listening… just talk",
   transcribing: "Got it… one moment",
@@ -142,6 +151,15 @@ export const VoiceCall = ({ latest, send, stop, onEnd }: VoiceCallProps) => {
           {call.error && <p className={styles.error}>{call.error}</p>}
           {!call.heard && !call.caption && !call.error && phase === "listening" && (
             <p className={styles.hint}>Hands-free: talk, pause, and Smith answers out loud.</p>
+          )}
+          {!call.heard && !call.caption && !call.error && (phase === "listening" || phase === "paused") && (
+            <div className={styles.starters}>
+              {STARTERS.map((t) => (
+                <button key={t} type="button" className={styles.starter} onClick={() => call.say(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
           )}
         </div>
       </main>

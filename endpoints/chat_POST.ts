@@ -350,7 +350,7 @@ async function handleChat(request: Request) {
     voiceCall
       ? stemRequest
         ? { model: "gpt-6-sol", effort: "medium", maxTokens: 3000 }
-        : { model: "gpt-6-luna", effort: "medium", maxTokens: 1500 }
+        : { model: "gpt-6-luna", effort: "low", maxTokens: 450 }
       : effectiveMode === "code"
       ? { model: "gpt-6-sol", effort: canRunCode ? "high" : "medium", maxTokens: canRunCode ? 32000 : 24000 }
       : effectiveMode === "deep"
