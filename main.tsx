@@ -56,7 +56,8 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
       let saver = false;
       try { saver = !!JSON.parse(localStorage.getItem("smith:settings:v1") ?? "{}").lowData; } catch { /* default */ }
       if (!navigator.onLine || saver || nav.connection?.saveData || ["slow-2g", "2g"].includes(nav.connection?.effectiveType ?? "")) return;
-      const key = "smith.offlineTools.v1";
+      // The page script name changes with every update, so the tools are fetched again after each update.
+      const key = `smith.offlineTools:${(document.querySelector("script[type=module][src*='/assets/']") as HTMLScriptElement | null)?.src ?? "v1"}`;
       if (localStorage.getItem(key) === "done") return;
       const run = async () => {
         for (const n of OFFLINE_TOOLS) { try { await modules[`./pages/${n}.tsx`]?.(); } catch { return; } }
