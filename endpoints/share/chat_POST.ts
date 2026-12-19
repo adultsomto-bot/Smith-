@@ -26,6 +26,8 @@ export async function handle(request: Request) {
     return json({ ok: await removeChatShare(userId, input.code.toLowerCase()) });
   } catch (err) {
     console.error("chat share failed", err);
-    return json({ message: err instanceof Error ? err.message.slice(0, 160) : "Something went wrong." }, 500);
+    // Only Smith's own plain messages are shown; anything else (like a database error) stays in the logs.
+    const known = err instanceof Error && /^(This chat |You already have |Couldn't make )/.test(err.message);
+    return json({ message: known ? (err as Error).message.slice(0, 160) : "Something went wrong." }, 500);
   }
 }
