@@ -127,7 +127,7 @@ export type QuizQ = { q: string; options: string[]; answer: number; why: string 
 export function cleanQuiz(raw: unknown, max = 6): QuizQ[] {
   const arr = Array.isArray((raw as any)?.questions) ? (raw as any).questions : Array.isArray(raw) ? (raw as any[]) : [];
   return arr
-    .map((x: any) => ({ q: clip(x?.q, 300), options: (Array.isArray(x?.options) ? x.options : []).map((o: unknown) => clip(o, 160)).filter(Boolean).slice(0, 4), answer: Number(x?.answer), why: clip(x?.why, 400) }))
+    .map((x: any) => ({ q: clip(x?.q, 300), options: (Array.isArray(x?.options) ? x.options : []).map((o: unknown) => clip(o, 160)).filter(Boolean).slice(0, 4), answer: Number(x?.answer), why: clip(x?.why, 400), ...(Number.isInteger(Number(x?.lesson)) && Number(x?.lesson) >= 1 && Number(x?.lesson) <= 12 ? { lesson: Number(x.lesson) } : {}) }))
     .filter((x: QuizQ) => x.q && x.options.length === 4 && Number.isInteger(x.answer) && x.answer >= 0 && x.answer < 4)
     .slice(0, max);
 }
@@ -160,7 +160,7 @@ export async function makeExam(topic: string, level: Level, language: string, le
   const n = Math.min(15, Math.max(8, lessons.length * 2));
   const text = await ask(
     `You are Smith, an examiner who writes fair, clear multiple-choice exam questions that test understanding, not memorised words. ${RULES}`,
-    `Course: "${topic}" for ${LEVEL_TEXT[level]}.${langLine(language)}\nThe lessons taught:\n"""${lessonDigest(lessons).slice(0, 20000)}"""\n${weak ? `The student previously got these wrong, so include questions on them: ${weak}\n` : ""}\nWrite ${n} multiple-choice questions that cover ALL the lessons evenly, easy to hard, mixing definitions, understanding, and calculations or applications where the topic allows. Exactly 4 options each, only one correct, plausible wrong options based on common mistakes, and vary the position of the correct one. Return JSON: {"questions":[{"q":"...","options":["...","...","...","..."],"answer":0-3 index of the correct option,"why":"one or two sentences on why it is correct"}]}. Re-check that every marked answer is really correct.`,
+    `Course: "${topic}" for ${LEVEL_TEXT[level]}.${langLine(language)}\nThe lessons taught:\n"""${lessonDigest(lessons).slice(0, 20000)}"""\n${weak ? `The student previously got these wrong, so include questions on them: ${weak}\n` : ""}\nWrite ${n} multiple-choice questions that cover ALL the lessons evenly, easy to hard, mixing definitions, understanding, and calculations or applications where the topic allows. Exactly 4 options each, only one correct, plausible wrong options based on common mistakes, and vary the position of the correct one. Return JSON: {"questions":[{"q":"...","options":["...","...","...","..."],"answer":0-3 index of the correct option,"why":"one or two sentences on why it is correct","lesson":the LESSON number (1, 2, 3…) the question is mainly about}]}. Re-check that every marked answer is really correct.`,
     { json: true, tokens: 7000, timeout: 70_000 },
   );
   let parsed: unknown;

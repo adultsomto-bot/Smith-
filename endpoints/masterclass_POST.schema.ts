@@ -32,7 +32,8 @@ export const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("quiz"), ...base, lessonTitle: z.string().max(120), lesson: z.string().max(14000), weak: z.string().max(400).optional() }),
 ]);
 export type Input = z.input<typeof schema>;
-export type QuizQ = { q: string; options: string[]; answer: number; why: string };
+export type QuizQ = { q: string; options: string[]; answer: number; why: string; lesson?: number };
+export type QuizResult = { lesson?: number; ok: boolean };
 export type Outline = { title: string; summary: string; lessons: { title: string; goal: string }[] };
 
 async function call<T>(body: Input): Promise<T> {

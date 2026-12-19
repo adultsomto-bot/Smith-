@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Btn, Note, Row } from "./ToolUi";
-import type { QuizQ } from "../endpoints/masterclass_POST.schema";
+import type { QuizQ, QuizResult } from "../endpoints/masterclass_POST.schema";
 
 /** Multiple-choice questions with instant feedback and the reason for each answer. */
-export function QuizRunner({ questions, onDone, onRetryWeak, onClose, busy }: { questions: QuizQ[]; onDone: (score: number) => void; onRetryWeak: (missed: string) => void; onClose: () => void; busy?: boolean }) {
+export function QuizRunner({ questions, onDone, onRetryWeak, onClose, busy }: { questions: QuizQ[]; onDone: (score: number, results: QuizResult[]) => void; onRetryWeak: (missed: string) => void; onClose: () => void; busy?: boolean }) {
   const [picked, setPicked] = useState<number[]>([]);
   const answered = picked.filter((p) => p !== undefined).length;
   const finished = answered === questions.length;
@@ -16,7 +16,7 @@ export function QuizRunner({ questions, onDone, onRetryWeak, onClose, busy }: { 
     const next = [...picked];
     next[qi] = oi;
     setPicked(next);
-    if (next.filter((p) => p !== undefined).length === questions.length) onDone(Math.round((questions.filter((x, i) => next[i] === x.answer).length / questions.length) * 100));
+    if (next.filter((p) => p !== undefined).length === questions.length) onDone(Math.round((questions.filter((x, i) => next[i] === x.answer).length / questions.length) * 100), questions.map((x, i) => ({ lesson: x.lesson, ok: next[i] === x.answer })));
   };
 
   return (

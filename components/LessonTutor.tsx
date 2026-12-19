@@ -61,7 +61,8 @@ export function LessonTutor({ course, lesson, index, update }: { course: Course;
     setPicked(next);
     if (next.filter((p) => p !== undefined).length === quiz.length) {
       const sc = Math.round((quiz.filter((x, i) => next[i] === x.answer).length / quiz.length) * 100);
-      update((l) => ({ ...l, best: Math.max(l.best ?? 0, sc) }));
+      const wrong = quiz.filter((x, i) => next[i] !== x.answer).length;
+      update((l) => ({ ...l, best: Math.max(l.best ?? 0, sc), seen: (l.seen ?? 0) + quiz.length, missed: (l.missed ?? 0) + wrong }));
     }
   };
 
