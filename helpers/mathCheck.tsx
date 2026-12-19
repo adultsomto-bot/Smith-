@@ -19,6 +19,10 @@ const parseDec = (s: string): Fr => {
   return fr(BigInt((i || "0") + f), 10n ** BigInt(f.length));
 };
 
+// Work budget: this runs on every chat message, so hostile input (like ((a+b+c+d)^8)^8) must stop early, never hang.
+let budget = 0;
+const spend = (n = 1) => { budget -= n; if (budget < 0) throw new Error("too big"); };
+
 // ---------- polynomials in several letters ----------
 type Poly = Map<string, Fr>; // key like "x2y1" (letters sorted, with powers); "" is the constant term
 const pConst = (c: Fr): Poly => (isZero(c) ? new Map() : new Map([["", c]]));
@@ -31,7 +35,9 @@ const pAdd = (a: Poly, b: Poly, sign = 1): Poly => {
 };
 const pMul = (a: Poly, b: Poly): Poly => {
   let r: Poly = new Map();
+  spend(a.size * b.size);
   for (const [ka, va] of a) for (const [kb, vb] of b) {
+    if (va.n > 10n ** 300n || vb.n > 10n ** 300n || va.d > 10n ** 300n) throw new Error("too big");
     const m = keyToMap(ka); for (const [l, p] of Object.entries(keyToMap(kb))) m[l] = (m[l] ?? 0) + p;
     r = pAdd(r, new Map([[mapToKey(m), mul(va, vb)]]));
   }
@@ -92,7 +98,7 @@ function parsePoly(src: string): Poly {
 // ---------- solving ----------
 const intSqrt = (n: bigint): bigint => { if (n < 2n) return n; let x = BigInt(Math.floor(Math.sqrt(Number(n)))); while (x * x > n) x--; while ((x + 1n) * (x + 1n) <= n) x++; return x; };
 const sqrtFr = (a: Fr): Fr | null => { if (a.n < 0n) return null; const p = intSqrt(a.n), q = intSqrt(a.d); return p * p === a.n && q * q === a.d ? fr(p, q) : null; };
-const f4 = (x: number) => fmtNum(Math.abs(x) < 1e-12 ? 0 : x);
+const f4 = (x: number) => fmtNum(x);
 
 function coeffs(p: Poly, v: string): Fr[] {
   const d = pDeg(p); const out: Fr[] = Array.from({ length: d + 1 }, () => fr(0n));
@@ -107,9 +113,11 @@ function ratRoots(c: Fr[]): Fr[] {
   const ints = c.map((k) => (k.n * L) / k.d);
   const lo = ints.findIndex((x) => x !== 0n);
   const a0 = ints[lo]; const an = ints[ints.length - 1];
-  const divisors = (n: bigint) => { n = n < 0n ? -n : n; const r: bigint[] = []; if (n > 10n ** 9n) return r; for (let i = 1n; i * i <= n; i++) if (n % i === 0n) { r.push(i); if (i * i !== n) r.push(n / i); } return r; };
+  const divisors = (n: bigint) => { n = n < 0n ? -n : n; const r: bigint[] = []; if (n > 10n ** 8n) return r; for (let i = 1n; i * i <= n; i++) if (n % i === 0n) { r.push(i); if (i * i !== n) r.push(n / i); } return r; };
   const found: Fr[] = []; if (lo > 0) found.push(fr(0n));
-  for (const p of divisors(a0)) for (const q of divisors(an)) for (const sg of [1n, -1n]) {
+  const dA = divisors(a0), dN = divisors(an);
+  if (dA.length * dN.length > 4000) return found;
+  for (const p of dA) for (const q of dN) for (const sg of [1n, -1n]) {
     const x = fr(sg * p, q);
     if (!found.some((f) => f.n === x.n && f.d === x.d) && isZero(evalAt(c, x))) found.push(x);
   }
@@ -132,7 +140,8 @@ function numericRoots(c: Fr[]): { re: number; im: number }[] {
       const d = cd(p, q); return { re: zi.re - d.re, im: zi.im - d.im };
     });
   }
-  return z;
+  const big = Math.max(1e-300, ...z.map((r) => Math.hypot(r.re, r.im)));
+  return z.map((r) => ({ re: Math.abs(r.re) < 1e-10 * big ? 0 : r.re, im: Math.abs(r.im) < 1e-10 * big ? 0 : r.im }));
 }
 
 export function solveOneVar(p: Poly, v: string): string | null {
@@ -156,15 +165,20 @@ export function solveOneVar(p: Poly, v: string): string | null {
       exact.push(`${v} = ${showFr(div(add(mul(b, fr(-1n)), s), two))}`, ...(isZero(s) ? [] : [`${v} = ${showFr(div(sub(mul(b, fr(-1n)), s), two))}`]));
     } else {
       const D = num(disc); const A = num(a), B = num(b);
-      if (D >= 0) exact.push(`${v} = ${f4((-B + Math.sqrt(D)) / (2 * A))}`, `${v} = ${f4((-B - Math.sqrt(D)) / (2 * A))}`, `(exact: ${v} = (${showFr(mul(b, fr(-1n)))} ± √${showFr(disc)}) / ${showFr(mul(fr(2n), a))})`);
-      else exact.push(`${v} = ${f4(-B / (2 * A))} ± ${f4(Math.sqrt(-D) / (2 * Math.abs(A)))}i (complex, no real roots)`, `discriminant = ${showFr(disc)}`);
+      if (D >= 0) {
+        // Numerically stable form: avoids losing the small root when b is much larger than a and c.
+        const C = num(cc); const q = -(B + (B >= 0 ? 1 : -1) * Math.sqrt(D)) / 2;
+        const r1 = q / A, r2 = q === 0 ? 0 : C / q;
+        exact.push(`${v} = ${f4(r1)}`, `${v} = ${f4(r2)}`, `(exact: ${v} = (${showFr(mul(b, fr(-1n)))} ± √${showFr(disc)}) / ${showFr(mul(fr(2n), a))})`);
+      } else exact.push(`${v} = ${f4(-B / (2 * A))} ± ${f4(Math.sqrt(-D) / (2 * Math.abs(A)))}i (complex, no real roots)`, `discriminant = ${showFr(disc)}`);
     }
   } else if (rd > 2) {
     const z = numericRoots(rest);
     for (const r of z) exact.push(Math.abs(r.im) < 1e-7 ? `${v} ≈ ${f4(r.re)}` : `${v} ≈ ${f4(r.re)} ${r.im < 0 ? "-" : "+"} ${f4(Math.abs(r.im))}i`);
   }
   parts.push(...exact);
-  return parts.join("; ");
+  const joined = parts.join("; ");
+  return /NaN|Infinity/.test(joined) ? null : joined;
 }
 
 export function solveLinear(eqs: Poly[]): string | null {
@@ -211,7 +225,8 @@ function equations(text: string): Poly[] {
 /** Exact results for what the person asked, or "" when nothing here can be solved reliably. */
 export function mathFacts(text: string): string {
   try {
-    const t = text.slice(0, 1500);
+    budget = 1500;
+    const t = text.slice(0, 600);
     const lines: string[] = [];
     const eqs = equations(t);
     if (eqs.length === 1) {

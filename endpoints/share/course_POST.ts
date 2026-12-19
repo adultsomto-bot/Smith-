@@ -37,7 +37,8 @@ export async function handle(request: Request) {
     if (!c) return json({ message: "That course has no lessons yet." }, 400);
     const clean = {
       ...c, examBest: undefined,
-      lessons: c.lessons.map((l) => ({ ...l, done: false, best: undefined, seen: undefined, missed: undefined })),
+      // Pictures are left out on purpose: their web addresses could point anywhere, and the friend's Smith can fetch its own.
+      lessons: c.lessons.map((l) => ({ ...l, figs: undefined, done: false, best: undefined, seen: undefined, missed: undefined })),
     };
     const data = JSON.stringify(clean);
     if (data.length > 600_000) return json({ message: "This course is too big to share as a link." }, 400);
