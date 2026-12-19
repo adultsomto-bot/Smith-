@@ -22,13 +22,13 @@ const STARTERS = [
 ];
 
 const STATUS: Record<CallPhase, string> = {
-  listening: "Listening… just talk",
-  transcribing: "Got it… one moment",
+  listening: "I'm listening, go ahead",
+  transcribing: "Got it, one moment",
   thinking: "SMITH IS THINKING",
-  speaking: "Smith is speaking · tap to interrupt",
-  paused: "Paused · tap the circle to talk",
-  muted: "Your mic is muted",
-  error: "Tap the circle to try again",
+  speaking: "Smith is talking · tap to jump in",
+  paused: "Tap the circle when you are ready",
+  muted: "Mic is off, tap Unmute to chat",
+  error: "No worries, tap the circle to try again",
 };
 
 function formatTime(total: number): string {
@@ -150,7 +150,7 @@ export const VoiceCall = ({ latest, send, stop, onEnd }: VoiceCallProps) => {
           )}
           {call.error && <p className={styles.error}>{call.error}</p>}
           {!call.heard && !call.caption && !call.error && phase === "listening" && (
-            <p className={styles.hint}>Hands-free: talk, pause, and Smith answers out loud.</p>
+            <p className={styles.hint}>Just talk like you would to a friend. Pause, and Smith answers out loud.</p>
           )}
           {!call.heard && !call.caption && !call.error && (phase === "listening" || phase === "paused") && (
             <div className={styles.starters}>
