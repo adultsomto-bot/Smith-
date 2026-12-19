@@ -8,7 +8,7 @@ import { postTitle } from "../endpoints/title_POST.schema";
 import type { InputType as ChatInput } from "../endpoints/chat_POST.schema";
 import { makeId } from "./makeId";
 import { extractFollowups, visibleText } from "./followups";
-import type { Attachment, Message, useSmithStore } from "./useSmithStore";
+import { EXPLAIN_IN, type Attachment, type Message, type useSmithStore } from "./useSmithStore";
 
 type Store = ReturnType<typeof useSmithStore>;
 export type QuickActionName = NonNullable<ChatInput["quickAction"]>;
@@ -107,7 +107,7 @@ export function useSmithChat(store: Store, onReplyComplete?: (messageId: string,
         ...(quickAction ? { quickAction } : {}),
         profile: {
           name: settings.name.trim() || undefined,
-          instructions: settings.instructions.trim() || undefined,
+          instructions: [settings.instructions.trim(), EXPLAIN_IN.find((x) => x.id === settings.explainIn)?.rule ?? ""].filter(Boolean).join("\n").slice(0, 2000) || undefined,
           persona: settings.persona,
           style: settings.style,
           memories: settings.memories.map((m) => m.text),

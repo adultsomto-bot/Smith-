@@ -5,7 +5,7 @@ import { loadA11y, saveA11y, type A11y } from "../helpers/a11yPrefs";
 import { SharedLinksList } from "./SharedLinksList";
 import { toast } from "../helpers/toast";
 import type { Conversation } from "../helpers/useSmithStore";
-import { PERSONAS, type SmithSettings } from "../helpers/useSmithStore";
+import { EXPLAIN_IN, PERSONAS, type SmithSettings } from "../helpers/useSmithStore";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./Dialog";
 import { Button } from "./Button";
 import { Input } from "./Input";
@@ -187,6 +187,11 @@ export const SettingsDialog = ({
                 <ToggleGroupItem value="concise">Concise</ToggleGroupItem>
                 <ToggleGroupItem value="balanced">Balanced</ToggleGroupItem>
                 <ToggleGroupItem value="detailed">Detailed</ToggleGroupItem>
+              </ToggleGroup>
+            </Row>
+            <Row title="Explain in" hint="Smith answers in this language or level every time. Say 'explain in English' in a chat to switch back for one reply.">
+              <ToggleGroup type="single" size="sm" value={settings.explainIn} onValueChange={(v) => v && onChange({ explainIn: v as SmithSettings["explainIn"] })} aria-label="Explain in" style={{ flexWrap: "wrap" }}>
+                {EXPLAIN_IN.map((x) => <ToggleGroupItem key={x.id} value={x.id}>{x.label}</ToggleGroupItem>)}
               </ToggleGroup>
             </Row>
             <Row title="Mode" hint="Deep thinks harder. Code is built for programming and can run Python to test its work.">

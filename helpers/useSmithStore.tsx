@@ -61,6 +61,15 @@ export const PERSONAS = [
   { id: "friend", label: "Friend", hint: "Casual, upbeat and brief" },
 ] as const;
 
+export const EXPLAIN_IN: { id: SmithSettings["explainIn"]; label: string; rule: string }[] = [
+  { id: "default", label: "Normal", rule: "" },
+  { id: "simple", label: "Simple English", rule: "Always explain in very simple English: short sentences, everyday words, no jargon without a plain-words meaning first, and a real-life example for anything hard. Keep formulas and technical terms exact." },
+  { id: "pidgin", label: "Pidgin", rule: "Always reply in clear Nigerian Pidgin, mixing in the exact English technical terms and formulas where needed so the learning is still correct." },
+  { id: "igbo", label: "Igbo", rule: "Always reply in Igbo (keep technical terms and formulas in English, with the Igbo meaning beside them)." },
+  { id: "yoruba", label: "Yoruba", rule: "Always reply in Yoruba (keep technical terms and formulas in English, with the Yoruba meaning beside them)." },
+  { id: "hausa", label: "Hausa", rule: "Always reply in Hausa (keep technical terms and formulas in English, with the Hausa meaning beside them)." },
+];
+
 export type PersonaId = (typeof PERSONAS)[number]["id"];
 
 export type SmithSettings = {
@@ -68,6 +77,8 @@ export type SmithSettings = {
   instructions: string;
   persona: PersonaId;
   style: "concise" | "balanced" | "detailed";
+  /** The language or level Smith explains in. "default" leaves it to Smith. */
+  explainIn: "default" | "simple" | "pidgin" | "igbo" | "yoruba" | "hausa";
   mode: "fast" | "deep" | "code";
   webSearch: boolean;
   autoSpeak: boolean;
@@ -84,6 +95,7 @@ const DEFAULT_SETTINGS: SmithSettings = {
   instructions: "",
   persona: "default",
   style: "balanced",
+  explainIn: "default",
   mode: "fast",
   webSearch: true,
   autoSpeak: false,
@@ -99,6 +111,7 @@ function loadSettings(): SmithSettings {
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        explainIn: (["default", "simple", "pidgin", "igbo", "yoruba", "hausa"] as const).includes(parsed.explainIn as never) ? (parsed.explainIn as SmithSettings["explainIn"]) : "default",
         persona: PERSONAS.some((p) => p.id === parsed.persona) ? (parsed.persona as PersonaId) : "default",
         memories: Array.isArray(parsed.memories)
           ? parsed.memories.filter((m) => m && typeof m.text === "string" && typeof m.id === "string")
