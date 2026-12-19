@@ -65,7 +65,7 @@ function Cards() {
           <Card title="Many cards at once">
             <textarea value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={"One per line, like:\nOhm's law - V = IR\nUnit of power => watt"} aria-label="Many cards" />
             <Btn onClick={addBulk} disabled={!parseCards(bulk).length}>Add {parseCards(bulk).length || ""} cards</Btn>
-            <Note>Separate the question and answer with " - ", "=>", ":: " or a semicolon. Tip: ask Smith to "make flashcards for chapter 2 as 'term - meaning' lines", then paste them here.</Note>
+            <Note>{'Separate the question and answer with " - ", "=>", ":: " or a semicolon. Tip'}: ask Smith to "make flashcards for chapter 2 as 'term - meaning' lines", then paste them here.</Note>
           </Card>
         </>
       )}
