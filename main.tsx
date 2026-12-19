@@ -48,7 +48,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
 // Tools that need no internet are downloaded once in the background (on Wi-Fi or normal data, never in data-saver),
 // so the calculator, formula sheet, flashcards and the others still open with no data.
-const OFFLINE_TOOLS = ["calculator", "formulas", "flashcards", "resistor", "bases", "counter", "exams", "attendance", "habits", "planner", "score", "groups"];
+const OFFLINE_TOOLS = ["calculator","equations", "formulas", "flashcards", "resistor", "bases", "counter", "exams", "attendance", "habits", "planner", "score", "groups"];
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     try {

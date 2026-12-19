@@ -22,6 +22,7 @@ const TOOLS = [
   { to: "/languages", group: "Learn", icon: Languages, name: "Languages", text: "Igbo, Yoruba and Hausa phrases and quizzes." },
   { to: "/focus", group: "Plan", icon: Timer, name: "Focus timer", text: "Timed study rounds with a daily streak." },
   { to: "/convert", group: "Life", icon: Scale, name: "Unit converter", text: "Length, mass, pressure, energy, temperature and more, offline." },
+  { to: "/equations", group: "Learn", icon: Sigma, name: "Equation solver", text: "Solve equations and simultaneous equations, differentiate and integrate. Works offline." },
   { to: "/solver", group: "Learn", icon: Sigma, name: "Problem solver", text: "Type or photograph a problem: full working, a hint, or a check of your answer." },
   { to: "/debug", group: "Learn", icon: Wrench, name: "Code and circuit helper", text: "Fix code and Arduino errors, check a circuit, or understand code line by line." },
   { to: "/flashcards", group: "Learn", icon: Layers, name: "Flashcards", text: "Cards that come back when you are about to forget them." },
