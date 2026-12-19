@@ -38,6 +38,18 @@ export async function handle(request: Request) {
       await logAudit(admin, "Picture memory cleared", input.what, null).catch(() => {});
       return json({ removed: Number(r?.numAffectedRows ?? 0) });
     }
+    if (input.op === "tidy") {
+      // Old records nobody needs: keeps the free database small. Each is a separate step so one missing table does not stop the rest.
+      const removed: Record<string, number> = {};
+      const run = async (label: string, q: () => Promise<{ numAffectedRows?: bigint }>) => { removed[label] = await safe(async () => Number((await q()).numAffectedRows ?? 0), 0); };
+      await run("Visit records older than 90 days", () => sql`delete from app_events where created_at < now() - interval '90 days'`.execute(db));
+      await run("AI call records older than 45 days", () => sql`delete from ai_events where created_at < now() - interval '45 days'`.execute(db));
+      await run("Learning call counters older than 7 days", () => sql`delete from masterclass_calls where created_at < now() - interval '7 days'`.execute(db));
+      await run("Remembered picture misses", () => sql`delete from figure_cache where not found`.execute(db));
+      await run("Expired sign-in sessions", () => sql`delete from sessions where expires_at < now()`.execute(db));
+      await logAudit(admin, "Old data tidied", JSON.stringify(removed).slice(0, 300), null).catch(() => {});
+      return json({ removed });
+    }
     if (input.op === "wipeToolData") {
       const r = await sql`delete from user_data where user_id = ${input.userId}`.execute(db);
       await logAudit(admin, "Synced tool data deleted", `user ${input.userId}`, null).catch(() => {});
@@ -69,6 +81,12 @@ export async function handle(request: Request) {
     const pics = await safe(async () => (await sql<{ found: number; misses: number }>`
       select count(*) filter (where found)::int as found, count(*) filter (where not found)::int as misses from figure_cache`.execute(db)).rows[0], { found: 0, misses: 0 });
 
+    const picSources = await safe(async () => (await sql<{ name: string; n: number }>`
+      select coalesce(nullif(trim(both ' ' from regexp_replace(figure->>'credit', '^.*·', '')), ''), 'Other') as name, count(*)::int as n
+      from figure_cache where found group by 1 order by n desc limit 8`.execute(db)).rows, [] as LearningOverview["picSources"]);
+    const recentMisses = await safe(async () => (await sql<{ term: string; mins: number }>`
+      select term, floor(extract(epoch from (now() - created_at)) / 60)::int as mins from figure_cache where not found order by created_at desc limit 12`.execute(db)).rows.map((x) => ({ term: x.term, minutesAgo: x.mins })), [] as LearningOverview["recentMisses"]);
+
     const sync = await safe(async () => {
       const tot = (await sql<{ people: number; chars: string }>`select count(distinct user_id)::int as people, coalesce(sum(length(value)),0)::text as chars from user_data`.execute(db)).rows[0];
       const top = (await sql<{ user_id: number; name: string; email: string; chars: string }>`
@@ -82,6 +100,8 @@ export async function handle(request: Request) {
       days,
       topUsers,
       pictures: pics,
+      picSources,
+      recentMisses,
       sources: { gemini: ["GEMINI_API_KEY", ...[2, 3, 4, 5, 6].map((n) => `GEMINI_API_KEY_${n}`)].filter(has).length, unsplash: has("UNSPLASH_ACCESS_KEY"), smithsonian: has("SMITHSONIAN_API_KEY"), pixabay: has("PIXABAY_API_KEY"), pexels: has("PEXELS_API_KEY") },
       sync,
     };

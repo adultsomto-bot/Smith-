@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { learningClearPictures, learningOverview, learningTestPicture, learningWipeToolData } from "../endpoints/admin/learning_POST.schema";
+import { learningClearPictures, learningOverview, learningTestPicture, learningTidy, learningWipeToolData } from "../endpoints/admin/learning_POST.schema";
 import { toast } from "../helpers/toast";
 import { Button } from "./Button";
 import { AdminCard, EmptyNote, ErrorNote, LoadingBlock, StatTile } from "./AdminUi";
@@ -19,6 +19,8 @@ export const AdminLearning = () => {
     mutationFn: learningClearPictures,
     onSuccess: (r) => { toast.success(`Removed ${r.removed} remembered picture lookups`); void qc.invalidateQueries({ queryKey: ["admin", "learning"] }); },
   });
+  const [tidied, setTidied] = useState<Record<string, number> | null>(null);
+  const tidy = useMutation({ mutationFn: learningTidy, onSuccess: (r) => { setTidied(r.removed); void qc.invalidateQueries({ queryKey: ["admin", "learning"] }); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't tidy") });
   const wipe = useMutation({
     mutationFn: learningWipeToolData,
     onSuccess: (r) => { setSure(null); toast.success(`Deleted ${r.removed} synced items`); void qc.invalidateQueries({ queryKey: ["admin", "learning"] }); },
@@ -69,12 +71,27 @@ export const AdminLearning = () => {
             <StatTile label="Recent misses" value={String(d.pictures.misses)} hint="searched, nothing reliable found" />
           </div>
           <div style={{ ...row, justifyContent: "flex-start", fontSize: 14 }}>
-            <span>Gemini checker keys: <strong>{d.sources.gemini}</strong> of 3</span>
+            <span>Gemini checker keys: <strong>{d.sources.gemini}</strong> of 6</span>
             <span>Unsplash {tick(d.sources.unsplash)}</span>
             <span>Smithsonian {tick(d.sources.smithsonian)}</span>
             <span>Pixabay {tick(d.sources.pixabay)}</span>
             <span>Pexels {tick(d.sources.pexels)}</span>
           </div>
+          {d.picSources.length > 0 && (
+            <div>
+              <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 4 }}>Where the remembered pictures came from</div>
+              {d.picSources.map((s) => <div key={s.name} style={row}><span>{s.name}</span><strong>{s.n}</strong></div>)}
+              <div style={{ fontSize: 12.5, opacity: 0.65, marginTop: 4 }}>Hit rate: {Math.round((d.pictures.found / Math.max(1, d.pictures.found + d.pictures.misses)) * 100)}% of searches found a verified picture.</div>
+            </div>
+          )}
+          {d.recentMisses.length > 0 && (
+            <div>
+              <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 4 }}>Latest searches with no picture (tap one to test it)</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {d.recentMisses.map((m) => <Button key={m.term} variant="outline" size="sm" onClick={() => { setTerm(m.term); test.mutate(); }}>{m.term} · {m.minutesAgo < 60 ? `${m.minutesAgo}m` : `${Math.round(m.minutesAgo / 60)}h`}</Button>)}
+              </div>
+            </div>
+          )}
           <form onSubmit={(e) => { e.preventDefault(); if (term.trim().length >= 3) test.mutate(); }} style={{ display: "flex", gap: 8 }}>
             <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Test a picture, e.g. DS18B20 temperature sensor" aria-label="Picture to test" style={field} />
             <Button type="submit" size="sm" disabled={test.isPending || term.trim().length < 3}>{test.isPending ? "Testing…" : "Test"}</Button>
@@ -92,6 +109,11 @@ export const AdminLearning = () => {
             <Button variant="outline" size="sm" disabled={clear.isPending} onClick={() => clear.mutate("all")}>Clear all remembered pictures</Button>
           </div>
         </div>
+      </AdminCard>
+
+      <AdminCard title="Tidy up" subtitle="Removes old visit and AI records, call counters, picture misses and expired sessions. Accounts, chats and your tool data are never touched">
+        <Button variant="outline" size="sm" disabled={tidy.isPending} onClick={() => tidy.mutate()}>{tidy.isPending ? "Tidying…" : "Tidy old data now"}</Button>
+        {tidied && Object.entries(tidied).map(([k, n]) => <div key={k} style={row}><span style={{ fontSize: 14 }}>{k}</span><strong>{n}</strong></div>)}
       </AdminCard>
 
       <AdminCard title="Synced tool data" subtitle="Courses, notes, budget and other tool data saved to accounts. Capped at 4 MB each">

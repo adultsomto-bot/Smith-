@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, BellRing, Cpu, ExternalLink, Inbox, LayoutDashboard, LogOut, RefreshCw, Settings2, ShieldOff, Smartphone, ThumbsUp, Users, Radio, LineChart, ShieldCheck, GraduationCap } from "lucide-react";
+import { Activity, BellRing, Cpu, ExternalLink, Inbox, LayoutDashboard, LogOut, RefreshCw, Settings2, ShieldOff, Smartphone, ThumbsUp, Users, Radio, LineChart, ShieldCheck, GraduationCap, TrendingUp } from "lucide-react";
 import { useAuth } from "../helpers/useAuth";
 import { useInstallApp } from "../helpers/useInstallApp";
 import { adminStats } from "../endpoints/admin_POST.schema";
@@ -17,6 +17,7 @@ import { AdminUsers } from "../components/AdminUsers";
 import { AdminControls } from "../components/AdminControls";
 import { AdminFeedback } from "../components/AdminFeedback";
 import { AdminLearning } from "../components/AdminLearning";
+import { AdminGrowth } from "../components/AdminGrowth";
 import { AdminNotifications } from "../components/AdminNotifications";
 import { AdminInbox } from "../components/AdminInbox";
 import { AdminAi } from "../components/AdminAi";
@@ -31,7 +32,7 @@ import { AdminSystem } from "../components/AdminSystem";
 import { toast } from "../helpers/toast";
 import styles from "./admin.module.css";
 
-type TabId = "overview" | "live" | "insights" | "safety" | "activity" | "users" | "feedback" | "inbox" | "ai" | "push" | "learning" | "controls";
+type TabId = "overview" | "live" | "insights" | "safety" | "activity" | "users" | "feedback" | "inbox" | "ai" | "push" | "learning" | "growth" | "controls";
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "overview", label: "Overview", icon: <LayoutDashboard size={19} /> },
@@ -44,6 +45,7 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "push", label: "Alerts", icon: <BellRing size={19} /> },
   { id: "insights", label: "Insights", icon: <LineChart size={19} /> },
   { id: "safety", label: "Security", icon: <ShieldCheck size={19} /> },
+  { id: "growth", label: "Growth", icon: <TrendingUp size={19} /> },
   { id: "learning", label: "Learning", icon: <GraduationCap size={19} /> },
   { id: "controls", label: "Controls", icon: <Settings2 size={19} /> },
 ];
@@ -169,6 +171,7 @@ const Dashboard = ({ user, onLogout, helper = false }: { user: User; onLogout: (
             {tab === "inbox" && "Inbox"}
             {tab === "ai" && "AI providers"}
             {tab === "push" && "Notifications"}
+            {tab === "growth" && "Growth and retention"}
             {tab === "learning" && "Learning and pictures"}
             {tab === "controls" && "Controls"}
           </h1>
@@ -195,6 +198,7 @@ const Dashboard = ({ user, onLogout, helper = false }: { user: User; onLogout: (
           </>
         )}
         {tab === "push" && <AdminNotifications />}
+        {tab === "growth" && <AdminGrowth />}
         {tab === "learning" && <AdminLearning />}
         {tab === "controls" && (
           <>
